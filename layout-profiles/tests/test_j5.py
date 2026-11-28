@@ -36,8 +36,8 @@ def test_a_default_run_records_its_configuration(tmp_path):
     c, rep, comps = survey(tmp_path, "o")
     conf = c["configuration"]
     assert [(x["profile_id"], x["shipped"]) for x in conf["chain"]] == [("code-repo-conventions", True), ("code-repo", True), ("generic-relevance", True)]
-    assert conf["chain"][0]["version"] == "0.11.0" and conf["default_configuration"] is True and conf["overlays"] == []
-    assert all(s["is_default"] for s in conf["settings"].values()) and len(conf["settings"]) == 6 and conf["non_default_settings"] == [] and conf["settings_set"] == []
+    assert conf["chain"][0]["version"] == "0.12.0" and conf["default_configuration"] is True and conf["overlays"] == []
+    assert all(s["is_default"] for s in conf["settings"].values()) and len(conf["settings"]) == 7 and conf["non_default_settings"] == [] and conf["settings_set"] == []
     assert conf["disabled_rules"] == conf["replaced_rules"] == conf["overridden_lists"] == []
     assert conf["config_sha256"] == cfg.config_sha256(load_profile("code-repo-conventions", PROFILES))
     assert "## Configuration" in rep and "Default configuration (Dan's rulings)" in rep and "NON-DEFAULT" not in rep and conf["config_sha256"] in rep

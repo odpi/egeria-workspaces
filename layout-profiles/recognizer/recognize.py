@@ -159,6 +159,10 @@ class Recognizer:
                 self.nosource_names |= r.names
             for cp in r.child_dirs:
                 self.child_first.setdefault(cp.split("/")[0], set()).add(cp)
+        # K1 (config_package): per rule id, directory -> [files not qualifying, a configuration file (b), a (b2) file, an index.* file waiting for (i)/(ii),
+        # a (b2) file below an excluded segment]; names only, every ancestor directory of every file (the package.json test comes in the match)
+        self.cp_rules = [r for r in self.dir_rules if r.config_package]
+        self._cp_state: dict = {r.id: {} for r in self.cp_rules}
         self._private_dirs: set = set()               # I1: directories whose package.json was read and says "private": true
         # I1-G (test_project): per rule id, the directories that hold a file or a folder whose name is not on the rule's other_than list
         self.tp_rules = [r for r in self.dir_rules if r.test_project]
@@ -244,6 +248,15 @@ class Recognizer:
                     return False
         if r.name_words and not (set(re.split(r"[-_]", name.lower())) & r.name_words):
             return False
+        if r.config_package:
+            st = self._cp_state[r.id].get(d)
+            if not d or st is None:
+                return False
+            bad, cfg, b2, _idx, excluded, word = st
+            # (c) at least one configuration file: a (b) name, or under (b2) a config-word package's file by extension. It also settles index.*: without a
+            # config word an index file is configuration only beside a (b) file (i), which (c) already requires; with one, index.* is a (b2) file (ii)
+            if bad or (word and excluded) or not (cfg or (word and b2)):
+                return False
         if r.content_min and not (r.content_files & (self._content_at.get(d, set()) | self._content_child.get(d, set()))
                                   or self._content_count.get(r.content_exts, {}).get(d, 0) >= r.content_min):
             return False
@@ -339,6 +352,29 @@ class Recognizer:
                         st = state.setdefault(a, [0, 0])
                         st[0] += 1
                         st[1] += 0 if ok else 1
+            if self.cp_rules:
+                psegs = path.split("/")
+                low = name.lower()
+                for r in self.cp_rules:
+                    state = self._cp_state[r.id]
+                    for i in range(1, len(psegs)):
+                        a = "/".join(psegs[:i])
+                        st = state.get(a)
+                        if st is None:
+                            word = bool(set(re.split(r"[-_]", psegs[i - 1].lower())) & r.cp_words)   # a WORD of the folder's own name, never a substring
+                            st = state[a] = [0, False, False, False, False, word]
+                        if any(rx.match(name) for rx in r.cp_house):
+                            pass                                                          # housekeeping: allowed, not configuration
+                        elif any(rx.match(name) for rx in r.cp_names):
+                            st[1] = True                                                  # (b) configuration by name
+                        elif st[5] and low.endswith(r.cp_exts):
+                            st[2] = True                                                  # (b2) a config-word package's file, by extension
+                        elif i == len(psegs) - 1 and low in r.cp_index:
+                            st[3] = True                                                  # index.* directly in the package: configuration only with (i)
+                        else:
+                            st[0] += 1
+                        if st[5] and any(x.lower() in r.cp_exclude for x in psegs[i:-1]):
+                            st[4] = True                                                  # (b2) exception: a file below src, test, tests or __tests__
             if self.tp_rules:
                 psegs = path.split("/")
                 for r in self.tp_rules:
