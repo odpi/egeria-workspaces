@@ -139,7 +139,7 @@ def test_the_composite_profile_sees_the_lists():
 
 
 def test_the_profile_versions_are_unchanged_by_j0():
-    assert load_profile("code-repo-conventions", PROFILES).version == "0.11.0" and load_profile("code-repo", PROFILES).version == "0.5.0"
+    assert load_profile("code-repo-conventions", PROFILES).version == "0.12.0" and load_profile("code-repo", PROFILES).version == "0.5.0"
     assert load_profile("docs-site", PROFILES).version == "0.5.0"
 
 
@@ -388,7 +388,7 @@ def test_the_default_profile_keeps_qa_and_e2e_as_before(tmp_path):
 
 # ======================================================================== J3 ========================================================================================
 DEFAULTS = {"scripts-are-tooling": True, "lint-config-is-tooling": True, "docs-min-files": 2, "private-test-packages-internal": True,
-            "gradle-test-projects-internal": True, "src-docs-is-documentation": True}
+            "gradle-test-projects-internal": True, "src-docs-is-documentation": True, "private-config-packages-are-components": True}   # K1 (0.12.0) adds the last
 PYR = {"pyproject.toml": "[project]\nname='r'\n"}
 
 
@@ -398,7 +398,7 @@ def mine(tmp_path, **settings):
 
 def test_the_shipped_settings_and_their_defaults():
     p = load_profile("code-repo-conventions", PROFILES)
-    assert p.settings == DEFAULTS and set(p.settings_decl) == set(DEFAULTS) and p.settings_set == () and p.version == "0.11.0"
+    assert p.settings == DEFAULTS and set(p.settings_decl) == set(DEFAULTS) and p.settings_set == () and p.version == "0.12.0"
     assert all(d["doc"] for d in p.settings_decl.values()) and p.settings_decl["private-test-packages-internal"]["reads"] == ("package-json.private",)
     assert p.manifest_reading.skip_fields == frozenset()
     assert [r.id for r in p.rules] == [r.id for r in p.all_rules]                # every rule is active at the defaults
@@ -458,7 +458,8 @@ def test_private_test_packages_on_and_off_and_off_does_not_read_the_field(tmp_pa
     files = {"package.json": '{"name": "r"}', "x-test/package.json": '{"name": "x", "private": true}', "n-test/package.json": '{"private": true}'}
     on = run(tmp_path / "on", load_profile("code-repo-conventions", PROFILES), files)
     assert on.f["x-test"]["rule_id"] == "R-ts-private-package" and "x-test" not in on.allc
-    p = mine(tmp_path, **{"private-test-packages-internal": False})
+    # Phase 1k K1 (intended change, the Architect's acceptance): the field is skipped only when BOTH settings that read it are off
+    p = mine(tmp_path, **{"private-test-packages-internal": False, "private-config-packages-are-components": False})
     assert p.manifest_reading.skip_fields == frozenset({"package-json.private"}) and "R-ts-private-package" not in [r.id for r in p.rules]
     off = run(tmp_path / "off", p, files)
     assert "x-test" in off.allc and off.f["x-test"]["rule_id"] == "R-comp-package-json"
@@ -667,7 +668,7 @@ def test_an_overlay_may_not_read_a_field_a_shipped_profile_skips(tmp_path):
 
 
 def test_an_overlay_narrowing_is_accepted(tmp_path):
-    p = overlay(tmp_path, "mine", extends=["code-repo-conventions"], settings={"private-test-packages-internal": False}, roles=["component", "other"],
+    p = overlay(tmp_path, "mine", extends=["code-repo-conventions"], settings={"private-test-packages-internal": False, "private-config-packages-are-components": False}, roles=["component", "other"],   # K1: both readers off
                 relevance={"primary": ["component"], "supporting": ["other"], "hidden": []}, manifest_reading={"readers": ["package-json"], "max_blobs": 100, **CODE_MR})
     d = load_profile("code-repo-conventions", PROFILES)
     assert set(p.manifest_reading.readers) == set(d.manifest_reading.readers) and p.manifest_reading.max_blobs == 100

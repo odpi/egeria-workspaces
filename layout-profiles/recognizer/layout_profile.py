@@ -28,9 +28,9 @@ BASES = ("manifest", "manifest-content", "convention", "judgement")
 CONFIDENCES = ("high", "medium", "low")
 MATCH_KEYS = ("path_glob", "path_segment", "name", "name_regex", "extension", "has_file", "parent_has_file", "has_entry", "ancestor_has_entry",
               "component_scope", "no_source_files", "parent_name_token", "has_child_dir", "orphaned", "segment_regex", "child_segment_regex", "groups_projects", "group_segment_regex", "min_content", "parent_not_role", "only_files",
-              "manifest_private", "not_path_segment", "test_project", "name_word")
+              "manifest_private", "not_path_segment", "test_project", "name_word", "config_package")
 DIR_ONLY_KEYS = ("has_file", "parent_has_file", "has_entry", "ancestor_has_entry", "no_source_files", "parent_name_token", "has_child_dir", "orphaned", "segment_regex", "child_segment_regex", "groups_projects", "group_segment_regex", "min_content", "parent_not_role", "only_files",
-                 "manifest_private", "not_path_segment", "test_project", "name_word")   # evaluated against a directory, not a file
+                 "manifest_private", "not_path_segment", "test_project", "name_word", "config_package")   # evaluated against a directory, not a file
 COMPONENT_SCOPES = ("within", "root")                  # file rules only: under some component / directly in a component's directory
 FILE_ONLY_KEYS = ("extension",)                        # meaningful only for a file name
 ASSIGN_KEYS = ("role", "relevance", "kind")
@@ -150,6 +150,13 @@ class Rule:
     name_words: frozenset = frozenset()          # directory rules (I1b) name_word (lower-case): a word of the directory's OWN name, split at - and _, is one of these
     tp_other_than: frozenset = frozenset()       # test_project's `other_than`: the directory holds at least one file or folder whose name is NOT one of these
     test_project: bool = False                   # test_project is set: all three hold, OR a proper ancestor directory is claimed by this same rule (a project nested below one)
+    cp_names: tuple = ()                         # directory rules (K1) config_package's `names` (globs, case-insensitive): a CONFIGURATION file by name
+    cp_house: tuple = ()                         # config_package's `housekeeping` (globs, case-insensitive): package housekeeping, neither configuration nor code
+    cp_index: frozenset = frozenset()            # config_package's `index` (lower-case names): configuration directly in the package only with another configuration file or a config word
+    cp_words: frozenset = frozenset()            # config_package's `words` (lower-case): the closed config words, matched as WORDS of the package folder's name split at - and _
+    cp_exts: tuple = ()                          # config_package's `word_extensions` (lower-case): in a config-word package, files with these endings also count as configuration (b2)
+    cp_exclude: frozenset = frozenset()          # config_package's `word_exclude_segments` (lower-case): a config-word package with a file below such a segment is not claimed
+    config_package: bool = False                 # config_package is set: every file below the directory is configuration or housekeeping, and at least one is configuration
     file_scope: bool = False                     # H1: the directory this (grain dir) rule claims is a file-role scope, like a component directory, though it is not a component
     named_dir: bool = False                      # a subtree rule that names the directory (`name`) rather than a path: it is a directory rule
     scope: str = ""                              # file rules: '' | 'within' (under a component) | 'root' (directly in a component's directory)
@@ -163,7 +170,7 @@ class Rule:
         """A rule is evaluated against DIRECTORIES when it tests a directory's files (has_file / parent_has_file / has_entry /
         ancestor_has_entry) or claims a component: its path_glob / path_segment / name / name_regex then apply to the directory itself."""
         return bool(self.has_files or self.parent_has_files or self.has_entries or self.ancestor_entries or self.no_source or self.parent_tokens or self.child_dirs or self.orphaned or self.segment_res or self.child_seg_res or self.group_min or self.content_min or self.parent_not_roles or self.only_files
-                    or self.manifest_private or self.not_segments or self.test_project or self.name_words) \
+                    or self.manifest_private or self.not_segments or self.test_project or self.name_words or self.config_package) \
             or self.grain == "component" or self.named_dir
 
     @property
@@ -552,6 +559,25 @@ def _compile_rule(where: str, raw: dict, roles: tuple, rel_map: dict, origin: st
     name_words = _as_list(match.get("name_word", []))
     if "name_word" in match and (not name_words or not all(isinstance(x, str) and x and not set(x) & set("-_/") for x in name_words)):
         raise ProfileError(f"{where}: match.name_word needs words (non-empty strings without '-', '_' or '/')")
+    cp = {}
+    if "config_package" in match:
+        cp = match["config_package"]
+        keys = {"names", "housekeeping", "index", "words", "word_extensions", "word_exclude_segments"}
+
+        def _strs(v, extra=lambda x: True):
+            return isinstance(v, list) and v and all(isinstance(x, str) and x and "/" not in x and extra(x) for x in v)
+        if not isinstance(cp, dict) or set(cp) != keys or not all(_strs(cp[k]) for k in keys - {"words", "word_extensions"}) \
+                or not _strs(cp["words"], lambda x: not set(x) & set("-_")) or not _strs(cp["word_extensions"], lambda x: len(x) > 1 and x.startswith(".")):
+            raise ProfileError(f"{where}: match.config_package needs a mapping with names, housekeeping (file-name globs), index (file names), words (words without "
+                               "'-' or '_'), word_extensions ('.json', ...) and word_exclude_segments (folder names), non-empty lists of strings without '/'")
+        cp_res = {}
+        for k in ("names", "housekeeping"):
+            cp_res[k] = []
+            for g in cp[k]:
+                try:
+                    cp_res[k].append(re.compile(glob_to_regex(g), re.IGNORECASE))
+                except re.error as exc:
+                    raise ProfileError(f"{where}: bad config_package {k} glob {g!r}: {exc}") from exc
     file_scope = raw.get("file_scope", False)
     if not isinstance(file_scope, bool) or (file_scope and (not dir_rule or raw["grain"] != "dir" or role == "component")):
         raise ProfileError(f"{where}: file_scope is a boolean, and true only on a directory rule of grain dir whose role is not component")
@@ -582,6 +608,10 @@ def _compile_rule(where: str, raw: dict, roles: tuple, rel_map: dict, origin: st
         manifest_private="manifest_private" in match, not_segments=frozenset(x.lower() for x in not_segs),
         tp_words=tp_words, tp_nc_parent=tp_nc_parent, tp_nc_res=tuple(tp_nc_res), tp_other_than=tp_other, test_project="test_project" in match,
         name_words=frozenset(x.lower() for x in name_words),
+        cp_names=tuple(cp_res["names"]) if cp else (), cp_house=tuple(cp_res["housekeeping"]) if cp else (),
+        cp_index=frozenset(x.lower() for x in cp.get("index", [])), cp_words=frozenset(x.lower() for x in cp.get("words", [])),
+        cp_exts=tuple(x.lower() for x in cp.get("word_extensions", [])), cp_exclude=frozenset(x.lower() for x in cp.get("word_exclude_segments", [])),
+        config_package="config_package" in match,
     )
 
 
@@ -1019,7 +1049,13 @@ def parse_profile(doc: Any, source: str = "<profile>", profiles_dir: Path | None
         if cleared:
             from dataclasses import replace as _dc_replace
             mreading = _dc_replace(mreading, **cleared)
-        skip = frozenset(f for name, d in decls.items() for f in d["reads"] if values.get(name) is False)    # D-J4: narrow only
+        # D-J4: narrow only. Phase 1k K1: a field several settings read (package-json.private: private-test-packages-internal and
+        # private-config-packages-are-components) is skipped only when EVERY setting that reads it is off; one setting off must not disable the other's rule.
+        readers_of: dict = {}
+        for name, d in decls.items():
+            for f in d["reads"]:
+                readers_of.setdefault(f, []).append(name)
+        skip = frozenset(f for f, names in readers_of.items() if all(values.get(n) is False for n in names))
         if skip != mreading.skip_fields:
             from dataclasses import replace as _dc_replace
             mreading = _dc_replace(mreading, skip_fields=skip)

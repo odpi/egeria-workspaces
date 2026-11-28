@@ -6,7 +6,7 @@
 # (a rule motivated by one repository is suspect; ablate it). Tune set: trellis, datahub, superset only (scores provisional). The component rules are
 # FROZEN as in 0.1.0; 0.2.0 adds only the file_roles layer below (path rules, no file content), which can neither change a component nor un-hide a file.
 profile_id: code-repo-conventions
-version: 0.11.0
+version: 0.12.0
 status: proposed
 applies_to: code-repo
 extends: [code-repo]
@@ -28,6 +28,12 @@ lists:
   gradle-build-files: [build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, gradle.properties]
   docs-site-files: [mkdocs.yml, mkdocs.yaml, docusaurus.config.js, docusaurus.config.ts, docusaurus.config.mjs, docusaurus.config.cjs, conf.py, antora.yml, book.toml, _config.yml, package.json, pom.xml, build.gradle, build.gradle.kts, Makefile]
   docs-extensions: [.md, .mdx, .rst, .adoc, .asciidoc, .txt, .ipynb]
+  # Phase 1k K1 (K-a, REVIEW-BRIEFS-1K-04A02-SPA): the shared-configuration file names of a private config-only package (file names only, case-insensitive globs;
+  # never read). R-conv-private-config-package adds the existing lint-config-names to it. Closed; no repository name.
+  shared-config-files: ["tsconfig*.json", "jsconfig*.json", ".eslintrc*", "eslint.config.*", ".eslintignore", ".prettierrc*", "prettier.config.*", ".prettierignore",
+                        ".stylelintrc*", "stylelint.config.*", "babel.config.*", ".babelrc*", "jest.config.*", "jest.preset.*", "vitest.config.*",
+                        "biome.json", "biome.jsonc", "tslint.json", ".editorconfig", "commitlint.config.*", ".commitlintrc*", "lint-staged.config.*", ".lintstagedrc*",
+                        ".markdownlint*", "postcss.config.*", "tailwind.config.*"]
 settings:
   # J3: named switches whose DEFAULTS are Dan's rulings (D-J1). A profile that extends this one may set them (`settings: {name: value}`); only the defaults
   # are held-out-confirmed. Fixed, never settings: the tooling principle of R-tool-package, the test-project principle rules, the names-only promise and
@@ -35,7 +41,8 @@ settings:
   scripts-are-tooling: {type: bool, default: true, doc: "a top-level scripts folder (and a manifest project under a scripts segment) is tooling, not a component (Phase 1h H1). Off: scripts folders are judged by the other rules"}
   lint-config-is-tooling: {type: bool, default: true, doc: "a top-level config folder holding only linter or style configuration is tooling (Phase 1h H2). Off: every top-level config folder is a configuration component"}
   docs-min-files: {type: int, default: 2, doc: "the number of documentation files that makes a docs folder (or src/docs, src/main/docs) a documentation component when it holds no site or build configuration (Phase 1g G2)"}
-  private-test-packages-internal: {type: bool, default: true, reads: [package-json.private], doc: "a private, test-named npm package is test support, not a component (Phase 1i I1/I1b). Off: the rule is inactive AND the private field of package.json is not read"}
+  private-test-packages-internal: {type: bool, default: true, reads: [package-json.private], doc: "a private, test-named npm package is test support, not a component (Phase 1i I1/I1b). Off: the rule is inactive; the private field of package.json is not read when private-config-packages-are-components is off too (Phase 1k K1)"}
+  private-config-packages-are-components: {type: bool, default: true, reads: [package-json.private], doc: "a private npm package whose files are only shared configuration (eslint, tsconfig, prettier and the like) and package housekeeping is a component of kind shared-configuration (Phase 1k K1). Off: the rule is inactive (today's behaviour); the private field of package.json is not read when private-test-packages-internal is off too"}
   gradle-test-projects-internal: {type: bool, default: true, doc: "a test-named Gradle project with no main source set and more than its build files is a test project, not a component (Phase 1i I1-G)"}
   src-docs-is-documentation: {type: bool, default: true, doc: "src/docs or src/main/docs at the repository root is a documentation component (Phase 1i I3)"}
 rules:
@@ -174,6 +181,24 @@ rules:
     confidence: low
     evidence: "a top-level directory with an __init__.py is an importable Python package even where the manifest sits at the repository root"
     tuned_on: [superset]
+  - id: R-conv-private-config-package
+    match:
+      has_file: package.json
+      manifest_private: true
+      config_package:
+        names: [$shared-config-files, $lint-config-names]
+        housekeeping: [package.json, "README*", "LICENSE*", "CHANGELOG*", .npmignore, .gitignore, .npmrc]
+        index: [index.js, index.cjs, index.mjs, index.json]
+        words: [config, configs, eslint, prettier, tsconfig, stylelint, babel, jest, vitest, lint, tailwind, postcss, commitlint]
+        word_extensions: [.json, .jsonc, .js, .cjs, .mjs, .ts, .cts, .mts, .yaml, .yml]
+        word_exclude_segments: [src, test, tests, __tests__]
+    when: {private-config-packages-are-components: true}
+    assign: {role: component, kind: shared-configuration}
+    grain: component
+    basis: manifest-content
+    confidence: medium
+    evidence: "a directory other than the repository root whose package.json (read from the git object database) has the top-level field private set to the boolean true (the field R-ts-private-package reads; no new field or file is read), and EVERY file anywhere below which is, by NAME only (case-insensitive), either (b) configuration: a name on the closed shared-config-files list (tsconfig*.json, jsconfig*.json, .eslintrc*, eslint.config.*, .eslintignore, .prettierrc*, prettier.config.*, .prettierignore, .stylelintrc*, stylelint.config.*, babel.config.*, .babelrc*, jest.config.*, jest.preset.*, vitest.config.*, biome.json, biome.jsonc, tslint.json, .editorconfig, commitlint.config.*, .commitlintrc*, lint-staged.config.*, .lintstagedrc*, .markdownlint*, postcss.config.*, tailwind.config.*) or on lint-config-names, or index.js, index.cjs, index.mjs or index.json directly in the package when another configuration file is in the package or the folder name has a config word; or package housekeeping (package.json, README*, LICENSE*, CHANGELOG*, .npmignore, .gitignore, .npmrc); and at least one of them is configuration, is a SHARED-CONFIGURATION package: a component. (b2) When a WORD of the package folder's own name, split at - and _ (case-insensitive; whole words, never a substring), is a closed config word (config, configs, eslint, prettier, tsconfig, stylelint, babel, jest, vitest, lint, tailwind, postcss, commitlint), its files ending .json, .jsonc, .js, .cjs, .mjs, .ts, .cts, .mts (so .d.ts too), .yaml or .yml also count as configuration, UNLESS a file lies below a src, test, tests or __tests__ folder of the package: then the package is not claimed. Earlier rules keep precedence (a private config package under tooling/ stays tooling, by R-tool-package). No file content is read. Its files keep their file roles. Known limits: a private config package that also ships code (a src folder, a plugin implementation) is not claimed; a config-word package's code-like files are counted as configuration by extension alone"
+    tuned_on: ["Phase 1k K1 (Dan's decision 1, STRUCTURAL TEST; the Architect's RULING W-K1 for (b2); the file-name list, the config words and the housekeeping names are closed lists, not fitted to a repository)"]
   - id: R-ts-private-package
     match: {has_file: package.json, manifest_private: true, name_word: $test-words, not_path_segment: $app-folders}
     when: {private-test-packages-internal: true}
