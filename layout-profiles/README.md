@@ -33,7 +33,8 @@ Outputs in OUTDIR, byte-identical for the same input and profile (checked on the
 
 See `profiles/generic-relevance.yaml` and `recognizer/layout_profile.py`. In short: `profile_id`, `version` (semver; a rule change bumps it),
 `status` (proposed | confirmed | retired), `applies_to`, optional `extends: [a, b]` (the child's rules first, then a's, then b's), `roles`,
-`relevance` (role -> primary | supporting | hidden), ordered `rules`, and schema-only `path_grammar` / `name_grammar`.
+`relevance` (role -> primary | supporting | hidden), ordered `rules`, and the conformance lists `path_grammar`, `name_grammar`, `required` and
+`allowed_only` (schema-only until Phase 2; see B1 below).
 
 A rule: `id`, `match`, `assign {role, kind?, relevance?}`, `grain`, `basis`, `confidence`, `evidence`. The loader rejects: an unknown key at any
 level, an unknown role or relevance, a role with no relevance, a duplicate rule id, a rule without evidence, a subtree rule that cannot say
@@ -254,7 +255,7 @@ Until M5 the recognizer read names and sizes only. M6 lets it read a SHORT, CLOS
 (`--blobs-git REPO REV` reads the blobs of one commit from the git object database; `--blobs-dir DIR` reads a non-git tree without following symlinks).
 Without a source the run is exactly the names-and-sizes run of M5 (`classes.json` says `manifest_reading.enabled: false`).
 
-**What may be read, and what is extracted** (nothing else is copied into a finding): `package.json` (`name`, `workspaces`), `pnpm-workspace.yaml` (`packages`),
+**What may be read, and what is extracted** (nothing else is copied into a finding): `package.json` (`name`, `workspaces`, and since Phase 1i the top-level `private` as a boolean only: exactly `true`, anything else false), `pnpm-workspace.yaml` (`packages`),
 `lerna.json` (`packages`), `Cargo.toml` (`[package].name`, `[workspace].members/exclude`), `pyproject.toml` (`[project].name`, `[tool.poetry].name`,
 `[tool.uv.workspace].members/exclude`), `go.work` (`use`), `pom.xml` (`artifactId`, `packaging`, `modules`), `settings.gradle(.kts)` (the string literals of `include`
 calls, by regex, never evaluated). **Never opened:** lock files, `.env` files, data files, notebooks, `setup.py`, `build.gradle`, `Dockerfile`, `metadata.yaml`,
@@ -662,6 +663,457 @@ Cause (Dan's ruling): `R-conv-scripts` made every top-level `scripts` folder a c
 
 Recall changes nowhere; tune-set recall stays 1.00 (trellis, superset, datahub) against the current keys. `scripts` leaves the candidate list in every repository where it was one (dagster, fastapi, btorch, ideavim, trellis, superset, egeria-python), and so do ideavim's `scripts-ts` and its `src`. The keyed `config` components (kafka, egeria-python, trellis) stay candidates; the three `config` folders that leave (dagster, motif, test-retry-gradle-plugin) hold only linter configuration. No `tools/src` (or other src below a tooling folder) was a candidate in these repositories, so the `parent_not_role` effect shows only on ideavim. File roles do not change anywhere (`file_scope`): no file-role finding and no per-role or per-rule count in `classes.json` moves; the only other changes are the component counts, the profile version (0.9.0) and the copied evidence text of the changed rules. Two runs of the new code give byte-identical outputs (119 of 119 files). The NB05 `bids-dataset` outputs (seeds 1 to 3 clean, drift-a and drift-b, and ds000117) are byte-identical with and without the Phase 1g and 1h profile and recognizer hunks applied to the NB05 head.
 
+## Phase 2, notebook 05, B0: a seeded BIDS-shaped generator (`samples/bids_gen.py`)
+
+Command: `python samples/bids_gen.py --seed 1 --subjects 3 --sessions 2 --out OUT [--mutations SPEC.yaml]`. `OUT` must be absent or empty.
+
+It writes `OUT/dataset/` (the tree), `OUT/paths.tsv` (`path<TAB>size`, sorted, the same as `recognizer/listpaths.py` gives) and `OUT/truth.jsonl`
+(one line per injected deviation: path, kind, status, rule, class; empty for a clean tree).
+
+The tree holds, per subject (and per session when `--sessions` > 0), the modality folders `anat`, `func`, `dwi` and `fmap`, and the top-level files
+`dataset_description.json`, `README`, `participants.tsv` and `CHANGES`. Data files are empty and sidecars are `{}`. `dataset_description.json` has exactly
+three fields: `BIDSVersion` (1.11.2), `Name` and `License` (`CC0`). Labels are synthetic (`sub-01`, `sub-02`, ...). No real data.
+
+The seed picks the tasks, runs, echoes, an acquisition label, the field-map layout, the session labels and the mutation targets. The same seed, counts
+and spec give a byte-identical tree and truth (tested).
+
+A spec is `mutations:`, a list of `{class, variant?, count?, file?}`. Mutations are applied in a fixed class order, whatever the spec order. The
+closed list of 17 classes:
+
+| class | kind/status | expected rule |
+|---|---|---|
+| missing-top-level-file | structure/missing | RQ-dataset-description, RQ-readme, RQ-participants or RQ-changes |
+| missing-modality-folder | structure/missing | RQ-datatype-ses (RQ-datatype without sessions) |
+| unexpected-top-level-folder | structure/unexpected | AO-root |
+| unexpected-file-in-modality-folder | structure/unexpected | AO-datatype |
+| entity-order (`task-x_sub-01_...`) | naming/misnamed | NG-bids |
+| unknown-entity-key | naming/misnamed | NG-bids |
+| illegal-label-character (`sub-0_1`, `sub-01!`) | naming/misnamed | PG-subject |
+| wrong-case, variant dir (`Sub-01`) or file (`T1W`) | naming/misnamed | PG-subject or NG-bids |
+| wrong-extension (`.nii.zip` for `.nii.gz`; BIDS allows `.nii.gz` and `.nii`) | naming/misnamed | NG-bids |
+| session-inconsistency | structure/missing | RQ-session |
+| stray-name (a `final_v2`-style copy) | naming/misnamed | NG-bids |
+| bidsversion-missing, license-missing | content-type/missing-field | CT-bidsversion, CT-license |
+| bidsversion-invalid, license-empty, name-empty | content-type/invalid-value | CT-bidsversion, CT-license, CT-name |
+| malformed-json | content-type/unreadable | CT-unreadable |
+
+A `missing` deviation's path is the EXPECTED path. A subject-level mutation (illegal-label-character, wrong-case dir, session-inconsistency,
+missing-modality-folder) uses a whole subject, and one subject always stays untouched as a witness, so every folder required per subject is still seen
+somewhere. Conflicts (two content mutations of one field, malformed-json with another content mutation, too few subjects or sessions) are refused.
+Rule ids are those of `profiles/bids-dataset.yaml` (B2).
+
+## Phase 2, notebook 05, B1: grammars, required paths and closed sets are evaluated (`recognizer/grammar.py`)
+
+`path_grammar` and `name_grammar` are no longer schema-only, and two new top-level keys join them: `required` and `allowed_only`. Every
+Phase 1 profile has none of them, so its outputs are byte-identical to ef5e2b14 (checked on the tune set and the dogfood trees, every profile,
+with and without manifest reading). A profile that declares `allowed_only` or `required` makes the recognizer judge the tree (every file the
+profile does not hide) and add CONFORMANCE findings to `findings.jsonl` and a `conformance` block to `classes.json`. Names only: no file is opened.
+
+Every item carries `id`, `basis`, `confidence` and `evidence` (and may carry `tuned_on`); the loader rejects an unknown key at any level, a reference
+to an id that does not exist, and an id used twice or equal to a rule id (the id goes into the finding id). Items compose through `extends` as rules do.
+
+- **`path_grammar`**: `{id, pattern, tokens, yields?}`. `pattern` is a relative directory path with named tokens, `sub-{sub}/ses-{ses}/{datatype}`;
+  `tokens` maps each token to `{regex: R}` (a full match) or `{values: [..]}` (one of them, exactly). Every token is defined and used once.
+- **`name_grammar`**: `{id, entities, label, suffixes, extensions}` for FILE names `<key>-<label>[_<key>-<label>...]_<suffix><extension>`.
+  `entities` is the ORDERED list of keys, each `{key, label?, token?, required_for?}`: `label` overrides the grammar's `label` regex; `token` ties the
+  entity to a token of the folder's pattern (present, and equal, exactly when the folder has that token: `sub-01_...` inside `sub-01/`); `required_for`
+  lists the suffixes that need the entity. `suffixes` is a list, or `{by_token: datatype, values: {anat: [T1w], ...}}` (`by_token` names the folder token the list depends on).
+  `extensions` is a list, or `{default: [...], by_suffix: {events: [.tsv]}}` (`by_suffix` overrides the default for a suffix); the longest listed extension is taken (`.nii.gz` before `.gz`).
+- **`required`**: a literal `{path}` that must exist, or `{of: <path_grammar id>, for_each: [tokens]}`: for each value of the `for_each` tokens seen in
+  the tree, every combination of the pattern's other tokens seen in it must exist (every subject has every session, and every datatype folder of it).
+- **`allowed_only`**: `{under, dirs?, files?, name_grammar?, not_checked?}`: a CLOSED set below the directories `under` names (`.` for the root, or
+  path_grammar ids): the sub-directories it allows (path_grammar ids), the files (exact names, and name_grammar ids), and `not_checked` globs of names
+  that are counted but never judged (with everything below them).
+
+**Judging an entry** of a directory an `allowed_only` item covers, in this order: it matches an allowed pattern or name exactly (conformant; a
+directory takes the pattern's tokens and is looked into); it matches a `not_checked` glob (not checked); it has the SHAPE of an allowed item (a
+pattern with its literals compared ignoring case and any text for a regex token, a value token ignoring case; for a file, a key of the grammar
+followed by `-`, or one of its suffixes ignoring case, among its `_` parts; an allowed exact name ignoring case): `naming`/`misnamed`, rule = that
+item, with a short `reason` (`entity-order`, `unknown-entity`, `label`, `case`, `suffix`, `extension`, `missing-entity` ...); otherwise
+`structure`/`unexpected`, rule = the first `allowed_only` item that covers the directory. Nothing below a misnamed or unexpected directory is judged.
+A `required` path that is absent is `structure`/`missing`, and the finding's path is the EXPECTED path. It is not reported when its parent folder is
+absent too (only the shallowest absence is reported), nor when a sibling that differs from it only in case was reported misnamed (one deviation).
+A folder that no `allowed_only` item covers is not checked.
+
+**Findings.** A conformance finding has `kind` (`structure`, `naming` or `content-type`) and `status` (`missing` or `unexpected`; `misnamed`;
+`missing-field`, `invalid-value` or `unreadable`), `grain: conformance`, the item's id as `rule_id`, its basis, confidence and evidence, and
+`reason` for a misnamed one. It has no role or relevance (the `kind` of a component finding is unchanged). `finding_id` keeps its formula,
+`sha256(profile_id@major | rule_id | path)[:16]`, so a missing file keeps its id across surveys. `content-type` (B2) is in the enum from the start.
+**`classes.json` `conformance`**: checked items (entries judged plus required paths expected), conformant items, findings by kind and status, the
+score (conformant / checked) and the not-checked files with their roots and reasons (`not-checked`, `below-finding`, `no-closed-set`).
+
+## Phase 2, notebook 05, B2 and B6: the `bids-dataset` profile 0.1.1 and the `dataset_description.json` content checks
+
+`profiles/bids-dataset.yaml` (extends `generic-relevance`, so `.git` and the like stay hidden and are not judged) declares a SUBSET of BIDS v1.11.2
+(SOURCES.md): the datatypes `anat`, `func`, `dwi` and `fmap`; the entities `sub`, `ses`, `task`, `acq`, `dir`, `run` and `echo` in the specification's
+order; the suffixes per datatype in the profile; NIfTI data as `.nii.gz` or `.nii`; the top-level files; and three content checks. `sub-emptyroom`, the
+specification's subject for MEG empty-room recordings, is outside the subset and not checked. Its rule ids are the ones `samples/bids_gen.py` puts
+in `truth.jsonl`: `PG-subject`, `PG-session`, `PG-datatype(-ses)`, `NG-bids`, `RQ-*`, `AO-root`, `AO-subject`, `AO-session`, `AO-datatype` and `CT-*`.
+`tuned_on: "generated (bids_gen seeds 1-3)"`; no rule names a real dataset. Two facts were corrected after the Architect's read-back, from the
+specification's own text (`.nii` is BIDS; `sub-emptyroom` is MEG's), and carry `tuned_on: "BIDS spec; noticed on ds000117 (reported-only sample)"`.
+The scanned root is the dataset root.
+
+**Study consistency apart from the standard.** A `required` item may carry `category: study-consistency` (default `standard`). `RQ-session`,
+`RQ-datatype` and `RQ-datatype-ses` (every subject has every session, and every datatype folder, seen in the dataset) are study-consistency
+checks: a regular study's protocol, which BIDS itself does not require. So are (0.1.1) `RQ-readme`, `RQ-participants` and `RQ-changes`, files this
+profile requires that BIDS only recommends or allows. When a profile has such items, the `conformance` block of `classes.json`
+has `by_category` (checked items, findings and score per category; entries and content fields count as `standard`) and each conformance finding
+carries its `category`, so a report can say "BIDS 69%, study consistency 94%".
+
+**`kind` takes its vocabulary from the grain.** For grain `conformance` it is one of `structure`, `naming` or `content-type` (with a `status`). For
+component and role findings it stays the component or role kind, as before. The loader refuses a rule, manifest rule or structural rule whose
+kind is `structure`, `naming` or `content-type`, so the two vocabularies cannot be confused.
+
+**Content checks** (top-level key `content_checks`; NOTE-PHASE2 §2 row and §10). Only `dataset_description.json`, only its fields `BIDSVersion`,
+`Name` and `License`, only at the scanned root, only under `bids-dataset` (the loader refuses any other file, field or profile), and only when a
+blob source is given (`--blobs-dir DIR` or `--blobs-git REPO REV`); without one, `classes.json` says `content_reading.enabled: false`. One item per
+field (`{id, file, field, check: {regex: R} | {non_empty: true}}`) and one `unreadable: true` item. The file is read under the 256 KiB cap by the
+safe JSON parser (time limit, depth limit). Statuses: `missing-field` (absent or not a string), `invalid-value` (fails the check, or is longer than
+256 characters; the value is stored only up to 256 characters), `unreadable` (parse error, not a JSON object, over the cap; no field is checked
+then). The checks: `BIDSVersion` matches `\d+\.\d+\.\d+`, `Name` and `License` are not empty. Findings carry `basis: manifest-content`,
+`evidence_file`, `evidence_field` and `evidence_blob` (the git blob sha, or the file's sha256 for a non-git tree). No other field is copied
+anywhere (tested). A missing `dataset_description.json` is a `structure`/`missing` finding only. Each checked field counts as one checked item;
+an unreadable file counts as one. `content-reads.txt` lists the files opened.
+
+Results: clean trees (seeds 1-3 and more, with and without sessions) have 0 findings and score 1.0. Each of the 17 classes injected alone, and
+all of them together, is found exactly: the conformance findings equal `truth.jsonl` by path, kind, status and rule, with nothing else.
+
+**ds000117** (bids-examples @ 5e00d47b, names and sizes only plus its `dataset_description.json`; reported, NOT scored). On `samples/ds000117/paths.tsv`
+with `--blobs-dir samples/ds000117`, under 0.1.1: 2,448 files; 1,792 not checked (derivatives, stimuli, sub-emptyroom, meg, beh, top-level,
+subject-level and session-level sidecars and tables, scans files); 866 checked items, 5 findings, score 0.994 (standard 1.0 on 767 items, 0 findings;
+study consistency 0.949 on 99, 5 findings). The content checks pass (BIDSVersion 1.8.0, License CC0). The 5 `missing` are `dwi` folders absent for
+some subjects: honest study-consistency findings. **B6 (0.1.1)** closed three gaps the Architect found on 0.1.0, which had 882 checked items, 245
+findings, score 0.722 (standard 0.695 on 786 items, 240 findings; study consistency 0.948 on 96, 5 findings): `RQ-participants` and `RQ-changes`
+(BIDS RECOMMENDS participants.tsv and makes CHANGES OPTIONAL) are now `study-consistency`; `FLASH` (deprecated in BIDS 1.11.2 but still valid) is an
+`anat` suffix (was 224 `suffix` findings); and `*.tsv` is not checked at subject and session level, as `*.json` was (inheritance; was 16 `unexpected` MEG
+`channels.tsv` files at session level). B6.1 made `RQ-readme` study consistency too (BIDS RECOMMENDS README), which moves one checked
+item from standard to study consistency and changes no finding. Before the read-back fixes the figures were 423 findings, score 0.589 (47 `.nii` field
+maps, and 130 + 1 + its file from `sub-emptyroom`). The Architect's offline bids-validator run compares them after B4.
+
+**Known limits** (what the subset leaves out or judges more strictly than BIDS):
+- `derivatives/`, `sourcedata/`, `code/`, `stimuli/` and `phenotype/` are not checked (only counted).
+- Inheritance is not modelled: top-level, subject-level and session-level sidecars and tables (`*.json`, `*.tsv`) are not checked. Inheritance applies at subject level too (a dataset without sessions keeps its inherited sidecars and tables in the subject folder), so AO-subject leaves `*.tsv` not checked as AO-session does.
+- Sidecar content, `participants.tsv` and every data file are never read; only `BIDSVersion`, `Name` and `License` of the root `dataset_description.json` are read.
+- Other datatypes (meg, eeg, ieeg, beh, pet, perf, micr, motion, mrs, nirs) are not checked; physio and stim recordings are not checked.
+- Only the entities sub, ses, task, acq, dir, run and echo; any other BIDS entity (ce, rec, mod, part, ...) is reported as `unknown-entity`.
+- Only the suffixes listed per datatype; others, such as T2starw, are reported as `suffix`.
+- Any listed entity may appear with any suffix; per-suffix entity rules beyond `task` for bold, sbref and events are not checked.
+- README, participants.tsv and CHANGES are required here; BIDS 1.11.2 recommends the first two and makes CHANGES optional. All three are scored as study consistency (0.1.1). README.md, README.rst and README.txt are allowed but do not satisfy the README requirement.
+- RQ-session, RQ-datatype and RQ-datatype-ses expect a regular study (every subject has every session and datatype folder seen); they are study-consistency checks, scored apart, and a study whose subjects legitimately differ will have findings there.
+- Session-level files of datatypes outside the subset other than sidecars and tables (`*.json`, `*.tsv`), such as `*_physio.tsv.gz`, are reported `unexpected`.
+- The License value is not checked against a list in v0.
+- `.bidsignore` is not read.
+
+## Phase 2, notebook 05, B3: the conformance report and drift (`recognizer/conformance.py`, `recognizer/drift.py`)
+
+```
+python -m recognizer.conformance OUTDIR              # writes OUTDIR/conformance.json and a "Conformance" section of OUTDIR/report.md
+python -m recognizer.drift OLD_OUTDIR NEW_OUTDIR     # writes NEW_OUTDIR/drift.json (or --out) and a "Drift" section of NEW_OUTDIR/report.md
+```
+Both read only the outputs of a survey (`findings.jsonl`, `classes.json`), never the tree. Each replaces its own marked section of `report.md`, so
+running them again changes no byte.
+
+**`conformance.json`**: the profile, the score (conformant checked items / checked items), the checked items (entries, required paths, content
+fields), the findings by kind and by kind and status, the not-checked files and roots, what content was read, and the conformance findings
+(id, path, kind, status, rule, reason). The headline is `97% conformant; 12 findings` (the percentage is floored, so a tree with a finding never
+shows 100%). It refuses a survey whose profile declares no conformance.
+
+**`drift.json`**: the CONFORMANCE findings of the two surveys compared by `finding_id`: `new` (in NEW only), `resolved` (in OLD only) and `unchanged`
+(in both; an unchanged id whose status or reason changed, such as a field that went from `invalid-value` to `missing-field`, is marked `changed` with
+the old status), with counts. A missing file keeps its id, so it stays `unchanged` until it is put back. The two surveys must use the same profile id
+and major version (otherwise the ids are not comparable and drift refuses). Headline: `3 new since last survey; 0 resolved; 0 unchanged`.
+
+Results (tests, seeds 1-3, the builder-written specs `samples/specs/drift-a.yaml` (13 deviations) and `drift-b.yaml` (3)): two surveys of the same
+tree have 0 new and 0 resolved and byte-identical outputs; clean to mutated gives `new` = exactly the truth set; mutated to fixed back gives
+`resolved` = the same set, with the same ids. Where the survey has `by_category`, `conformance.json` carries it and the report section gives the
+score per category.
+
+## Phase 2, notebook 05, B4: the notebook (`coco-workbooks/7. layout-semantics/05 conformance-and-drift.ipynb`)
+
+The Coco pattern, local only (decision 4(a)): generate a clean tree (seed 1, 6 subjects, 2 sessions), survey it (100% conformant; 0 findings),
+inject `samples/specs/drift-a.yaml`, survey again (95% conformant; 13 findings; BIDS and study consistency scored apart), report drift (13 new since
+last survey), answer the UC6 questions from the stored `conformance.json` and `drift.json`, check the answer against `truth.jsonl` (equal), fix the tree
+back (13 resolved, same ids), and survey the ds000117 file list (reported, not scored). The Resource Explorer, Portal and Egeria cells are marked
+"Phase 3 — not run" and do nothing. "Over the allowed count" is answered "not checked in v0": the profile has no count rules.
+
+`tests/test_notebook05.py` runs the notebook's code cells top to bottom in a fresh interpreter with the network blocked (well under 2 minutes), and
+checks that the outputs are cleared, that no absolute or local path is in it, that it imports only the standard library, PyYAML and this folder's
+code, and that the Phase 3 cells are marked. It works from the notebook's own folder in a checkout; the work folder is a temporary folder, removed
+at the end.
+
+## Phase 2, notebook 04a, A0: a seeded CalculiX-shaped parametric-sweep generator (`samples/fea_sweep_gen.py`)
+
+Command: `python samples/fea_sweep_gen.py --seed 1 --out OUT [--grid 4x5x3 | --large] [--ran-fraction 0.8] [--mutations SPEC.yaml]`. `OUT` must be
+absent or empty.
+
+It writes `OUT/study-<name>/` (the tree), `OUT/paths.tsv` (`path<TAB>size` of the study's files, sorted, paths starting with `study-<name>/`) and
+`OUT/truth.jsonl` (one line per injected deviation: path, kind, status, class, the variant for a class that has variants, and the expected rule for
+off-grammar-case-name; empty for a clean tree).
+**The scanned root is `OUT`, the parent of the study folder**: the recognizer makes parts only below a component that is not the scanned root, and the
+study is that component (approved by the Architect, 2026-11-27).
+
+The tree models file NAME conventions only: CalculiX (`.inp` input deck, `.frd` results, `.dat` printed output, `.sta` step status, `.cvg`
+convergence, `.msg` messages, `.12d` eigen data, `.rout` restart) and Gmsh (`.msh` meshes). Every file is a one-line placeholder; no deck, mesh,
+result or example is copied and no tool is run (SOURCES.md). Per study: `README.md`, `sweep.yaml` (presence only, never read), `templates/base.inp`,
+`materials/<material>.inp`, `mesh/<part>_<level>.msh`, one folder `cases/case_E<E>_t<t>_mesh-<level>/` per grid point (`job.inp` and `run.log`;
+a case that ran also has `job.frd`, `job.dat`, `job.sta`, `job.cvg`, `job.msg`, and some `job.12d` and `job.rout`), `post/<case-id>/` for each case
+that ran and `post/sweep-summary.csv`, `validation/rig-<id>/`, and junk to hide (`scratch/`, `job.inp.bak`, `README.md~`, `templates/base.inp~`).
+
+The grid is `--grid ExTxM`: E moduli (integers, GPa), t thicknesses (`p` is the decimal point: `t2p0` = 2.0) and M mesh levels (the first M of
+coarse, medium, fine). The default is 4x5x3 = 60 cases; `--large` is 10x20x3 = 600. `--ran-fraction` (default 0.8, rounded) of the cases ran. The
+seed picks the grid values, the study name, parts and materials, which cases ran, and the mutation targets. The same seed, grid, fraction and spec
+give a byte-identical tree and truth (tested).
+
+A spec is `mutations:`, a list of `{class, variant?, count?}`, applied in a fixed class order. The closed list of 9 classes (kind/status as ruled
+by the Architect, 2026-11-27):
+
+| class | example | kind/status |
+|---|---|---|
+| missing-input-deck | a case that did not run has no `job.inp` | structure/missing (path `<case>/job.inp`) |
+| results-without-deck | a case that ran has no `job.inp` | structure/missing (path `<case>/job.inp`; never the same case as the class above) |
+| off-grammar-case-name, variants no-decimal, wrong-case, stray-suffix | `case_E210_t2_mesh-fine`, `Case_E210_t2p0_mesh-fine`, `case_E210_t2p0_final_v2` | naming/misnamed (a folder under `cases/` is a case); rule PG-case or PG-case-any, below |
+| off-grid-value, variants E, t | `case_E999_...`, `case_E210_t9p9_...` | naming/off-grid |
+| duplicate-combination, variants E, t | `case_E0210_...` beside `case_E210_...`, `t2p00` beside `t2p0` | structure/duplicate (path: the SECOND folder in sorted path order) |
+| stray-deck | `cases/job_old.inp` at the level of the case folders | structure/unexpected |
+| bad-mesh-level | `case_E210_t2p0_mesh-ultra`, in case names only (mesh is a grid axis) | naming/off-grid |
+| unexpected-top-level-folder | `study-<name>/misc/` | structure/unexpected |
+| orphan-post | `post/<case-id>/` whose case is gone | structure/unexpected ("no matching case") |
+
+A mutation that renames or removes a case removes that case's `post/` folder too (except orphan-post), so each mutation is one deviation. Each
+mutation uses its own case. off-grid and duplicate are found only against a declared grid (the profile instance, A2). A bad mesh level is never
+injected into `mesh/` file names: those are not judged against the levels in 0.1.0.
+
+**The expected rule of a misnamed case folder** is decided by one stated criterion, the same in the generator (`expected_case_rule`) and the engine:
+the name has the case SHAPE (the last segment of the PG-case pattern with its literals compared ignoring case and each regex token relaxed to
+one character or more: `case_E.+_t.+_mesh-.+`, any case) gives PG-case; any other folder name directly under `cases/` gives the catch-all
+PG-case-any. So `case_E210_t2_mesh-fine` and `Case_E210_...` are PG-case, `case_E210_t2p0_final_v2` and `case_E210_t2p0_mesh-` are PG-case-any.
+
+## Phase 2, notebook 04a, A1: the `fea-sweep` profile 0.1.0 and the parameter tokens on part findings (F1)
+
+`profiles/fea-sweep.yaml` (extends `generic-relevance`) recognizes a CalculiX-shaped parametric sweep by file NAMES only (`sweep.yaml`, decks
+and logs are never opened). The scanned root is the PARENT of `study-<name>/`. `tuned_on: "generated (fea_sweep_gen seeds 1-3)"`; no rule
+names a real study.
+
+- **One component, N parts.** The folder that holds `sweep.yaml` is ONE component, kind `simulation-sweep` (basis manifest: the file's presence,
+  as for `pyproject.toml`). Every folder directly under its `cases/` is a part (`part_of` the sweep), kind `simulation-case`.
+- **Supporting:** `templates/` and `materials/` (role source, kind `input`), `mesh/` (source, `mesh`), each case's `job.inp` (source,
+  `input-deck`), `post/` (role generated with relevance supporting, kind `derived`), `validation/` (test, `validation-reference`), and the
+  study's `README.md` and `sweep.yaml`.
+- **Hidden (counted per rule in `classes.json`, not shown):** `.frd`, `.dat` and `.12d` in a case (generated, `solver-results`); `.rout` and
+  `.rin` (generated, `solver-restart`); `.sta`, `.cvg` and `.msg` (runtime-output, `solver-status`); a case's `run.log` (runtime-output,
+  `run-log`); `scratch/` (scratch); and `*.bak` and `*~` below the study (backup, files only).
+- **Closed sets (conformance, names only):** the scanned root holds the study folder (AO-root); the study holds `README.md`, `sweep.yaml`,
+  `cases/` and the supporting folders (AO-study); `cases/` holds case folders only (AO-cases; a FILE there, such as `job_old.inp`, is
+  `structure`/`unexpected`); a case folder holds `job.inp` (AO-case; its hidden files are not judged). `templates/`, `materials/`, `mesh/`,
+  `post/` and `validation/` are not closed sets in 0.1.0.
+- **The case grammar** PG-case is `study-{study}/cases/case_E{E}_t{t}_mesh-{mesh}`: E `[0-9]+`, t `[0-9]+p[0-9]+` (`p` is the decimal point),
+  mesh `[a-z]+`. The values allowed are the grid's, declared in the profile instance (A2), not in the profile.
+- **The catch-all PG-case-any** is `study-{study}/cases/{case}` with the token regex `(?!)`. That regex never matches, so no folder ever conforms
+  to PG-case-any; but the engine reports a folder that has the SHAPE of an allowed pattern as misnamed, and a regex token's shape is any text, so
+  every folder under `cases/` that fails PG-case is `naming`/`misnamed`: cases/ holds only cases, so such a folder is a misnamed case. The rule
+  is PG-case when the name has PG-case's shape (`case_E.+_t.+_mesh-.+`, any case) and PG-case-any otherwise; the generator's
+  `expected_case_rule` states the same criterion (tested on both sides and on the boundary). It is a declared rule of this profile only.
+
+**F1, tokens on part findings** (approved by the Architect, 2026-11-27). A COMPONENT finding whose folder a path_grammar pattern with `yields`
+typed gets `yields` (the pattern's word, here `case`) and `tokens` (the raw name strings: `{"E": "210", "mesh": "fine", "study": "bracket",
+"t": "2p0"}`; `t2p00` stays `2p00`). A folder that fails the grammar is still a part, without tokens. Nothing changes for a profile whose
+`yields` patterns type no component folder (bids-dataset types subject folders, which are not components) or that has no `yields` (tested both
+ways); the Phase 1 and NB05 outputs are byte-identical.
+
+**Collapse (UC1), generic-relevance alone versus fea-sweep** (default grid 4x5x3; `--large` 10x20x3):
+
+| tree | files | folders | generic-relevance: components, hidden files, unclassified | fea-sweep: components + parts, hidden files (bytes) |
+|---|---:|---:|---|---|
+| seed 1 | 559 | 116 | 0, 62 (11.1%), 88.9% | 1 + 60, 342 = 61.2% (61.4% of bytes) |
+| seed 2 | 562 | 115 | 0, 62 (11.0%), 89.0% | 1 + 60, 348 = 61.9% (62.1%) |
+| seed 3 | 560 | 115 | 0, 62 (11.1%), 88.9% | 1 + 60, 345 = 61.6% (61.8%) |
+| seed 1 `--large` | 5,439 | 1,088 | 0, 602 (11.1%), 88.9% | 1 + 600, 3,386 = 62.3% (62.5%) |
+
+generic-relevance hides only the `.log` and `.bak` files and names no component, so a reader sees 497 files in 116 folders; fea-sweep shows one
+sweep of 60 cases and hides the solver output. Byte shares follow file shares because every generated file is a one-line placeholder. Token
+extraction is 100% on clean names (every case of seeds 1-3 and the large grid; tested). Clean trees: 0 conformance findings, score 1.0.
+
+**Known limits (0.1.0):**
+- Mesh file names under `mesh/` are not checked against the declared levels (0.1.0); a bad mesh level is found in case names only.
+- One solver's naming: other FEA tools (Code_Aster `.comm`/`.export`/`.med`, Abaqus `.odb`) need their own profile variants; they are not in 0.1.0.
+- `templates/`, `materials/`, `mesh/`, `post/` and `validation/` are not closed sets; their file names are not judged.
+
+## Phase 2, notebook 04a, A2: conformance and drift on the sweep (F2 to F6), and the profile instance
+
+```
+python -m recognizer.recognize OUT/paths.tsv --out SURVEY --profile fea-sweep --instance fea-sweep.instance.yaml
+python -m recognizer.conformance SURVEY
+python -m recognizer.drift OLD_SURVEY NEW_SURVEY
+```
+
+`fea-sweep` 0.1.0 adds, by names only:
+- **RQ-case-deck**: every case folder holds `job.inp` (structure/missing at `<case>/job.inp`).
+- **RQ-case-status**: a case that holds `job.frd` (it RAN) also holds `job.sta`.
+- **ST-not-run**: a case without `job.frd` is counted as `not-run` in `classes.json` (`conformance.states`), with its path. It is a state, not a
+  finding, and it is not in the score.
+- **PG-post-case** with `match_of: PG-case`: a `post/<case-id>/` with no case of the same parameters is structure/unexpected, evidence "no matching
+  case". `post/` holds the case folders and `sweep-summary.csv` (AO-post); a case's post folder holds `summary.csv` and `plot-*.png` (not checked).
+
+**The profile instance** (`--instance FILE`): the grid comes from a small YAML that the notebook writes beside the profile, never from `sweep.yaml`
+(never opened). Its keys are `instance_of` (the profile id), `id`, `grid` and an optional `evidence`; `grid` maps a path_grammar id to the values
+each of its tokens may take, for example `{PG-case: {E: [70, 210], t: [2p0, 3p5], mesh: [coarse, medium, fine]}}`. It is read whole (at most
+64 KiB) by PyYAML's safe loader, it is the ONLY content read, and it is listed in `content-reads.txt` (`instance: <file name>`) and in
+`classes.json` (`conformance.instance`: id, file name, sha256, the grid). With no instance there is no grid check at all. Each typed folder of a
+grid pattern is two checked items:
+- **off-grid** (naming/off-grid, rule `<id>.off-grid`): a token value outside the declared grid. One finding per folder; its evidence names each
+  such token and the grid, and `reason` lists the tokens. The mesh level is a grid axis like E and t.
+- **duplicate** (structure/duplicate, rule `<id>.duplicate`): the second and later folders, in sorted path order, whose tokens equal an earlier
+  folder's. Its evidence names the first folder.
+
+Numbers are compared normalised: a value of digits with `p` as the decimal point, or a number in the instance, is a decimal, so `t2p00` == `t2p0`
+== 2.0 and `E0210` == `E210`. Anything else is compared as a string.
+
+**Engine features** (approved by the Architect, 2026-11-27; each is inert for a profile that does not use it, tested, and the Phase 1 and NB05
+outputs are byte-identical):
+- **F2**: a `required` item with `of` and `path` (and optionally `when_present`) asks that every folder typed by that pattern hold the file. Presence
+  is tested on ALL listed names, hidden ones included (names only, nothing opened). When a profile declares such an item, folders that hold only
+  hidden files (outside hidden subtrees such as `scratch/`) are typed too, so the missing deck of a case that holds only its (hidden) `run.log`
+  is found. Hidden files are still never judged against a closed set, and part formation, relevance counts and shares do not change. A case
+  folder whose files are all hidden is still a part; F2 types it, so its missing deck is reported (and its part finding carries its tokens).
+- **F3**: `states: [{id, of, name, absent}]`, counted per typed folder.
+- **F4**: `--instance` (above); the statuses `off-grid` (kind naming) and `duplicate` (kind structure) join the closed lists.
+- **F5**: a path_grammar item may name `match_of: <path_grammar id>`; tokens the two patterns share are compared normalised.
+- **F6**: when either survey has PART findings, `drift.json` has `parts: {new, resolved, unchanged}` by finding id, and the Drift section of
+  `report.md` says so; otherwise the key is absent. Conformance drift is unchanged.
+
+**Results** (tests; seeds 1-3; the builder-written specs `samples/specs/fea-a.yaml`, every class once, and `fea-b.yaml`, the other variants with
+counts above one): clean trees have 0 conformance findings and score 1.0; clean to mutated gives `new` = exactly `truth.jsonl` by path, kind and
+status (and rule for the misnamed cases), with nothing resolved. Drift (`samples/fea_sweep_gen.py`'s `evolve`: add 6 cases at a new modulus,
+declared in the instance, remove 2, rename 1): 0 new and 0 resolved conformance findings; parts 7 new, 3 resolved, 57 unchanged. The rename is
+one resolved and one new, because **finding ids are path-based** (`sha256(profile@major | rule | path)`): move detection is backlog. Two runs
+give byte-identical outputs.
+
+**Known limits (0.1.0):**
+- Case state from names only: "ran" means `job.frd` exists. A run attempt that failed but wrote partial results is not told apart from a good
+  one; that needs `.sta` content, a later decision (D2).
+- A renamed case is one resolved part and one new part, not a move.
+- The grid is checked per token; a grid that is not a full product (some combinations never planned) cannot be declared, and a grid point with no
+  case is not reported.
+
+## Phase 2, notebook 04a, A3: the notebook
+
+`coco-workbooks/7. layout-semantics/04a simulation-case-layout.ipynb` generates a clean sweep (seed 1, 4x5x3), recognizes it with
+`generic-relevance` alone (497 assets shown in 116 folders, no component) and with `fea-sweep` (1 sweep, 60 cases, 61% hidden output), prints a
+parameter table from the case tokens, writes the profile instance in its work folder and checks conformance (100% conformant; 0 findings; 12
+not-run), injects `samples/specs/fea-a.yaml` (10 new findings, equal to `truth.jsonl`), answers the E1 layout questions (which cases exist, which
+ran, which are off-grid, where the results are) from the stored outputs, and reports drift after `evolve` (parts 7 new, 3 resolved). The Resource
+Explorer, Portal, Egeria and lineage cells are marked "Phase 3/4 — not run". Outputs are cleared. `tests/test_notebook04a.py` runs the code cells
+top to bottom with the network blocked and checks for cleared outputs, no absolute or local path, standard-library and PyYAML imports only, and
+the marked Phase 3/4 cells.
+
+**Terms** follow the Architect's glossary of simulation studies (2026-11-27): the **sweep** is the set of cases from one template over one declared
+grid, ONE component (the folder `study-<name>/`); a **case** is ONE grid point, a part of the sweep and never the sweep; a **run** is one attempt
+to execute a case; a **survey** is one snapshot, written once.
+
+**Known limits of 0.1.0 (cases, run attempts and versions; brief Amendment 2):**
+- One folder per case; "ran" means `job.frd` exists. A failed attempt is indistinguishable from a good one (names only).
+- CalculiX writes `job.*` in place, so a re-run overwrites the previous attempt and is invisible. A copied attempt folder (`case_..._v2`,
+  `_old`) is reported as a misnamed case, or as a duplicate when its parameters match.
+- Survey outputs are immutable snapshots; drift compares two snapshots. Attempts are not sealed, and nothing checks that a finished result was
+  left unchanged (UC14, not built).
+- A renamed case is one resolved finding plus one new finding.
+- Attempt folders, a current-attempt pointer, sealing and any read of `job.sta` are not built; they wait for Dan's decisions D1 and D2.
+
+## Phase 1i (I1, I1-G, I1b, I2, I3, I4): internal test packages are not components; more test-folder names; a docs folder under src/ (`code-repo-conventions` 0.10.0, `code-repo` 0.5.0)
+
+Cause (Dan's ruling 1): internal test projects outside a top-level test folder (private npm workspace packages, test-harness projects, unpublished Gradle test projects) were components.
+
+- **I1 (i), manifest scope:** the `package.json` reader also records the top-level `private` field, as a boolean only (`true` exactly; the string `"true"`, `1`, `false` or no field are false). No other new field, and no new file is opened: the `package.json` files were already read, and `manifest-reads.txt` (the paths opened) is unchanged. `code-repo` 0.5.0 for the reader change.
+- **I1 (ii), `R-ts-private-package`** (before `R-conv-node-src`, so before `R-comp-package-json` and `M-workspace-member`; the earlier convention rules keep precedence): a directory other than the repository root whose `package.json` has `"private": true` AND whose own name has a word, split at `-` and `_`, that is `test`, `tests` or `testing` (case-insensitive; I1b) is role `test-support`, kind `private-package`, basis `manifest-content`, and not a component, UNLESS a whole segment of its path (its own name included, case-insensitive) is `apps`, `app`, `applications`, `services`, `sites`, `website` or `web` (a private application in a monorepo stays a component). New match keys `manifest_private: true` (the directory's package.json was read and says private; never the root; without manifest reading it never matches), `not_path_segment: [names]` and (I1b) `name_word: [words]` (a word of the directory's own name, split at `-` and `_`, case-insensitive).
+- **I1 (iii):** the rule is `file_scope: true`, so everything below such a directory keeps its file roles and is counted as before, also without a root component.
+- **A private workspace root below the repository root** (a `package.json` that declares `workspaces`) stays `M-aggregator`, as before: it was not a component already, and its members are judged on their own.
+- **I1-G, `R-fx-gradle-test-project`** (Dan's pick B, a structural test; after the test-folder and fixture rules, which keep precedence, and before `M-workspace-member` and `R-comp-*`): a Gradle project (a directory holding `build.gradle` or `build.gradle.kts`, not the repository root) is role `fixture`, kind `test-project`, not a component, when ALL of: (a) a word of its directory name split at `-` and `_` is `test`, `tests` or `testing` (case-insensitive: `x-codegen-test`, `x-protocol-test-codegen`, `test-x`); (b) it has NO `src/main` folder and no `src/<x>Main` folder (I1b: a child of `src` whose name ends in a capitalised `Main`, such as the Kotlin Multiplatform `commonMain` or `jvmMain`); (c) it holds at least one file or folder other than `build.gradle`, `build.gradle.kts`, `settings.gradle`, `settings.gradle.kts` and `gradle.properties`. A Gradle project nested anywhere below such a project is one too, whatever its name. Names and folder presence only; no build file is opened. New match key `test_project: {name_words, not_child_dir: {parent, regex}, other_than}` (I1b: `not_child_dir` is `{parent: src, regex: ['^main$', 'Main$']}`, a FOLDER below `src` whose name matches). `file_scope: true` (its files keep their roles).
+- **Changed expectation:** the Phase 1e test of a declared Gradle project `x-test` with two sub-projects and no `src/main` now expects all three to be `R-fx-gradle-test-project` fixtures (they were components).
+- **Unchanged:** a project that is only its build file(s) (a starter or a BOM); `x-test` with `src/main` (a published test library); `contest`, `attestation`, `latest-x`, `x-testkit`; a folder without its own Gradle build file; a top-level grouping test folder (the existing rules). `R-conv-node-src` is not changed: a `<top>/src` beside a private top-level `package.json` is still a source-root component (its `parent_not_role` names tooling only). Finding ids of unaffected components do not change (the major version is unchanged).
+- **I1b (the Architect's ruling on the I4 fit):** the first I1 rule excluded every private package; on the spent and tune-set keys it removed private applications, documentation sites and UI packages that are real components. `R-ts-private-package` now also needs a test word in the directory's own name (the words of I1-G), and I1-G's clause (b) also counts a Kotlin Multiplatform main source set as shipped code.
+- **Known limits:** a private internal package WITHOUT a test word in its name (a private example, model or fixture package under `private/`) stays a component; a private test-named package that is a real product outside the exempt folder names becomes test-support; an internal Gradle test-support library WITH `src/main` (for example `x-test-utils`) stays a component; a Gradle test project that holds only its build file stays a component (it cannot be told from a starter).
+
+- **I2, more test-folder names (Dan's ruling 2):** the closed name list of `R-conv-tests` (a top-level test suite folder, one test-suite component) and, identically, the first segment list of `R-fx-test-project` (a manifest project below such a folder is a fixture) gain `testbed`, `testbeds`, `test-bed`, `test_bed`, `e2e`, `end-to-end`, `end2end`, `itest` and `itests` (case-insensitive, whole name or segment). No other names. A top-level `e2e/` with its own `package.json` is now the test-suite component (it was a `node-package` component).
+- **Unchanged by I2:** `testbedding/`, `e2etools/`, `my-e2e/`, `e2e-utils/` (not whole names); `src/e2e` is not a top-level test suite (R-conv-tests is top level only), though a manifest project at or below `src/e2e` is a fixture by the segment rule. The two Phase 1d tests that pinned `testbed` and `e2e` as unmatched now leave them out. File roles are not changed by I2 (`F-test-dir` keeps test, tests and `__tests__`).
+- **Known limit (I2):** the test-folder list is closed; other names (`qa/`, `compat/`) are not test suites.
+- **I3, a documentation folder under the root project's `src/` (Dan's ruling 3), `R-conv-src-docs`** (after `R-conv-docs`): a directory whose path is exactly `src/docs` or `src/main/docs` (repository root only, not inside a sub-project) is role `component`, kind `documentation`, basis convention, with the SAME minimum-content test as `R-conv-docs` (a site or build configuration file directly in it or in a direct child folder, or at least 2 documentation files anywhere below it; names only). The component is that `docs` folder, not a child such as `guide/`. Its files keep their file roles (an `.adoc` under `src/` stays `F-source-folder`; I3 does not change the file-role layer).
+- **Unchanged by I3:** `module/src/main/docs` and `module/src/docs` (inside a sub-project), `src/test/docs`, `src/main/other/docs`; a `src/main/docs` with a single documentation file and no configuration (minimum content).
+- **Known limit (I3):** `src/docs` and `src/main/docs` are recognised at the repository root only.
+**I4, re-score (a FIT, not a result; candidates / TP / labelled-FP / unlabelled; before = 60778014, the signed H3; after = TREE 9b0aff72, I1b on the I3 tree; the H3 harness, path lists and profiles; the CURRENT keys, the datahub key at its update that labels `smoke-test` a test project, Dan's ruling):** two spent repositories are added, smithy-typescript and micronaut-starter; both show the cases this phase addresses, so their rows are a fit. A first run with the I1 rules as first written (tree f98db290) lost 9 keyed components (private applications, documentation sites and UI packages on dagster, airbyte and datahub; a Kotlin Multiplatform test library on koject; datahub `smoke-test`, then keyed a component); I1b answers the first two, and Dan ruled on the third.
+
+| repo (key) | list | before | after | changed candidates |
+|---|---|---|---|---|
+| smithy-typescript, spent (a fit) | all, top | 84/62/22/0, recall 0.98, precision 0.74 | 74/63/11/0, recall 1.00, precision 0.85 | `private/util-test` (I1, private and test-named), the Gradle codegen test projects `smithy-typescript-codegen-test` (and its two nested projects), `smithy-typescript-protocol-test-codegen` and `smithy-typescript-schema-ssdk-codegen-test` (I1-G), and the five `testbed/*` packages (I2: fixtures) removed; `testbed` (I2, a test suite) added |
+| micronaut-starter, spent (a fit) | all, top | 10/9/1/0, recall 0.90; 9/9/0/0 | 11/10/1/0, recall 1.00; 10/10/0/0 | `src/main/docs` (I3) added |
+| datahub (`code-repo-conventions`) | all | 79/65/9/5, precision 0.88 | 78/65/8/5, precision 0.89 | `smoke-test` (I1-G: a Gradle test project with no main source set) removed |
+| datahub | top | 77/65/9/3 | 76/65/8/3 | the same |
+| spring-boot, kafka, dagster, iceberg, fastapi, airbyte, mkdocs-material, motif, btorch, koject, intellij-platform-gradle-plugin, ideavim, test-retry-gradle-plugin, egeria-docs-v6, mkdocs-sample, trellis, superset, egeria-workspaces and egeria-python dogfoods | all, top | as in H3 | same | none |
+
+No keyed component is lost on any repository, and recall drops nowhere; tune-set recall stays 1.00 (trellis, superset, datahub). The ten other private packages under smithy-typescript's `private/` (example, model and schema packages without a test word in their names) stay candidates, labelled FP: the I1b known limit. File roles change only on smithy-typescript: the 5 dotfiles of the `testbed/*` packages move from `config` (`F-config-component-dotfile`) to `other`, since those packages are now fixtures, which are not file-role scopes. Every other output is identical except the profile versions (0.10.0, `code-repo` 0.5.0) and the copied evidence text of the changed rules; finding ids are unchanged. Two runs of the new code give byte-identical outputs on all 22 repositories. The NB05 `bids-dataset` outputs (seeds 1 to 3 clean, drift-a and drift-b, and ds000117) are byte-identical with and without the Phase 1g, 1h and 1i profile and recognizer hunks applied to the NB05 head.
+## Phase 1j (J0, J1, J2, J3): named lists; disabling and replacing inherited rules; overriding inherited lists; named settings (`code-repo-conventions` 0.11.0); per-setting key deltas; configuration provenance; finding ids from the defining profile
+
+Basis: Dan's decisions D-J1 to D-J4 on user-configurable layout choices. J0 is the groundwork and changes no behaviour.
+
+- **New top-level profile key `lists:`** (name -> a non-empty list of distinct non-empty strings; names are lowercase slugs). A rule's `match` refers to a list as `$name`, either as a whole value (`has_file: $manifest-files`) or as an element of a list (spliced in place), or as `{$name}` inside a regex, which becomes the list's items, regex-escaped, joined by `|` (`'(?i)^(?:{$test-folder-names})$|(?:_|-)tests$'`). File-role rules may refer to lists too.
+- **Inheritance:** a profile sees the lists of the profiles it extends (they are loaded first); a list met twice through a diamond is one list. The loader rejects an unknown `$name`, an empty or malformed list, a list name defined twice in one profile (checked on the YAML before the mapping collapses it), a child that redefines an inherited list name (J2 adds explicit overrides), and two extended profiles that bring different items under one name.
+- **`code-repo-conventions` names its closed lists:** `manifest-files` (every `has_file`, `groups_projects` and `group_segment_regex` manifest list), `test-folder-names` (R-conv-tests AND the first segment list of R-fx-test-project, so the two cannot drift; R-fx-test-project adds `fixture-folder-names`), `lint-config-dirs` and `lint-config-names` (R-conv-config-lint), `app-folders` (R-ts-private-package), `test-words` (R-ts-private-package and R-fx-gradle-test-project), `gradle-build-files` (R-fx-gradle-test-project clause (c)), and `docs-site-files` and `docs-extensions` (R-conv-docs and R-conv-src-docs). The items and their meaning are unchanged; in the two test-folder regexes the hyphens are now escaped and the fixture names follow the test names inside the anchored alternation, which matches the same names. No profile version changes (no effective rule changes); the recognizer gains the loader feature.
+- **Proof:** every output of every repository of the Phase 1i I4r harness is byte-identical between the Phase 1i tree 51c9af3a and the J0 tree, in both runs; the NB05 `bids-dataset` outputs are byte-identical too.
+- **J1, `disable:` and in-place replace (a loader feature; the recognizer is unchanged):** a profile may declare `disable: [rule-id, ...]`, which removes those INHERITED rules (dir rules or file-role rules), and may define a rule with an inherited rule's id, which REPLACES that rule at the inherited position, so the first-match order is kept; the child's other rules still come first. Each id must name a rule of an extended profile (else a ProfileError), an id may not be both disabled and redefined, and a replacement must stay in its layer (a rule replaces a rule, a file-role rule a file-role rule). The same id from two DIFFERENT extended profiles is still an error (a diamond still contributes one rule). The profile records `disabled`, `replaced` (carried through further `extends`) and `effective_order` (the ids of the effective rules, then the file-role rules); J5 writes them into the outputs.
+- **Behaviour when a dependency is disabled:** `parent_not_role` names a ROLE, not a rule, so disabling a rule changes it only where that rule was the claim: disabling `R-conv-scripts` alone leaves `scripts-ts/package.json` a tooling package (`R-tool-package`) whose `src` is not a component; disabling both makes `scripts-ts` and its `src` components. A disabled rule that `manifest_reading` names (`docs_content_rule`, `site_output_rule`, `fallback_site_rule`, `submodule_rule`) switches that feature off (the reference is cleared) instead of failing to load.
+- **Changed expectations:** the two loader tests that pinned "a child rule with a base rule's id is an error" now expect the replacement, and keep the error for the same id from two different extended profiles.
+- **J2, list overrides (a loader feature):** a profile may change an INHERITED list with `lists: {name: {replace: [...]}}`, `{add: [...]}` or `{remove: [...]}` (exactly one operation per list). `add` appends new items (an item already in the list is an error), `remove` drops items (an item not in the list is an error); the result must be non-empty, strings, no `/`. Overriding a list no extended profile defines, or one this profile defines itself, is an error; a plain list under an inherited name is still rejected (J0), with a hint to use an override. **Every inherited rule that refers to an overridden list is recompiled with the new list**, so one override changes every rule that shares the list (adding `qa` to `test-folder-names` makes `qa/` a test suite AND the projects under it fixtures); the rule keeps its defining profile. Rules that do not refer to the list are untouched. The profile records `overridden` (carried through further `extends`); J5 writes it into the outputs. The shipped profiles override nothing.
+- **J3, named settings (D-J1; `code-repo-conventions` 0.11.0, the only profile that declares settings):** `settings:` declares `name: {type: bool | int | list, default, doc}`; a profile that extends it may SET an inherited setting with `settings: {name: value}` (an undeclared name, a wrong type, or redeclaring an inherited setting is an error; a setting may not share a name with a list). A rule may carry `when: {setting: value}` and is active only when every one holds (inactive rules are kept, so a further profile can turn them back on). In a match, `$name` that is not a list is an int or list setting (`min_files: $docs-min-files`), and an element `{when: {setting: value}, item: x}` of a list is kept only while the settings hold. A rule that refers to a changed setting is recompiled, as for a list override. The profile records the declarations, the effective values and the names a profile SET (J5 writes them into the outputs).
+- **The settings, defaults = Dan's rulings:** `scripts-are-tooling: true` (R-conv-scripts, and the scripts segments of R-tool-package, now their own regex in its segment list); `lint-config-is-tooling: true` (R-conv-config-lint); `docs-min-files: 2` (R-conv-docs and R-conv-src-docs); `private-test-packages-internal: true` (R-ts-private-package; package.json's `private` field is read unless BOTH settings that read it, this one and `private-config-packages-are-components` (Phase 1k K1), are off); `gradle-test-projects-internal: true` (R-fx-gradle-test-project); `src-docs-is-documentation: true` (R-conv-src-docs); `private-config-packages-are-components: true` (R-conv-private-config-package, Phase 1k K1; off is the behaviour before K1). `test-folder-names` is a list (J2), not a switch. **Fixed, never settings:** R-tool-package's tooling principle (tools, CI folders), the test-project principle rules, the names-only promise and the manifest-reading scope.
+- **Narrow only (D-J4):** a setting may declare `reads: [reader.field]`, naming only fields a setting is allowed to switch off (today `package-json.private`), only on a bool whose default is true; turning it off removes the field from what is extracted (the same files are opened; the value is never taken). `manifest_reading` may not refer to a list or a setting, so no list, override or setting can add a reader, a field or a content read; the loader rejects every attempt (tests). **J3b, overlays may not widen reading (the Architect's ruling):** a profile loaded from the package's own `profiles/` folder is SHIPPED; a profile loaded from any other file (a `--profiles-dir`, a path, a byte-identical copy of a shipped profile placed elsewhere, or a profile built in code) is an OVERLAY. For any profile with an overlay in its chain, the effective readers must be a subset of those the shipped profiles of the chain declare (so the manifest names, fields and content reads too), no field the shipped chain skips may be read again, and the caps may only get tighter; otherwise a ProfileError naming D-J4. Shipped profiles that add readers to their bases (docs-site, code-repo, workspace-repo) load as before. An overlay folder may extend a shipped profile without a copy (`extends` falls back to the shipped folder). Every profile records `shipped` and `chain_shipped` ((profile id, shipped) for the whole chain); J5 writes them into the outputs. Tests that used to copy the shipped profiles into a temporary folder to compose them now extend them in place.
+- **Defaults:** every output is identical to J2 apart from the `code-repo-conventions` version (0.11.0) where it is copied (findings, `classes.json`, the report header).
+- **J4, per-setting key deltas, scorer side (D-J2): `scoring/effective_key.py`.** One key per repository. A key may say `assumes: {setting: value}` (the settings its labels rely on; any setting not named is assumed at its shipped default) and carry `when:` blocks, each `{when: {setting: value, ...}, components_add, components_remove, excluded_add, excluded_remove}` (entries as in `components` and `excluded`: a path, or a mapping with `path`; removes name paths). `effective_key(key, run_settings, defaults=..., governed=..., findings=...)` returns the effective key for a run: at the assumed settings the key is unchanged; otherwise every block whose settings all hold in the run is applied in key order. A setting where the run differs from the assumption and that no applied block names is UNSCOREABLE: the result lists it with the paths of the run's findings whose rule it governs (`governed_rules(profile)`: rules with a `when:` on it, or whose match refers to it), so the scorer reports them instead of scoring silently. The library validates the key (unknown settings, wrong types, a block that would apply at the assumed settings, a remove of a path that is not there, an add of one that is) and opens only a run's findings; it reads no real key (tests use synthetic keys). The Architect adopts it into the corpus scorer separately.
+- **J5, provenance of the configuration:** `classes.json` gains a `configuration` block and `report.md` a "Configuration" section (`recognizer/configuration.py`): the profile chain with each profile's id, version and whether it is shipped, an overlay or a composition made in code; every setting with its value, its default and whether it is the default; the settings a profile SET; the disabled and replaced rule ids and the overridden lists (every one listed, so an accidental same-id rule is visible); the overlay profiles; `default_configuration`; and `config_sha256`, the sha256 of the canonical effective configuration (the chain with versions, the settings, the lists, every effective rule as compiled, the structural rules, the grammars and what is read; documentation text such as evidence and tuned_on is not part of it). A run that is not the default configuration says in its report that only the default configuration is held-out-confirmed. Nothing else in any output changes.
+- **Configuration drift (`recognizer/config_drift.py`):** `compare(old, new)` reports **CONFIGURATION CHANGED** (with the differing settings, rules, lists, overlays or chain) when the two surveys' `config_sha256` differ, instead of comparing findings; with the same configuration it compares findings by finding id; a survey from before J5 is **CONFIGURATION UNRECORDED**. `config_change(old, new)` is the check any drift report runs first (the Phase 2 drift report, when the branches meet). CLI: `python -m recognizer.config_drift OLD NEW`.
+- **Sample:** `profiles/samples/user-preferences-example.yaml`, an overlay of `code-repo-conventions` with `scripts-are-tooling: false`, `lint-config-is-tooling: false` and `docs-min-files: 1`.
+
+- **J6, finding ids from the defining profile (D-J3):** `finding_id = sha256(<defining profile id>@<its major> | rule | path)`, where the defining profile is the one whose file defines the rule (an in-place replacement defines it anew in the overlay; a structural rule records the profile that declares it). Composed profile ids no longer enter the hash, so a rule keeps its id whichever profile or composition runs it: an overlay that changes nothing keeps every id, and one that replaces a rule changes only that rule's ids. **This changes ids in existing outputs** (every finding of a rule defined outside the run's own profile; every finding of a composed run); nothing else changes. See `RE-BASELINE-J6.md`: Phase 2 drift baselines (NB05, 04a) need a new survey after J6, and drift across the J6 boundary is not meaningful.
+
+### Making different choices
+
+The shipped profiles' choices are **Dan's rulings**, and **only the default configuration is held-out-confirmed**: the confirming runs (Phase 1 I5 and its successors) use the defaults, so a survey with any other configuration is a survey of a different, unconfirmed classifier, and its report says so (NON-DEFAULT CONFIGURATION).
+
+To make different choices, write an OVERLAY: a profile in your own folder (or anywhere outside the package's `profiles/` folder) that `extends` a shipped profile and changes only what it must, and pass it with `--profile path/to/mine.yaml` (an overlay extends shipped profiles in place; it needs no copies). An overlay may:
+- **set a setting** (`settings: {scripts-are-tooling: false}`; the settings and their documentation are declared in `code-repo-conventions.yaml`);
+- **override a named list** (`lists: {test-folder-names: {add: [qa]}}`, or `replace` / `remove`); every rule that shares the list follows;
+- **disable a rule** (`disable: [R-conv-requirements]`) or **replace one** by defining a rule with its id (it keeps the inherited rule's place in the first-match order);
+- add rules of its own (checked before the inherited ones).
+
+An overlay can NARROW what is read, never widen it (D-J4): it cannot add a reader, a manifest field or a content read, or loosen a cap, and the loader rejects a profile that tries; package.json's `private` field stops being read only when BOTH settings that read it, `private-test-packages-internal` and `private-config-packages-are-components`, are off; turning off just one leaves the field read for the other's rule. The `_shipped` argument of `parse_profile` is a private in-process hook: trusted code in the same process may assert that an in-memory profile is shipped; the command line never sets it, so D-J4 applies to everything a user passes on the command line.
+
+Every survey records its configuration; compare surveys with `recognizer.config_drift`, which reports a configuration change rather than drift. The configuration hash (`config_sha256`) takes the grammar lists (`path_grammar`, `name_grammar`, and `required`, `allowed_only`, `content_checks` and 04a's `states` when a profile has them) by their semantic fields only (G-FIX): an evidence, `tuned_on` or defining-profile change does not move it, and a change to a pattern, a token, an entry, a check or a state does. A profile without those lists keeps its hash. Keys follow the same scheme: a key states the settings its labels assume and carries `when:` deltas for other settings (`scoring/effective_key.py`); a run whose settings no delta covers is UNSCOREABLE for the paths those settings govern.
+
+**Known limits:** only the default configuration is held-out-confirmed; a run with non-default settings says so in its report. A user overlay that replaces rules will make its own findings' ids differ from the defaults (by design, after J6).
+## Phase 1k (K1, K2): a private config-only package is a shared-configuration component (`code-repo-conventions` 0.12.0)
+
+Basis: Dan's decision 1 (STRUCTURAL TEST): a private package whose files are only configuration (eslint, tsconfig, prettier and the like) is a shared-configuration component. In the Phase 1i I5 run, two private configuration packages became candidates after the I1b narrowing while that run's key labelled them tooling; decision 1 settles that such packages are components.
+
+- **K1, `R-conv-private-config-package`** (directly before `R-ts-private-package`; every earlier rule keeps precedence): a directory other than the repository root whose `package.json` has `"private": true` is role `component`, kind `shared-configuration`, basis `manifest-content`, when (b) EVERY file anywhere below it is, by file NAME only (case-insensitive), configuration or package housekeeping, and (c) at least one file is configuration. Its files keep their file roles.
+  - **Configuration** is a name on the new closed list `shared-config-files` (`tsconfig*.json`, `jsconfig*.json`, `.eslintrc*`, `eslint.config.*`, `.eslintignore`, `.prettierrc*`, `prettier.config.*`, `.prettierignore`, `.stylelintrc*`, `stylelint.config.*`, `babel.config.*`, `.babelrc*`, `jest.config.*`, `jest.preset.*`, `vitest.config.*`, `biome.json`, `biome.jsonc`, `tslint.json`, `.editorconfig`, `commitlint.config.*`, `.commitlintrc*`, `lint-staged.config.*`, `.lintstagedrc*`, `.markdownlint*`, `postcss.config.*`, `tailwind.config.*`) or on the existing `lint-config-names`.
+  - **`index.js`, `index.cjs`, `index.mjs` and `index.json`** directly in the package folder are configuration only (i) beside another configuration file, or (ii) when the folder name has a config word (below).
+  - **Housekeeping:** `package.json`, `README*`, `LICENSE*`, `CHANGELOG*`, `.npmignore`, `.gitignore` and `.npmrc`. These are allowed, but are not configuration.
+  - **(b2), config-word packages (the Architect's ruling W-K1):** a config word is a WORD of the package folder's own name, split at `-` and `_`, case-insensitive, and never a substring. The words are `config`, `configs`, `eslint`, `prettier`, `tsconfig`, `stylelint`, `babel`, `jest`, `vitest`, `lint`, `tailwind`, `postcss` and `commitlint`. When the name has one, its files ending `.json`, `.jsonc`, `.js`, `.cjs`, `.mjs`, `.ts`, `.cts`, `.mts` (so `.d.ts` too), `.yaml` or `.yml` also count as configuration, and any one of them meets (c). The package is NOT claimed if a file lies below a `src`, `test`, `tests` or `__tests__` folder of it.
+  - **Examples:** `eslint-config-acme/` holding `package.json` and `index.js` is claimed; `utils/` with the same files is not. `config-typescript/` with preset JSON files and a README is claimed. `splinter-presets/` is not, since a word must match whole.
+- **The match key `config_package`** (`names`, `housekeeping`, `index`, `words`, `word_extensions`, `word_exclude_segments`) is new; the rule names `$shared-config-files` and `$lint-config-names` in it. No new manifest field, file or content is read: the rule uses the `private` field that Phase 1i already reads (D-J4), and `manifest-reads.txt` is unchanged.
+- **The setting `private-config-packages-are-components: true`** (J3 style; off is the behaviour before K1) declares `reads: [package-json.private]`, as `private-test-packages-internal` does. The loader now skips a field only when EVERY setting that reads it is off, so turning off one of the two leaves the other's rule working. `shared-config-files` can be overridden like any other named list (J2).
+- **K2, re-score (a FIT, not a result):** the Phase 1i I4r harness on the same 22 repositories, comparing odpi/main 973030de with the signed K1 71575ab8, with the CURRENT keys.
+  - **Keyed components:** none lost and none gained on any repository; every score line is unchanged, and K1 claims nothing on the tune set.
+  - **What changed:** `findings.jsonl` changes only by the `code-repo-conventions` version, where a run copies it (trellis and datahub). `classes.json` and `report.md` change only by the version, `config_sha256` and the Configuration section (the new setting); a per-line check confirmed it.
+  - **Repeat runs:** two runs of the new code are byte-identical on every repository.
+  - **NB05 and 04a:** the `bids-dataset` and `fea-sweep` outputs are unchanged, `config_sha256` included (they extend `generic-relevance`, not `code-repo-conventions`).
+- **Known limits (K1):**
+  - A private config package that also ships code (a `src` folder, a plugin implementation, any file that is neither configuration nor housekeeping) is not claimed; the earlier rules apply to it as before.
+  - Detection is by file NAME only; no configuration file's content is ever read.
+  - (b2) works from the folder name and the file extension only. A config-word package's `.json`, `.js`, `.ts` and `.yaml` files count as configuration without being read, and a `src`, `test`, `tests` or `__tests__` folder below the package excludes it.
+  - The `src`/`test`/`tests`/`__tests__` exclusion applies ONLY under (b2). A package without a config word in its folder name is judged by the names of its files alone, so a configuration-named file in a subfolder still counts.
+  - `index.*` counts only directly in the package folder. Without a config word, an `index.js` deeper down is neither configuration nor housekeeping, and it disqualifies the package.
+  - K1 never overrides an earlier rule. A private config package under `tooling/` stays tooling (by `R-tool-package`'s fixed principle), and a top-level `config/` or `configs/` folder stays `R-conv-config`'s.
+  - package.json's `private` field stops being read only when BOTH `private-test-packages-internal` and `private-config-packages-are-components` are off.
+  - The lists and words are closed; a config tool outside them is not recognized.
 ## Decisions made so far (for review)
 
 1. `vendored` (installed packages) and `generated` (build output, tool caches) are separate roles; both are hidden. `.cache` is `generated`.
@@ -679,6 +1131,7 @@ Recall changes nowhere; tune-set recall stays 1.00 (trellis, superset, datahub) 
 
 1. Findings volume on a runtime-output-heavy tree (decision 3): accepted as is; counts per rule, role and relevance are in `classes.json`.
 2. The duplicate-tree test for worktree copies (backlog, M2+).
+3. NB05's grammar lists (`required`, `allowed_only`, the path and name grammars, and 04a's `states`) and Phase 1j's `$name` lists, settings and `disable`: whether the grammar lists also take part in that machinery is not decided. The merge of main into the NB05 branch keeps NB05's behaviour as it was; conformance finding ids use the grammar rule's defining profile (J6; a 04a grid finding, whose rule comes from the profile instance, keeps the run profile), and drift reports a configuration change first (J5).
 
 No Egeria type or API is used or invented; no key was opened for M0, and in M1 only the three tune-set keys were used (via the scorer);
 the two held-out keys and repositories were not touched.
@@ -712,3 +1165,5 @@ Phase 1f: synthetic trees for F1; for F2 the spent spring-boot and kafka trees, 
 Phase 1g: synthetic trees for G1 and G2; for G3 the spent repositories named in the Architect's scope, the tune set and the two dogfood trees were listed by names with `gitlist.py` and read through the git object database, and scored only through the scorer; no unspent held-out tree or key was listed, opened or run.
 
 Phase 1h: synthetic trees for H1 and H2; for H3 the repositories of G3 plus the spent ideavim and test-retry-gradle-plugin trees, listed by names with `gitlist.py` and read through the git object database, and scored only through the scorer against the current keys; no unspent held-out tree or key was listed, opened or run.
+Phase 1i: synthetic trees for I1, I1-G, I1b, I2 and I3; for I4 the repositories of H3 plus the spent smithy-typescript and micronaut-starter trees, listed by names with `gitlist.py` and read through the git object database, and scored only through the scorer against the current keys; no unspent held-out tree or key was listed, opened or run.
+Phase 1j: synthetic profiles, trees and keys for J0 to J6; the byte-identity runs use the Phase 1i I4r repositories, lists and keys, read through the git object database; no unspent held-out tree or key was listed, opened or run.

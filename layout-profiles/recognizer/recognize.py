@@ -28,12 +28,16 @@ import sys
 from pathlib import Path
 
 try:
-    from .layout_profile import Profile, Rule, compose_profiles, load_profile
+    from .layout_profile import RULE_ID, Profile, ProfileError, Rule, compose_profiles, load_profile
     from . import manifests as mf
+    from . import grammar as gm
+    from . import configuration as cfg
 except ImportError:                                   # run as a script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from layout_profile import Profile, Rule, compose_profiles, load_profile  # type: ignore
+    from layout_profile import RULE_ID, Profile, ProfileError, Rule, compose_profiles, load_profile  # type: ignore
     import manifests as mf  # type: ignore
+    import grammar as gm  # type: ignore
+    import configuration as cfg  # type: ignore
 
 UNCLASSIFIED = "unclassified"
 SOURCE_EXTENSIONS = (".py", ".pyi", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".java", ".kt", ".scala", ".go", ".rs", ".rb", ".php", ".c", ".h", ".cc", ".cpp",
@@ -50,9 +54,15 @@ DOC_SKIP_NAMES = frozenset({"assets", "js", "css", "img", "images", "overrides",
 DEFAULT_PROFILES = Path(__file__).resolve().parent.parent / "profiles"
 
 
-def finding_id(profile: Profile, rule_id: str, path: str) -> str:
-    """Stable across surveys: the profile, its MAJOR version, the rule and the repo-relative path. No time, run id or tree sha."""
-    return hashlib.sha256(f"{profile.profile_id}@{profile.major}|{rule_id}|{path}".encode("utf-8")).hexdigest()[:16]
+def finding_id(profile: Profile, rule_id: str, path: str, origin: str | None = None) -> str:
+    """Stable across surveys: the DEFINING profile (J6, D-J3: the profile whose file defines the rule, `origin`; an in-place replacement defines it anew),
+    that profile's MAJOR version, the rule and the repo-relative path. No time, run id or tree sha, and no composed profile id: the same rule on the same path
+    keeps its id whichever profile or composition ran it. Without `origin` the run's profile is used (the pre-J6 id)."""
+    if origin is None:
+        pid, major = profile.profile_id, profile.major
+    else:
+        pid, major = origin, dict(profile.composed_of).get(origin, profile.version).split(".")[0]
+    return hashlib.sha256(f"{pid}@{major}|{rule_id}|{path}".encode("utf-8")).hexdigest()[:16]
 
 
 def parse_line(line: str, number: int) -> tuple[str, int]:
@@ -99,8 +109,10 @@ def read_rows(path: Path):
 
 
 class Recognizer:
-    def __init__(self, profile: Profile, blob_source=None):
+    def __init__(self, profile: Profile, blob_source=None, instance=None):
         self.p = profile
+        self.instance = instance                      # 04a F4: a grammar.Instance (the declared grid) or None: no grid check at all
+        self.instance_file = None                     # (file name, sha256) of the instance, for content-reads.txt and classes.json
         self.blob_source = blob_source                # where manifests may be read from (a git object database or a tree); None = names and sizes only
         self.reading = None                           # the ManifestReading result of the last run (None when nothing was read)
         self.member_of: dict = {}                     # directory -> the Decl that declares it a workspace or module member
@@ -147,12 +159,22 @@ class Recognizer:
                 self.nosource_names |= r.names
             for cp in r.child_dirs:
                 self.child_first.setdefault(cp.split("/")[0], set()).add(cp)
+        # K1 (config_package): per rule id, directory -> [files not qualifying, a configuration file (b), a (b2) file, an index.* file waiting for (i)/(ii),
+        # a (b2) file below an excluded segment]; names only, every ancestor directory of every file (the package.json test comes in the match)
+        self.cp_rules = [r for r in self.dir_rules if r.config_package]
+        self._cp_state: dict = {r.id: {} for r in self.cp_rules}
+        self._private_dirs: set = set()               # I1: directories whose package.json was read and says "private": true
+        # I1-G (test_project): per rule id, the directories that hold a file or a folder whose name is not on the rule's other_than list
+        self.tp_rules = [r for r in self.dir_rules if r.test_project]
+        self._tp_other: dict = {r.id: set() for r in self.tp_rules}
+        self._tp_main: dict = {r.id: set() for r in self.tp_rules}   # I1b: directories with a folder below their `not_child_dir` parent (src) whose name matches
         self.component_dirs: set = set()             # directories a component rule claims (filled by index_directories); '' is the root
         self.scope_dirs: set = set()                 # component_dirs and the directories a file_scope rule claims: where component_scope file rules apply
         # hidden subtree rules that depend on the path alone (a rule that also tests a file name cannot say a DIRECTORY is hidden)
         self.hidden_subtrees = [r for r in self.file_rules if r.grain == "subtree" and r.relevance == "hidden"
                                 and set(r.match) <= {"path_segment", "path_glob"}]
         self.claims: dict[str, Rule] = {}             # directory -> the first dir rule that claims it
+        self._structural_origin = {sr["id"]: sr.get("origin", profile.profile_id) for sr in profile.structural}   # J6: the profile that defines each structural rule
         self.subtree_claims: dict[str, set] = {}      # rule id -> directories claimed with grain subtree
 
     def inside_hidden_subtree(self, d: str) -> bool:
@@ -213,6 +235,27 @@ class Recognizer:
         if r.parent_not_roles and d:
             pc = self.claims.get(d[:d.rfind("/")] if "/" in d else "")
             if pc is not None and pc.role in r.parent_not_roles:
+                return False
+        if r.manifest_private and (not d or d not in self._private_dirs):
+            return False
+        if r.not_segments and any(sg.lower() in r.not_segments for sg in segs):
+            return False
+        if r.test_project:
+            if not d:
+                return False
+            if not any(a and self.claims.get(a) is r for a in anc):                          # not nested below a project this rule claimed: the three tests
+                if not (set(re.split(r"[-_]", name.lower())) & r.tp_words) or d in self._tp_main[r.id] or d not in self._tp_other[r.id]:
+                    return False
+        if r.name_words and not (set(re.split(r"[-_]", name.lower())) & r.name_words):
+            return False
+        if r.config_package:
+            st = self._cp_state[r.id].get(d)
+            if not d or st is None:
+                return False
+            bad, cfg, b2, _idx, excluded, word = st
+            # (c) at least one configuration file: a (b) name, or under (b2) a config-word package's file by extension. It also settles index.*: without a
+            # config word an index file is configuration only beside a (b) file (i), which (c) already requires; with one, index.* is a (b2) file (ii)
+            if bad or (word and excluded) or not (cfg or (word and b2)):
                 return False
         if r.content_min and not (r.content_files & (self._content_at.get(d, set()) | self._content_child.get(d, set()))
                                   or self._content_count.get(r.content_exts, {}).get(d, 0) >= r.content_min):
@@ -309,6 +352,38 @@ class Recognizer:
                         st = state.setdefault(a, [0, 0])
                         st[0] += 1
                         st[1] += 0 if ok else 1
+            if self.cp_rules:
+                psegs = path.split("/")
+                low = name.lower()
+                for r in self.cp_rules:
+                    state = self._cp_state[r.id]
+                    for i in range(1, len(psegs)):
+                        a = "/".join(psegs[:i])
+                        st = state.get(a)
+                        if st is None:
+                            word = bool(set(re.split(r"[-_]", psegs[i - 1].lower())) & r.cp_words)   # a WORD of the folder's own name, never a substring
+                            st = state[a] = [0, False, False, False, False, word]
+                        if any(rx.match(name) for rx in r.cp_house):
+                            pass                                                          # housekeeping: allowed, not configuration
+                        elif any(rx.match(name) for rx in r.cp_names):
+                            st[1] = True                                                  # (b) configuration by name
+                        elif st[5] and low.endswith(r.cp_exts):
+                            st[2] = True                                                  # (b2) a config-word package's file, by extension
+                        elif i == len(psegs) - 1 and low in r.cp_index:
+                            st[3] = True                                                  # index.* directly in the package: configuration only with (i)
+                        else:
+                            st[0] += 1
+                        if st[5] and any(x.lower() in r.cp_exclude for x in psegs[i:-1]):
+                            st[4] = True                                                  # (b2) exception: a file below src, test, tests or __tests__
+            if self.tp_rules:
+                psegs = path.split("/")
+                for r in self.tp_rules:
+                    other, main = self._tp_other[r.id], self._tp_main[r.id]
+                    for i in range(len(psegs)):
+                        if psegs[i] not in r.tp_other_than:                       # a file (the last segment) or a folder directly in "/".join(psegs[:i])
+                            other.add("/".join(psegs[:i]))
+                        if i + 1 < len(psegs) - 1 and psegs[i] == r.tp_nc_parent and any(rx.search(psegs[i + 1]) for rx in r.tp_nc_res):
+                            main.add("/".join(psegs[:i]))                         # <d>/src/<main or ...Main>/ is a FOLDER (something lies below it)
             if mr is not None and name in mf.ALLOWED_FILES:
                 candidates_m.append((path, size))
                 if name == ".gitmodules":
@@ -349,6 +424,7 @@ class Recognizer:
         self.hidden_roots = hidden_roots
         if mr is not None:
             self._read_manifests(mr, candidates_m)
+            self._private_dirs = {dc.directory for decls in self.reading.decls.values() for dc in decls if dc.reader == "package-json" and dc.private and not dc.members}
             if self.reading is not None and "mkdocs" in mr.readers:
                 self._apply_docs_dirs(mr, all_dirs)
         self._holders = holders
@@ -556,7 +632,7 @@ class Recognizer:
 
     def _read_manifests(self, mr, candidates: list) -> None:
         self.reading = mf.read_manifests(candidates, self.blob_source, set(mr.readers) - {"gitmodules"}, self._file_is_hidden, max_file_bytes=mr.max_file_bytes,
-                                         max_blobs=mr.max_blobs, max_total_bytes=mr.max_total_bytes, out=self.reading)
+                                         max_blobs=mr.max_blobs, max_total_bytes=mr.max_total_bytes, out=self.reading, skip=mr.skip_fields)
 
     @staticmethod
     def _safe_rel(p):
@@ -950,13 +1026,125 @@ class Recognizer:
 
     def finding(self, rule: Rule, path: str, grain: str, extra: dict | None = None) -> dict:
         f = {
-            "finding_id": finding_id(self.p, rule.id, path), "path": path, "role": rule.role, "kind": rule.kind, "relevance": rule.relevance,
+            "finding_id": finding_id(self.p, rule.id, path, self._structural_origin.get(rule.id, rule.origin) if rule.origin == "structural" else rule.origin), "path": path, "role": rule.role, "kind": rule.kind, "relevance": rule.relevance,
             "rule_id": rule.id, "basis": rule.basis, "confidence": rule.confidence, "evidence": rule.evidence, "grain": grain,
             "profile_id": self.p.profile_id, "profile_version": self.p.version,
         }
         if extra:
             f.update(extra)
         return f
+
+    # ---- conformance (Phase 2, notebook 05) ----------------------------------------------------------------------------------
+    def conformance_finding(self, f: dict) -> dict:
+        """A conformance finding: kind structure | naming | content-type and a status. Same finding_id formula as every other finding (J6: from the grammar rule's defining profile, `r.origin`), with
+        path = the EXPECTED path for a `missing` one, so a missing file keeps its id across surveys."""
+        r = f["rule"]
+        origin = r.origin if r.origin in dict(self.p.composed_of) else None   # J6: the defining profile; a grid finding's (04a) is an instance id, so it keeps the run profile
+        out = {"finding_id": finding_id(self.p, r.id, f["path"], origin), "path": f["path"], "kind": f["kind"], "status": f["status"], "rule_id": r.id,
+               "basis": r.basis, "confidence": r.confidence, "evidence": f.get("evidence") or r.evidence, "grain": "conformance", "profile_id": self.p.profile_id,
+               "profile_version": self.p.version}
+        if f.get("reason"):
+            out["reason"] = f["reason"]
+        for k in ("evidence_file", "evidence_field", "evidence_blob", "value", "note"):
+            if f.get(k) is not None:
+                out[k] = f[k]
+        return out
+
+    def content_conformance(self, present: set):
+        """B2 (NOTE-PHASE2 §2 row and §10): the fields of the closed list of content files, read ONLY at the scanned root (the dataset root), only when the
+        file is in the list and not hidden, and only with a blob source; under the manifest per-file cap, by the safe JSON parser. Returns
+        (findings, fields checked, read log, enabled). A file that is absent is a structure finding (required), never a content one."""
+        checks = self.p.content_checks
+        if not checks or self.blob_source is None:
+            return [], 0, [], False
+        found, checked, log = [], 0, []
+        for f in sorted({c.file for c in checks}):
+            if f not in present:
+                continue
+            mine = [c for c in checks if c.file == f]
+            unread = next(c for c in mine if c.field is None)
+            log.append(f)
+            data, blob, note = self.blob_source.read(f, mf.DEFAULT_MAX_FILE_BYTES)
+            if data is not None and isinstance(self.blob_source, mf.FileSource):
+                blob = hashlib.sha256(data).hexdigest()          # a non-git tree: the file's sha256 (NOTE-PHASE2 §10)
+            ev = {"evidence_file": f, "evidence_blob": blob}
+            doc, why = None, None
+            if data is None:
+                why = "skipped: size" if note == "size" else "not readable from the source"
+            else:
+                try:
+                    doc = mf.parse_json(data)
+                except mf.ManifestParseError as exc:
+                    why = f"parse_error: {exc}"
+                if doc is not None and not isinstance(doc, dict):
+                    doc, why = None, "parse_error: not a JSON object"
+            if doc is None:
+                checked += 1
+                found.append({"path": f, "kind": "content-type", "status": "unreadable", "rule": unread, "note": why, **ev})
+                continue
+            for c in (c for c in mine if c.field is not None):
+                checked += 1
+                status, value = c.judge(doc.get(c.field))
+                if status:
+                    found.append({"path": f, "kind": "content-type", "status": status, "rule": c, "evidence_field": c.field, "value": value,
+                                  **ev})
+        return found, checked, log, True
+
+    def conformance(self, paths: list, all_names: list | None = None, typing_paths: list | None = None) -> dict:
+        """Judge the tree (the files the profile does not hide) against the profile's grammars, required paths and closed sets (recognizer/grammar.py).
+        04a: `all_names` (every listed file, names only) for the presence tests of required files and states; `typing_paths` for typing folders that
+        hold only hidden files (only when the profile has a required FILE item); the declared grid of the instance, if one is given."""
+        res = gm.evaluate(paths, self.p.path_grammar, self.p.name_grammar, self.p.required, self.p.allowed_only, self.p.states, all_names, typing_paths)
+        cfound, cchecked, clog, cenabled = self.content_conformance(set(paths))
+        self.content_reads = clog
+        self.typed = res.typed                                    # directory -> {path_grammar id: tokens} (F1: tokens on part findings)
+        gfound, gchecked = gm.grid_findings(self.instance, res.typed) if self.instance is not None else ([], 0)
+        found = [self.conformance_finding(f) for f in res.findings + cfound + gfound]
+        by: dict = {}
+        for f in found:
+            by.setdefault(f["kind"], {}).setdefault(f["status"], 0)
+            by[f["kind"]][f["status"]] += 1
+        checked = res.checked_entries + res.checked_required + cchecked + gchecked
+        extra = {"content_reading": {"enabled": cenabled, "files_read": clog}} if self.p.content_checks else {}
+        if self.p.states:                                         # F3: counts, never findings, never in the score
+            extra["states"] = res.states
+        if self.instance is not None:                             # F4
+            extra["instance"] = {"id": self.instance.id, "file": self.instance_file[0] if self.instance_file else None,
+                                 "sha256": self.instance_file[1] if self.instance_file else None, "grid_checked": gchecked,
+                                 "grid": {pid: {t: [str(v) for v in vals] for t, vals in sorted(toks.items())} for pid, toks in sorted(self.instance.grid.items())}}
+        cats = {r.category for r in self.p.required}
+        if cats - {"standard"}:                                   # B2: the standard's items apart from a study's own consistency checks
+            rule_cat = {r.id: r.category for r in self.p.required}
+            per: dict = {}
+            std_checked = checked - sum(v for k, v in res.checked_by_category.items() if k != "standard")
+            for cat in sorted(cats | {"standard"}):
+                n = std_checked if cat == "standard" else res.checked_by_category.get(cat, 0)
+                bad = sum(1 for f in found if rule_cat.get(f["rule_id"], "standard") == cat)
+                per[cat] = {"checked": n, "findings": bad, "score": round((n - bad) / n, 6) if n else 1.0}
+            extra["by_category"] = per
+            for f in found:
+                f["category"] = rule_cat.get(f["rule_id"], "standard")
+        chk = {"entries": res.checked_entries, "required": res.checked_required, "fields": cchecked, "total": checked}
+        if self.instance is not None:
+            chk["grid"] = gchecked
+        return {"_findings": found, **extra, "checked": chk,
+                "conformant": checked - len(found), "findings": {k: dict(sorted(v.items())) for k, v in sorted(by.items())}, "findings_total": len(found),
+                "score": round((checked - len(found)) / checked, 6) if checked else 1.0,
+                "not_checked": {"files": res.not_checked_files, "roots": sorted(res.not_checked, key=lambda x: (x["path"], x["reason"]))}}
+
+    def _add_tokens(self, findings: list) -> None:
+        """Phase 2 notebook 04a, F1: a COMPONENT finding whose directory a path_grammar pattern with `yields` typed gets `yields` (the pattern's word)
+        and `tokens` (the raw name strings the pattern's tokens matched). Nothing changes for a profile with no such pattern on a component."""
+        ylds = {pp.id: pp.yields for pp in self.p.path_grammar if pp.yields}
+        if not ylds:
+            return
+        for f in findings:
+            if f.get("grain") != "component":
+                continue
+            d = "" if f["path"] == "." else f["path"]
+            hit = next(((pid, toks) for pid, toks in sorted(self.typed.get(d, {}).items()) if pid in ylds), None)
+            if hit is not None:
+                f["yields"], f["tokens"] = ylds[hit[0]], dict(sorted(hit[1].items()))
 
     # ---- the run --------------------------------------------------------------------------------------------------------
     def candidate_copies(self, path_list: Path, kinds: tuple) -> list:
@@ -1042,12 +1230,23 @@ class Recognizer:
             cell[0] += 1
             cell[1] += size
 
+        conformance = bool(self.p.allowed_only or self.p.required or self.p.content_checks)   # Phase 2: only a profile that declares conformance
+        conf_paths: list = []                                          # the files conformance judges: every file the profile does not hide
+        f2 = conformance and any(r.file is not None for r in self.p.required)    # 04a F2: a required FILE item (presence on all names; typing detail)
+        all_names: list | None = [] if conformance and (f2 or self.p.states) else None
+        typing_paths: list | None = [] if f2 else None
         fj = open(out / "findings-files.jsonl", "w", encoding="utf-8", newline="\n") if per_file else None
         try:
             for path, size in read_rows(path_list):
                 total_files += 1
                 total_bytes += size
                 rule, node, grain = self.classify(path)
+                if conformance and not (rule is not None and rule.relevance == "hidden"):
+                    conf_paths.append(path)
+                if all_names is not None:
+                    all_names.append(path)
+                if typing_paths is not None and not (rule is not None and rule.relevance == "hidden" and grain == "subtree"):
+                    typing_paths.append(path)                          # every file outside a hidden subtree (scratch/ and the like stay out)
                 if rule is None:
                     bump(by_role, UNCLASSIFIED, size)
                     bump(by_rel, UNCLASSIFIED, size)
@@ -1100,6 +1299,10 @@ class Recognizer:
             findings.append(f)
         for fpath, (rule, site, info) in self.file_components.items():
             findings.append(self.finding(rule, fpath, "component", {**info, "part_of": site or "."}))
+        conf = self.conformance(conf_paths, all_names, typing_paths) if conformance else None
+        if conf is not None:
+            self._add_tokens(findings)
+            findings.extend(conf.pop("_findings"))
         findings.sort(key=lambda f: (f["path"], f["rule_id"]))
         with open(out / "findings.jsonl", "w", encoding="utf-8", newline="\n") as fh:
             for f in findings:
@@ -1109,6 +1312,9 @@ class Recognizer:
             groups = self.candidate_copies(path_list, tuple(copies_of))
             (out / "candidate-copies.json").write_text(json.dumps({"kinds": sorted(copies_of), "groups": groups}, indent=2, sort_keys=True) + "\n",
                                                        encoding="utf-8")
+        if conf is not None and (self.p.content_checks or self.instance is not None):   # the content files conformance opened (at most the closed list, at the root)
+            reads = list(self.content_reads) + ([f"instance: {self.instance_file[0] if self.instance_file else self.instance.id}"] if self.instance is not None else [])
+            (out / "content-reads.txt").write_text("".join(p + "\n" for p in reads), encoding="utf-8")
         if self.reading is not None:                                # names only: the paths opened, in order (evidence for the read log)
             (out / "manifest-reads.txt").write_text("".join(p + "\n" for p in self.reading.log), encoding="utf-8")
         top_components.sort()
@@ -1147,12 +1353,29 @@ class Recognizer:
                 classes["manifest_reading"]["docs_sections"] = dict(self.docs_stats)
             if self.reading is not None:
                 classes["manifest_reading"].update(self.reading.stats.as_dict())
+        if conf is not None:
+            classes["conformance"] = conf
         if self.p.file_roles:                                      # the file-role layer: `other` is classified, and reported beside the target
             classes["shares"]["other_files"] = share(by_role.get("other", [0, 0])[0], total_files)
             classes["shares"]["other_bytes"] = share(by_role.get("other", [0, 0])[1], total_bytes)
+        classes["configuration"] = cfg.provenance(self.p)          # J5: the chain, the settings, what was disabled, replaced or overridden, config_sha256
         (out / "classes.json").write_text(json.dumps(classes, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
         (out / "report.md").write_text(render_report(classes), encoding="utf-8")
         return classes
+
+
+def load_instance(path: Path, profile: Profile):
+    """(grammar.Instance, (file name, sha256)) of a profile instance file (04a F4). The file is read whole (it is small: at most 64 KiB) and parsed
+    by PyYAML's safe loader; it is the only content read for the grid."""
+    import yaml
+    data = Path(path).read_bytes()
+    if len(data) > 65536:
+        raise ProfileError(f"{path}: an instance is at most 64 KiB")
+    try:
+        inst = gm.parse_instance(yaml.safe_load(data.decode("utf-8")), profile.profile_id, profile.path_grammar, RULE_ID)
+    except (gm.GrammarError, yaml.YAMLError) as exc:
+        raise ProfileError(f"{path}: {exc}") from exc
+    return inst, (Path(path).name, hashlib.sha256(data).hexdigest())
 
 
 def render_report(c: dict) -> str:
@@ -1180,6 +1403,8 @@ def render_report(c: dict) -> str:
     for rid, v in sorted(c["by_rule"].items(), key=lambda kv: (-kv[1]["files"], kv[0])):
         lines.append(f"| {rid} | {v['files']:,} | {v['bytes']:,} |")
     lines += ["", "Unclassified is a result, not a failure: no rule of this profile claims those files.", ""]
+    if "configuration" in c:                                         # J5
+        lines += cfg.report_section(c["configuration"])[1:] + [""]
     return "\n".join(lines)
 
 
@@ -1195,11 +1420,15 @@ def main(argv=None) -> int:
     src.add_argument("--blobs-git", nargs=2, metavar=("REPO", "REV"), help="let the profile's manifest reading read blobs of REV from the git repository REPO")
     src.add_argument("--blobs-dir", type=Path, metavar="DIR", help="let the profile's manifest reading read files below DIR (a non-git tree; symlinks not followed)")
     ap.add_argument("--per-file", action="store_true", help="also write findings-files.jsonl, one finding per file (debugging; large)")
+    ap.add_argument("--instance", type=Path, metavar="FILE", help="the profile instance: a YAML declaring the grid of path_grammar tokens (04a); the only file read for it")
     a = ap.parse_args(argv)
     prof = compose_profiles(a.profile, a.profiles_dir)
+    inst = load_instance(a.instance, prof) if a.instance else None
     source = mf.GitBlobSource(*a.blobs_git) if a.blobs_git else (mf.FileSource(str(a.blobs_dir)) if a.blobs_dir else None)
     try:
-        c = Recognizer(prof, blob_source=source).run(a.pathlist, a.out, per_file=a.per_file, copies_of=tuple(a.copies_of))
+        rec = Recognizer(prof, blob_source=source, instance=inst[0] if inst else None)
+        rec.instance_file = inst[1] if inst else None
+        c = rec.run(a.pathlist, a.out, per_file=a.per_file, copies_of=tuple(a.copies_of))
     finally:
         if source is not None:
             source.close()
