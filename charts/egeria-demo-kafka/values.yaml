@@ -3,7 +3,7 @@
 # Port is fixed at 9192, as in compose.
 image:
   repository: cleanstart/kafka
-  digest: sha256:3bfad519feac67e6bd1ae2b18b3e4770cdf2fedf53ecff7b38a520a7c5d77564
+  digest: sha256:84c3c05ef52cf5bca344705224ab20729c26b63f588b1ee7d71eedb57daf1812
   pullPolicy: IfNotPresent
 # Same retention settings as compose (a topic must not grow without bound: see the entrypoint's header).
 retention:
