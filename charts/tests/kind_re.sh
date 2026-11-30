@@ -81,7 +81,7 @@ spec:
   ports: [{port: 4200, targetPort: 4200}]
 YAML
   kubectl -n "$NS" rollout status deploy/prefect-server --timeout=300s
-  PFARGS=(--set prefect.enabled=true --set prefect.apiUrl=http://prefect-server:4200/api)
+  PFARGS+=(--set prefect.enabled=true --set prefect.apiUrl=http://prefect-server:4200/api)
 fi
 $HELM dependency update "$CHARTS/trellis-re" >/dev/null
 T0=$(date +%s)
