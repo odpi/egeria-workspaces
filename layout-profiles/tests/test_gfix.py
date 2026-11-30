@@ -31,7 +31,7 @@ def test_the_shipped_profile_hashes_as_loaded():
 @pytest.mark.parametrize("name", sorted(cfg.GRAMMAR_KEEP))
 def test_every_field_of_a_grammar_class_is_kept_or_dropped(name):
     fields = {f.name for f in dataclasses.fields(getattr(gm, name))}
-    keep, drop = set(cfg.GRAMMAR_KEEP[name]), set(cfg.GRAMMAR_DROP[name])
+    keep, drop = set(cfg.GRAMMAR_KEEP[name]) | set(cfg.GRAMMAR_KEEP_IF_SET.get(name, ())), set(cfg.GRAMMAR_DROP[name])
     assert not keep & drop and keep | drop == fields, f"{name}: a field is neither kept nor dropped: {sorted(fields - keep - drop)}"
     assert {"evidence", "tuned_on", "origin"} <= drop
 

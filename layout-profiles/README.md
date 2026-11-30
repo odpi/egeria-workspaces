@@ -21,6 +21,7 @@ python recognizer/gitlist.py REPO COMMIT OUT.tsv      # the files of ONE commit 
 python recognizer/listpaths.py ROOT OUT.tsv           # a walk that does not follow symlinks (for a tree that is not git)
 python -m pytest tests                                 # set LAYOUT_EGERIA_V6_PATHS=<egeria-v6 path list> and LAYOUT_TUNE_PATHS_DIR=<dir with
                                                        # trellis/datahub/superset .paths.tsv> to run the data-dependent tests (else they skip)
+                                                       # and LAYOUT_CAE_TESTBED_DIR=<lists from samples/cae_testbed_lists.py> for the cae-sweep oracle
 ```
 PATHLIST is one path per line, optionally `path<TAB>size`. It must be sorted to be streamed (otherwise it is sorted in memory); a duplicate,
 absolute or `..` path is an error. `components.txt` is one directory per line, the input format of the Phase 0 scorer (kept outside this repository); answer keys are never copied or edited.
