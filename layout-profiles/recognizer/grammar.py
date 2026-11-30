@@ -8,6 +8,8 @@ A profile may declare four lists (all empty in every Phase 1 profile, which ther
                  extension list:  <key>-<label>[_<key>-<label>...]_<suffix><extension>
   required       paths that must exist: a literal `path`, or every path of a path_grammar pattern (`of`) for each value of the `for_each` tokens
                  seen in the tree, with the other tokens taken from the combinations seen (cardinality per parent token).
+                 With `of` and `path` (a file of each folder of a pattern): `when_present: <path>` requires it only where that path exists, and
+                 `when_absent: <glob>` only where NO direct entry of the folder matches the glob (a variant told apart by a sibling, e.g. attempt=*).
   allowed_only   a closed set below a directory (`under`: "." for the root, or path_grammar ids): the sub-directories it allows (path_grammar ids),
                  the files (exact names and name_grammar ids), and the names declared `not_checked` (globs; counted, never judged).
 
@@ -26,6 +28,7 @@ Only PyYAML-free standard library code; nothing here opens a file.
 """
 from __future__ import annotations
 
+import fnmatch
 import re
 from dataclasses import dataclass, field
 
@@ -40,7 +43,7 @@ NG_OPTIONAL = ("tuned_on",)
 ENTITY_KEYS = ("key",)
 ENTITY_OPTIONAL = ("label", "token", "required_for")
 RQ_KEYS = ("id",) + CLAIM_KEYS
-RQ_OPTIONAL = ("path", "of", "for_each", "category", "tuned_on", "when_present")
+RQ_OPTIONAL = ("path", "of", "for_each", "category", "tuned_on", "when_present", "when_absent")
 ST_KEYS = ("id", "of", "name", "absent") + CLAIM_KEYS        # a STATE counted per typed folder (04a, F3): never a finding
 ST_OPTIONAL = ("tuned_on",)
 CATEGORIES = ("standard", "study-consistency")   # a required path the standard asks for, or one a study's own protocol makes regular (B2)
@@ -200,6 +203,7 @@ class Required(Claim):
     category: str = "standard"
     file: str | None = None                  # 04a F2: with `of`, the relative path every folder of that pattern must hold
     when_present: str | None = None          # 04a F2: ... only where the folder holds this relative path
+    when_absent: str | None = None           # cae-sweep G1: ... only where NO direct entry of the folder matches this glob (names only)
 
 
 @dataclass(frozen=True)
@@ -366,15 +370,23 @@ def compile_required(where, raw, origin, bases, confidences, rule_id_re) -> Requ
         if not isinstance(v, str) or not v or v.startswith("/") or v.endswith("/") or any(s in ("", ".", "..") for s in v.split("/")) or "{" in v:
             raise GrammarError(f"{where}: {key} must be a literal relative path")
         return v
+    def entry_glob(key):                            # cae-sweep G1: a glob over ONE entry name (no '/'), e.g. "attempt=*"
+        v = raw[key]
+        if not isinstance(v, str) or not v or "/" in v or v in (".", "..") or "{" in v:
+            raise GrammarError(f"{where}: {key} must be a glob over one entry name (no '/')")
+        return v
     if "of" in raw and "path" in raw:                # 04a F2: a file every folder of the pattern holds (optionally only where another is present)
         if "for_each" in raw:
             raise GrammarError(f"{where}: of with path names a file of each folder of the pattern; it takes no for_each")
         if not isinstance(raw["of"], str) or not raw["of"]:
             raise GrammarError(f"{where}: of must name a path_grammar id")
         return Required(**_claim(where, raw, origin, bases, confidences), of=raw["of"], file=literal("path"),
-                        when_present=literal("when_present") if "when_present" in raw else None, category=cat)
+                        when_present=literal("when_present") if "when_present" in raw else None,
+                        when_absent=entry_glob("when_absent") if "when_absent" in raw else None, category=cat)
     if "when_present" in raw:
         raise GrammarError(f"{where}: when_present belongs to an item with of and path")
+    if "when_absent" in raw:
+        raise GrammarError(f"{where}: when_absent belongs to an item with of and path")
     if "path" not in raw and "of" not in raw:
         raise GrammarError(f"{where}: a literal path, of (a path_grammar id, with for_each), or of with path (a file of each folder)")
     if "path" in raw:
@@ -590,6 +602,12 @@ def evaluate(paths, path_grammar, name_grammar, required, allowed_only, states=(
     name_dirs = {p.rsplit("/", 1)[0] for p in names if "/" in p}
     name_dirs = {"/".join(d.split("/")[:i + 1]) for d in name_dirs for i in range(d.count("/") + 1)}
 
+    def _direct_entries(dd):
+        """The names of the files and folders directly under `dd`, from the path list (names only). Linear in the path list per folder;
+        it runs only for required items with when_absent (cae-sweep), and a large tree would want an index of direct entries built once."""
+        pre = f"{dd}/" if dd else ""
+        return {p[len(pre):].split("/", 1)[0] for p in names if p.startswith(pre) and len(p) > len(pre)}
+
     def same_as_misnamed(path, rule_ids):
         parent, _, name = path.rpartition("/")
         return any(name.lower() in misnamed_by_parent.get((parent, rid), ()) for rid in rule_ids)
@@ -600,6 +618,8 @@ def evaluate(paths, path_grammar, name_grammar, required, allowed_only, states=(
             for dd in sorted(d for d, t in res.typed.items() if r.of in t):
                 if r.when_present is not None and f"{dd}/{r.when_present}" not in names:
                     continue
+                if r.when_absent is not None and any(fnmatch.fnmatchcase(e, r.when_absent) for e in _direct_entries(dd)):
+                    continue                              # cae-sweep G1: a variant chosen by a sibling entry (e.g. attempt=NN/): not required here
                 path = f"{dd}/{r.file}"
                 res.checked_required += 1
                 res.checked_by_category[r.category] = res.checked_by_category.get(r.category, 0) + 1

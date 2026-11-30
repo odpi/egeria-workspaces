@@ -38,6 +38,11 @@ GRAMMAR_KEEP = {
     "ContentCheck": ("id", "basis", "confidence", "file", "field", "regex", "non_empty"),
     "State": ("id", "basis", "confidence", "of", "name", "absent"),                 # 04a F3
 }
+# Fields kept only when SET (not None): a key added after profiles were hashed, emitted only by a profile that uses it, so every existing profile's
+# config_sha256 is unchanged (cae-sweep G1: Required.when_absent).
+GRAMMAR_KEEP_IF_SET = {
+    "Required": ("when_absent",),
+}
 GRAMMAR_DROP = {
     "PathPattern": ("evidence", "origin", "tuned_on", "token_names"),               # token_names: read from pattern
     "NameGrammar": ("evidence", "origin", "tuned_on"),
@@ -69,7 +74,11 @@ def _grammar_item(x) -> dict:
     name = type(x).__name__
     if not dataclasses.is_dataclass(x) or name not in GRAMMAR_KEEP:
         raise TypeError(f"configuration: no canonical form for grammar item {name}")
-    return {k: _plain(getattr(x, k)) for k in GRAMMAR_KEEP[name]}
+    item = {k: _plain(getattr(x, k)) for k in GRAMMAR_KEEP[name]}
+    for k in GRAMMAR_KEEP_IF_SET.get(name, ()):
+        if getattr(x, k) is not None:
+            item[k] = _plain(getattr(x, k))
+    return item
 
 
 def chain(profile) -> list:
