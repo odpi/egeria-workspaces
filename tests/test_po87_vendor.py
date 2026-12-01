@@ -1,12 +1,18 @@
-"""PO-87 C3: the Tier 1 pages load their browser libraries from the Portal (/vendor/), never from another host.
+"""PO-87 C3: the Tier 1 and Tier 2 pages load their browser libraries from the Portal (/vendor/), never from another host.
 
 Tier 1 pages:
 - portal-docs/viewer.html (the Portal Docs viewer);
 - compose-configs/egeria-quickstart/markdown-header.html (the Apache markdown viewer, /markdown-viewer; freshstart mounts it too);
 - every HTML page under coco-workbooks/**/mermaid_graphs/ (the pyegeria mermaid graph pages: blueprints and supply chains).
+Tier 2 pages:
+- every compose-configs/egeria-{quickstart,freshstart}/PyegeriaWebHandler/*.html (the Portal's own pages: mermaid, vega,
+  vega-lite, vega-embed and cytoscape, formerly from cdn.jsdelivr.net). Behind Apache, Apache's /vendor/ Alias answers; loaded
+  directly, pyegeria-web's own /vendor mount does (pyegeria_handler.mount_vendor). Only the addresses moved: each script keeps
+  its place and its attributes, so a script that was synchronous stays synchronous and type-explorer's vega trio stays defer.
 Plus the vendored CSS under portal-vendor/.
 
-In those files, after removing comments (HTML <!-- -->, CSS and JS /* */, and JS // line comments), no address in any of these
+In those files, after removing comments (HTML <!-- -->; in a page, CSS and JS /* */ and JS // line comments only inside
+<script> and <style>, since page text such as <code>/api/x/*</code> is not a comment; in a CSS file, /* */), no address in any of these
 may name another host (a scheme such as https:, or a leading //):
 - <script src>, <link href> (stylesheets, preload and modulepreload alike);
 - import(...), import ... from '...', import '...';
@@ -41,6 +47,17 @@ def tier1_pages() -> list[Path]:
     return pages
 
 
+TIER2_STACKS = ("egeria-quickstart", "egeria-freshstart")
+
+
+def tier2_pages() -> list[Path]:
+    return sorted(p for s in TIER2_STACKS for p in (ROOT / "compose-configs" / s / "PyegeriaWebHandler").glob("*.html"))
+
+
+def vendor_pages() -> list[Path]:
+    return tier1_pages() + tier2_pages()
+
+
 def vendored_css() -> list[Path]:
     return sorted(VENDOR.rglob("*.css"))
 
@@ -64,13 +81,16 @@ CONSTRUCTS = (("script src", SCRIPT_SRC), ("link href", LINK_HREF), ("import()",
 SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
 
+SCRIPT_OR_STYLE = re.compile(r"(<(script|style)\b[^>]*>)(.*?)(</\2\s*>)", re.I | re.S)
+
+
 def strip_comments(text: str, kind: str) -> str:
-    if kind == "html":
-        text = HTML_COMMENT.sub("", text)
-    text = BLOCK_COMMENT.sub("", text)
-    if kind == "html":                 # inline scripts; a CSS file has no // comments
-        text = LINE_COMMENT.sub("", text)
-    return text
+    if kind != "html":                 # a CSS file: /* */ only (a CSS file has no // comments)
+        return BLOCK_COMMENT.sub("", text)
+    text = HTML_COMMENT.sub("", text)
+    # /* */ and // are comments only inside <script> and <style>. Applied to the whole page, a "/*" in page text (for example
+    # <code>/api/overview/*</code>) would open a "comment" that runs to the next "*/" and hide every address in between.
+    return SCRIPT_OR_STYLE.sub(lambda m: m.group(1) + LINE_COMMENT.sub("", BLOCK_COMMENT.sub("", m.group(3))) + m.group(4), text)
 
 
 def off_host(addr: str, construct: str) -> bool:
@@ -125,6 +145,13 @@ def test_scanner_allows_same_host_and_comments(snippet):
     assert not off_host_addresses(snippet, "html"), snippet
 
 
+def test_scanner_is_not_fooled_by_a_slash_star_in_page_text():
+    page = ('<p>All routes under <code>/api/x/*</code> are read-only.</p>\n'
+            '<script src="https://cdn.example.org/x.js"></script>\n'
+            '<script>const re = /a*/; // */ ends nothing here</script>\n<p>*/</p>')
+    assert off_host_addresses(page, "html") == [("script src", "https://cdn.example.org/x.js")]
+
+
 def test_scanner_ignores_css_licence_comments():
     css = "/*!\n  Theme: GitHub Dark\n  URL: https://github.com/primer/github-syntax-dark\n  url(https://example.org/x)\n*/\n.hljs{color:#c9d1d9}"
     assert not off_host_addresses(css, "css")
@@ -155,6 +182,37 @@ def test_tier1_page_loads_nothing_off_host(rel):
     assert not bad, f"{rel} loads from another host: {bad}"
 
 
+def test_tier2_pages_found():
+    pages = {p.relative_to(ROOT).as_posix() for p in tier2_pages()}
+    for stack, page in [("egeria-quickstart", "governance-metrics.html"), ("egeria-quickstart", "local-dashboards.html"),
+                        ("egeria-quickstart", "data-mesh.html"), ("egeria-quickstart", "egeria-overview.html"),
+                        ("egeria-quickstart", "type-explorer.html"), ("egeria-freshstart", "egeria-overview.html"),
+                        ("egeria-freshstart", "type-explorer.html")]:
+        assert f"compose-configs/{stack}/PyegeriaWebHandler/{page}" in pages
+
+
+@pytest.mark.parametrize("rel", [p.relative_to(ROOT).as_posix() for p in tier2_pages()])
+def test_tier2_page_loads_nothing_off_host(rel):
+    text = (ROOT / rel).read_text(encoding="utf-8")
+    bad = off_host_addresses(text, "html")
+    assert not bad, f"{rel} loads from another host: {bad}"
+
+
+VENDOR_SCRIPT = re.compile(r"<script\b([^>]*?)\bsrc\s*=\s*([\"'])(/vendor/[^\"']+)\2([^>]*)>", re.I)
+DEFERRED = {"vega@5/vega.min.js", "vega-lite@5/vega-lite.min.js", "vega-embed@6/vega-embed.min.js"}   # type-explorer only
+
+
+@pytest.mark.parametrize("rel", [p.relative_to(ROOT).as_posix() for p in tier2_pages()])
+def test_tier2_vendor_scripts_keep_their_loading(rel):
+    """R1 moved addresses only: a /vendor/ script is synchronous, except type-explorer's vega trio, which was and stays defer."""
+    for m in VENDOR_SCRIPT.finditer(strip_comments((ROOT / rel).read_text(encoding="utf-8"), "html")):
+        attrs = (m.group(1) + " " + m.group(4)).lower()
+        path = m.group(3)[len("/vendor/"):]
+        is_async, is_defer = bool(re.search(r"\basync\b", attrs)), bool(re.search(r"\bdefer\b", attrs))
+        assert not is_async, f"{rel}: {m.group(3)} is async"
+        assert is_defer is (rel.endswith("/type-explorer.html") and path in DEFERRED), f"{rel}: {m.group(3)} defer={is_defer}"
+
+
 @pytest.mark.parametrize("rel", [p.relative_to(ROOT).as_posix() for p in vendored_css()])
 def test_vendored_css_loads_nothing_off_host(rel):
     bad = off_host_addresses((ROOT / rel).read_text(encoding="utf-8"), "css")
@@ -164,7 +222,7 @@ def test_vendored_css_loads_nothing_off_host(rel):
 def test_every_vendor_address_is_in_the_manifest():
     listed = {r["path"] for r in _manifest_rows()}
     used, missing = set(), []
-    for page in tier1_pages():
+    for page in vendor_pages():
         for construct, addr in addresses(page.read_text(encoding="utf-8"), "html"):
             if addr.startswith("/vendor/"):
                 path = addr[len("/vendor/"):].split("?")[0].split("#")[0]
