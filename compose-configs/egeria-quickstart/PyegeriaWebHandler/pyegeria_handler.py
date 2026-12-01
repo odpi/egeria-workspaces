@@ -969,6 +969,21 @@ _static_dir = SCRIPT_DIR / "static"
 if _static_dir.is_dir():
     app.mount("/static", NoCacheStaticFiles(directory=str(_static_dir)), name="static")
 
+
+# PO-87 Tier 2: the browser libraries the pages load (portal-vendor/ in the repo, see scripts/vendor-portal-assets.sh) at
+# /vendor/, the same addresses Apache's /vendor/ Alias answers, so a page loads them from its own origin whether it is served
+# through Apache or directly. The compose files mount portal-vendor read-only at PORTAL_VENDOR_DIR (default /portal-vendor);
+# where that directory does not exist nothing is mounted. Like /static, it must come before the "/" catch-all below.
+def mount_vendor(target_app, directory) -> bool:
+    vendor_dir = Path(directory)
+    if not vendor_dir.is_dir():
+        return False
+    target_app.mount("/vendor", NoCacheStaticFiles(directory=str(vendor_dir)), name="vendor")
+    return True
+
+
+VENDOR_MOUNTED = mount_vendor(app, os.environ.get("PORTAL_VENDOR_DIR", "/portal-vendor"))
+
 # Mount MCP SSE app last — mounting at "/" is a catch-all and must come after
 # all @app.get() / include_router() registrations or it intercepts them first.
 #

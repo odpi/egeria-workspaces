@@ -355,6 +355,7 @@ services:
       - "host.docker.internal:${HOST_GATEWAY_IP:-host-gateway}"
     volumes:
       - ./PyegeriaWebHandler:/app
+      - ../../portal-vendor:/portal-vendor:ro   # PO-87: /vendor/ for direct loads (PORTAL_VENDOR_DIR; see pyegeria_handler.py)
       - ../../exchange-quickstart/config:/config
       - ../../work:/work
       - ../../coco-workbooks:/coco-workbooks

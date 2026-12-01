@@ -213,6 +213,7 @@ services:
       - "host.docker.internal:${HOST_GATEWAY_IP:-host-gateway}"
     volumes:
       - ./PyegeriaWebHandler:/app
+      - ../../portal-vendor:/portal-vendor:ro   # PO-87: /vendor/ for direct loads (PORTAL_VENDOR_DIR; see pyegeria_handler.py)
       - ../../runtime-volumes/freshstart-platform-data/freshstart.application.properties:/platform/application.properties:ro
       - ../../exchange-freshstart/distribution-hub/dr-egeria-outbox:/dr-egeria-outbox
       - ../../exchange-freshstart/loading-bay/dr-egeria-inbox:/dr-egeria-inbox
