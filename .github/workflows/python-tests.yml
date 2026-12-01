@@ -63,6 +63,12 @@ jobs:
         (cd compose-configs/egeria-quickstart/PyegeriaWebHandler && pytest tests/test_mcp_tool_credentials.py)
         (cd compose-configs/egeria-freshstart/PyegeriaWebHandler && pytest tests/test_mcp_tool_credentials.py)
 
+    - name: PO-87 browser libraries are served from the Portal (/vendor/), never a CDN
+      run: |
+        pytest tests/test_po87_vendor.py
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_vendor_mount.py
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_vendor_mount.py
+
     - name: Run Quickstart Handler tests
       run: |
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_fastapi_handler_health.py compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_mcp_server_basic.py

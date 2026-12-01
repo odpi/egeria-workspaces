@@ -3,7 +3,14 @@
 # the default httpd.conf and proxy confs baked in (a chart overrides them with a ConfigMap),
 # and runs as a numeric UID with GID 0 so it also works under an arbitrary UID.
 # Listens on 8085 (httpd.conf), so no privileged port. Build context: this directory, for both
-# environments (freshstart builds from ../egeria-quickstart too).
+# environments (freshstart builds from ../egeria-quickstart too), plus the portal-vendor build context:
+#   docker build -f Dockerfile-apache-web-nonroot --build-context egeria-portal-vendor=../../portal-vendor -t apache-web:<tag> .
+# PO-87: the browser libraries the pages load from /vendor/ (portal-vendor/ in the repository, outside this build context)
+# come from a build context named egeria-portal-vendor:
+#   --build-context egeria-portal-vendor=<repository>/portal-vendor
+# It is required: without it the build fails. There is deliberately no empty fallback stage, which BuildKit's cache could
+# fill with a previous build's libraries; the name is unambiguous; and the RUN test after the COPY fails the build unless
+# the copied content carries portal-vendor's MANIFEST.tsv.
 FROM docker.io/library/python:3.14-slim-bookworm@sha256:9ab8d9c8514b44f90cf0029dd42fdd7e9e211e639c8b995304cc04568dee900f AS python-base
 
 FROM docker.io/library/httpd:2.4-bookworm@sha256:fbc12199ccad031d8047e9c789d65aceee2d14f99ba90664cd3a3996867a5582
@@ -73,6 +80,10 @@ COPY ./httpd.conf /usr/local/apache2/conf/httpd.conf
 # Only the files compose mounts: fastapi-ssl.conf is IncludeOptional and breaks without its certificates.
 COPY ./sites-available/fastapi-proxy.conf ./sites-available/proxy-locations.conf /usr/local/apache2/conf/extra/
 COPY ./markdown-header.html /usr/local/apache2/conf/markdown-header.html
+# PO-87: what httpd.conf's /vendor/ Alias serves (compose mounts portal-vendor over it instead).
+COPY --from=egeria-portal-vendor . /usr/local/apache2/vendor/
+RUN test -f /usr/local/apache2/vendor/MANIFEST.tsv \
+    || (echo "portal-vendor content missing: build with --build-context egeria-portal-vendor=<repo>/portal-vendor" >&2; exit 1)
 # Writable paths, group 0 with g=u: logs/ (error log, scoreboard, CGI socket), the PID file
 # (/tmp/httpd.pid via httpd.conf PidFile), and /tmp. Config and htdocs stay read-only.
 RUN mkdir -p /usr/local/apache2/logs && chgrp -R 0 /usr/local/apache2/logs \

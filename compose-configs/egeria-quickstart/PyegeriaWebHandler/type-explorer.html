@@ -297,11 +297,11 @@
     :root.light .persona-modal { background: var(--panel); }
   </style>
   <!-- Mermaid diagram rendering (loaded synchronously so it's available when app script runs) -->
-  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <script src="/vendor/mermaid@11/mermaid.min.js"></script>
   <!-- Vega-Lite chart rendering for report output — deferred so they don't block initial page render -->
-  <script src="https://cdn.jsdelivr.net/npm/vega@5/build/vega.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/vega-lite@5/build/vega-lite.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/vega-embed@6/build/vega-embed.min.js" defer></script>
+  <script src="/vendor/vega@5/vega.min.js" defer></script>
+  <script src="/vendor/vega-lite@5/vega-lite.min.js" defer></script>
+  <script src="/vendor/vega-embed@6/vega-embed.min.js" defer></script>
 </head>
 <body>
   <div id="root">

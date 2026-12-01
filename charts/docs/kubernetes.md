@@ -84,10 +84,13 @@ tests use is in `charts/tests/proof112a.sh`; it is equivalent to:
 
 ```bash
 cd compose-configs
-docker build -f egeria-freshstart/PyegeriaWebHandler/Dockerfile-portal-image -t portal-freshstart:freshstart-6.3-<sha> egeria-freshstart/PyegeriaWebHandler
-docker build -f egeria-quickstart/PyegeriaWebHandler/Dockerfile-portal-image -t portal-quickstart:quickstart-6.3-<sha> egeria-quickstart/PyegeriaWebHandler
-docker build -f egeria-quickstart/Dockerfile-apache-web-nonroot -t apache-web:6.3-<sha> egeria-quickstart
+docker build -f egeria-freshstart/PyegeriaWebHandler/Dockerfile-portal-image --build-context egeria-portal-vendor=../portal-vendor -t portal-freshstart:freshstart-6.3-<sha> egeria-freshstart/PyegeriaWebHandler
+docker build -f egeria-quickstart/PyegeriaWebHandler/Dockerfile-portal-image --build-context egeria-portal-vendor=../portal-vendor -t portal-quickstart:quickstart-6.3-<sha> egeria-quickstart/PyegeriaWebHandler
+docker build -f egeria-quickstart/Dockerfile-apache-web-nonroot --build-context egeria-portal-vendor=../portal-vendor -t apache-web:6.3-<sha> egeria-quickstart
 ```
+
+`--build-context egeria-portal-vendor=../portal-vendor` bakes the browser libraries the pages load from `/vendor/` (PO-87) into both
+images. It is required: without `--build-context egeria-portal-vendor=…` the build fails.
 
 `<sha>` is the short commit you built from (the tag convention, not a requirement). Push the images to a registry
 your cluster can pull from.
