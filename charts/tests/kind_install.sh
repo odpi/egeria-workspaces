@@ -25,6 +25,8 @@ if [ "$BUNDLED" != 1 ]; then
   PGIMG=$PGIMG KFIMG=$KFIMG bash "$(dirname "$(readlink -f "$0")")/kind_infra.sh" "$NS"
 fi
 
+# rebuild the vendored subcharts (charts/, gitignored) from the local sources: a stale egeria-common breaks the templates
+$HELM dependency update "$CHART" >/dev/null
 T0=$(date +%s)
 ARGS=(--set environment="$ENV")
 if [ "$BUNDLED" = 1 ]; then
