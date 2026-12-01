@@ -12,6 +12,8 @@
 #
 # The majors are fixed here (Dan's decision D-87a): viewer.html stays on marked 12 (its renderer uses the marked <=12 API),
 # markdown-header.html uses marked 15, and mermaid 11, highlight.js 11, DOMPurify 3 and svg-pan-zoom 3 (the mermaid graph pages).
+# Tier 2 (the PyegeriaWebHandler pages): vega 5, vega-lite 5, vega-embed 6, and cytoscape at exactly 3.30.2 (the version the
+# data-mesh page pinned on the CDN). A package's version is either a major (the latest release in it) or an exact x.y.z.
 # Moving a page to a new major is a code change, not a refresh.
 #
 # Fails (non-zero, portal-vendor/ untouched) if: a tarball URL is not on the registry's own scheme and host, a tarball's sha512 does
@@ -33,7 +35,8 @@ MAX_BYTES = 15 * 1024 * 1024        # C6
 MANIFEST = "MANIFEST.tsv"
 HEADER = ["path", "package", "version", "sha256", "tarball", "integrity"]
 
-# (folder under portal-vendor, npm package, major, [(path in tarball, path under the folder)], [tarball folder copied whole, folder])
+# (folder under portal-vendor, npm package, major (int) or exact version ("x.y.z"), [(path in tarball, path under the folder)],
+#  [tarball folder copied whole, folder])
 # highlight.js: the npm package "highlight.js" is the Node build and has no browser highlight.min.js; the project publishes the
 # browser build (the files the CDN URLs pointed at) as @highlightjs/cdn-assets, same version numbers.
 PACKAGES = [
@@ -49,6 +52,13 @@ PACKAGES = [
     ("dompurify@3", "dompurify", 3, [("dist/purify.min.js", "purify.min.js"), ("LICENSE", "LICENSE")], []),
     # zoom and pan on the pyegeria mermaid graph pages (coco-workbooks/**/mermaid_graphs/), formerly loaded from bumbu.me
     ("svg-pan-zoom@3", "svg-pan-zoom", 3, [("dist/svg-pan-zoom.min.js", "svg-pan-zoom.min.js"), ("LICENSE", "LICENSE")], []),
+    # Tier 2: the PyegeriaWebHandler pages (local-dashboards, egeria-overview, type-explorer; data-mesh), formerly cdn.jsdelivr.net.
+    # Each file is the package's "jsdelivr" entry, the file the CDN served for the bare URL (.../npm/vega@5) and for build/*.min.js.
+    # vega's npm tarball has no LICENSE file: its package.json, which declares the licence (BSD-3-Clause), is kept as the record.
+    ("vega@5", "vega", 5, [("build/vega.min.js", "vega.min.js"), ("package.json", "package.json")], []),
+    ("vega-lite@5", "vega-lite", 5, [("build/vega-lite.min.js", "vega-lite.min.js"), ("LICENSE", "LICENSE")], []),
+    ("vega-embed@6", "vega-embed", 6, [("build/vega-embed.min.js", "vega-embed.min.js"), ("LICENSE", "LICENSE")], []),
+    ("cytoscape@3.30.2", "cytoscape", "3.30.2", [("dist/cytoscape.min.js", "cytoscape.min.js"), ("LICENSE", "LICENSE")], []),
 ]
 
 
@@ -80,6 +90,24 @@ def latest_in_major(pkg, major):
     if best is None:
         die(f"{pkg}: no release in major {major}")
     return best[1], best[2]
+
+
+def exact_version(pkg, version):
+    meta = json.loads(get(f"{registry}/{pkg.replace('/', '%2F')}/{version}"))
+    if meta.get("version") != version:
+        die(f"{pkg}: the registry answered {meta.get('version')!r} for {version}")
+    if meta.get("deprecated"):
+        die(f"{pkg}@{version} is deprecated")
+    return version, meta["dist"]
+
+
+def resolve(pkg, spec):
+    """spec is a major (int: the latest release in it) or an exact "x.y.z" (that version only)."""
+    if isinstance(spec, int):
+        return latest_in_major(pkg, spec)
+    if not re.fullmatch(r"\d+\.\d+\.\d+", spec):
+        die(f"{pkg}: version {spec!r} is neither a major nor x.y.z")
+    return exact_version(pkg, spec)
 
 
 def check_integrity(blob, integrity, what):
@@ -156,7 +184,7 @@ def fetch():
     try:
         rows, total = [], 0
         for folder, pkg, major, files, trees in PACKAGES:
-            version, dist = latest_in_major(pkg, major)
+            version, dist = resolve(pkg, major)
             url, integrity = dist["tarball"], dist.get("integrity", "")
             check_tarball_host(url, f"{pkg}@{version}")
             blob = get(url)
