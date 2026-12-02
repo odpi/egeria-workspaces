@@ -199,7 +199,7 @@ def test_tier2_page_loads_nothing_off_host(rel):
 
 
 VENDOR_SCRIPT = re.compile(r"<script\b([^>]*?)\bsrc\s*=\s*([\"'])(/vendor/[^\"']+)\2([^>]*)>", re.I)
-DEFERRED = {"vega@5/vega.min.js", "vega-lite@5/vega-lite.min.js", "vega-embed@6/vega-embed.min.js"}   # type-explorer only
+DEFERRED = {"vega@6/vega.min.js", "vega-lite@6/vega-lite.min.js", "vega-embed@7/vega-embed.min.js"}   # type-explorer only
 
 
 @pytest.mark.parametrize("rel", [p.relative_to(ROOT).as_posix() for p in tier2_pages()])
@@ -260,6 +260,17 @@ def test_manifest_versions_match_their_folders():
         if got != want:
             bad.append(f"{r['path']}: folder says {want}, MANIFEST says {r['version']}")
     assert not bad, bad
+
+
+OLD_VEGA_PATHS = ("vega@5/", "vega-lite@5/", "vega-embed@6/")
+
+
+@pytest.mark.parametrize("rel", [p.relative_to(ROOT).as_posix() for p in tier2_pages()])
+def test_no_page_references_the_old_vega_major(rel):
+    """The Tier 2 pages moved to vega@6/vega-lite@6/vega-embed@7; none may still reference the old folders."""
+    text = (ROOT / rel).read_text(encoding="utf-8")
+    bad = [addr for _, addr in addresses(text, "html") if any(p in addr for p in OLD_VEGA_PATHS)]
+    assert not bad, f"{rel} still references an old vega folder: {bad}"
 
 
 @pytest.mark.parametrize("folder,version,ok", [

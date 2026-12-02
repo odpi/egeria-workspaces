@@ -12,7 +12,7 @@
 #
 # The majors are fixed here (Dan's decision D-87a): viewer.html stays on marked 12 (its renderer uses the marked <=12 API),
 # markdown-header.html uses marked 15, and mermaid 11, highlight.js 11, DOMPurify 3 and svg-pan-zoom 3 (the mermaid graph pages).
-# Tier 2 (the PyegeriaWebHandler pages): vega 5, vega-lite 5, vega-embed 6, and cytoscape at exactly 3.30.2 (the version the
+# Tier 2 (the PyegeriaWebHandler pages): vega 6, vega-lite 6, vega-embed 7, and cytoscape at exactly 3.30.2 (the version the
 # data-mesh page pinned on the CDN). A package's version is either a major (the latest release in it) or an exact x.y.z.
 # Moving a page to a new major is a code change, not a refresh.
 #
@@ -53,11 +53,10 @@ PACKAGES = [
     # zoom and pan on the pyegeria mermaid graph pages (coco-workbooks/**/mermaid_graphs/), formerly loaded from bumbu.me
     ("svg-pan-zoom@3", "svg-pan-zoom", 3, [("dist/svg-pan-zoom.min.js", "svg-pan-zoom.min.js"), ("LICENSE", "LICENSE")], []),
     # Tier 2: the PyegeriaWebHandler pages (local-dashboards, egeria-overview, type-explorer; data-mesh), formerly cdn.jsdelivr.net.
-    # Each file is the package's "jsdelivr" entry, the file the CDN served for the bare URL (.../npm/vega@5) and for build/*.min.js.
-    # vega's npm tarball has no LICENSE file: its package.json, which declares the licence (BSD-3-Clause), is kept as the record.
-    ("vega@5", "vega", 5, [("build/vega.min.js", "vega.min.js"), ("package.json", "package.json")], []),
-    ("vega-lite@5", "vega-lite", 5, [("build/vega-lite.min.js", "vega-lite.min.js"), ("LICENSE", "LICENSE")], []),
-    ("vega-embed@6", "vega-embed", 6, [("build/vega-embed.min.js", "vega-embed.min.js"), ("LICENSE", "LICENSE")], []),
+    # Each file is the package's "jsdelivr" entry, the file the CDN served for the bare URL (.../npm/vega@6) and for build/*.min.js.
+    ("vega@6", "vega", 6, [("build/vega.min.js", "vega.min.js"), ("LICENSE", "LICENSE")], []),
+    ("vega-lite@6", "vega-lite", 6, [("build/vega-lite.min.js", "vega-lite.min.js"), ("LICENSE", "LICENSE")], []),
+    ("vega-embed@7", "vega-embed", 7, [("build/vega-embed.min.js", "vega-embed.min.js"), ("LICENSE", "LICENSE")], []),
     ("cytoscape@3.30.2", "cytoscape", "3.30.2", [("dist/cytoscape.min.js", "cytoscape.min.js"), ("LICENSE", "LICENSE")], []),
 ]
 
