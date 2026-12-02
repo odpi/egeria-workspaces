@@ -734,6 +734,7 @@
 <!-- Shared portal helpers: egeriaFetch (adds creds + auto 401-refresh), crossAppNavigate -->
 <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
 <script src="/static/egeria-shared-ui.js?v=2026-11-22-cv2"></script>
+<script src="/static/chart-render-guard.js?v=2026-12-02a"></script>
 <!-- Vega-Lite chart rendering (NEXT-10 P1) — same CDN trio pyegeria's own
      vega_to_html() assumes. Backend sends ready Vega-Lite specs; renderVega()
      below just embeds them. -->
@@ -850,13 +851,16 @@ window.addEventListener('egeria-theme-change', function(){
   Object.keys(_vegaSpecs).forEach(function(id){ renderVega(id, _vegaSpecs[id]); });
 });
 function renderVega(id, spec){
-  if (!spec || typeof window.vegaEmbed !== 'function') return false;
+  // Validated by the shared chart-render-guard (allow-list, not a deny-list): chart specs are
+  // validated against a list of allowed features before they are drawn, whether they come from
+  // this backend route or from any other page's render path.
+  if (!spec || typeof window.renderChartSpec !== 'function' || typeof window.vegaEmbed !== 'function') return false;
   var el = document.getElementById(id); if (!el) return false;
   _vegaSpecs[id] = spec;
   var light = document.documentElement.classList.contains('light');
-  var themed = Object.assign({}, spec, { config: Object.assign({}, light ? VEGA_LIGHT_CONFIG : VEGA_DARK_CONFIG, spec.config || {}) });
-  window.vegaEmbed('#' + id, themed, { actions: false, renderer: 'svg' })
-    .catch(function(err){ console.error('renderVega failed for #' + id, err); });
+  var embedPromise = window.renderChartSpec('#' + id, spec, { actions: false, renderer: 'svg' }, light ? VEGA_LIGHT_CONFIG : VEGA_DARK_CONFIG);
+  if (!embedPromise) return false;   // the guard already drew its own "not drawn" note into #id
+  embedPromise.catch(function(err){ console.error('renderVega failed for #' + id, err); });
   return true;
 }
 

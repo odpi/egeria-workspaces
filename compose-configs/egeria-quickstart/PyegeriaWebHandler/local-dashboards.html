@@ -15,6 +15,7 @@
 <script src="/static/egeria-not-measured.js?v=2026-11-11a"></script>
 <script src="/static/report-spec-source.js?v=2026-11-10a"></script>
 <script src="/static/egeria-table.js?v=2026-11-12a"></script>
+<script src="/static/chart-render-guard.js?v=2026-12-02a"></script>
 <script src="/vendor/mermaid@11/mermaid.min.js"></script>
 <script src="/vendor/vega@5/vega.min.js"></script>
 <script src="/vendor/vega-lite@5/vega-lite.min.js"></script>
@@ -1225,8 +1226,13 @@ function renderVegaBlocks(blocks) {
       if (typeof window.vegaEmbed !== 'function') { setTimeout(tryRender, 150); return; }
       var el = document.getElementById(b.id);
       if (!el) return; // navigated away before vega-embed finished loading
-      var themed = Object.assign({}, b.spec, { config: Object.assign({}, isLightTheme() ? VEGA_LIGHT_CONFIG : VEGA_DARK_CONFIG, b.spec.config || {}) });
-      window.vegaEmbed('#' + b.id, themed, { actions: false, renderer: 'svg' })
+      // Validated by the shared chart-render-guard (allow-list, not a deny-list) before anything
+      // is drawn: chart specs are validated against a list of allowed features before they are
+      // drawn, whichever route (a SERIES result here) found them.
+      if (typeof window.renderChartSpec !== 'function') return;
+      var embedPromise = window.renderChartSpec('#' + b.id, b.spec, { actions: false, renderer: 'svg' }, isLightTheme() ? VEGA_LIGHT_CONFIG : VEGA_DARK_CONFIG);
+      if (!embedPromise) return;   // the guard already drew its own "not drawn" note into #b.id
+      embedPromise
         .then(function() { egeriaAttachExpand(document.getElementById(b.id), 'Chart'); })
         .catch(function(err) {
           var el2 = document.getElementById(b.id);
