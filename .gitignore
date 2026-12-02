@@ -296,3 +296,6 @@ compose-configs/*/.env.pyegeria
 
 # egeria-upgrade-reset plans, state and database backups (host-only CLI)
 runtime-volumes/egeria-resets/
+
+# Node dependencies (install with `npm ci`; platform-specific binaries must not be committed)
+node_modules/
