@@ -3,7 +3,7 @@
 
 # 7. Layout semantics
 
-Workbooks that show what the layout recognizer in [`layout-profiles/`](../../layout-profiles/README.md) can say about a folder tree, by names
+Workbooks that show what the layout recognizer in the [`trellis-layout`](https://github.com/dwolfson/trellis/tree/trellis-layout-v0.1.0/packages/trellis-layout) package (pinned to the tag `trellis-layout-v0.1.0`) can say about a folder tree, by names
 (and a few named manifest fields) only.
 
 - [05 Conformance and drift](05%20conformance-and-drift.ipynb): generate a synthetic BIDS-shaped tree, check it against the `bids-dataset`

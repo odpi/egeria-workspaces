@@ -1,12 +1,16 @@
 """Phase 2 notebook 04a, A3: coco-workbooks/7. layout-semantics/04a simulation-case-layout.ipynb runs top to bottom from a checkout, with the
 network blocked, in well under 2 minutes; its outputs are cleared; it holds no absolute or local path; it imports only the standard library,
-PyYAML and this folder's code; the Phase 3/4 cells are marked and do nothing."""
+PyYAML and the trellis-layout package; the Phase 3/4 cells are marked and do nothing."""
 import json
 import re
 import subprocess
 import sys
 import time
 from pathlib import Path
+
+import pytest
+
+pytest.importorskip("trellis_layout")   # the notebooks install the pinned trellis-layout package; without it these tests skip
 
 NB = Path(__file__).resolve().parents[2] / "coco-workbooks" / "7. layout-semantics" / "04a simulation-case-layout.ipynb"
 RUNNER = r'''
@@ -19,7 +23,7 @@ socket.socket = no_net
 socket.create_connection = no_net
 g = {"__name__": "__main__"}
 for c in json.load(open(nb, encoding="utf-8"))["cells"]:
-    if c["cell_type"] == "code":
+    if c["cell_type"] == "code" and not "".join(c["source"]).startswith("%"):   # a magic line, the install cell, is not run here
         exec(compile("".join(c["source"]), "<cell>", "exec"), g)
 '''
 
@@ -43,7 +47,7 @@ def test_no_absolute_or_local_path():
 def test_imports_only_the_standard_library_pyyaml_and_this_code():
     src = "\n".join("".join(c["source"]) for c in cells() if c["cell_type"] == "code")
     mods = set(re.findall(r"^\s*(?:from|import)\s+([A-Za-z_][\w]*)", src, re.M))
-    assert mods <= {"json", "sys", "tempfile", "pathlib", "collections", "shutil", "fea_sweep_gen", "recognizer"}, mods
+    assert mods <= {"json", "sys", "tempfile", "pathlib", "collections", "shutil", "trellis_layout"}, mods
 
 
 def test_phase34_cells_are_marked_and_do_nothing():
