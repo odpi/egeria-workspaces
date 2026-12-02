@@ -2546,7 +2546,7 @@ async def _classified(client, name: str) -> tuple:
 async def _anchored(client, guid: str, type_name: str) -> list:
     return _elements(await client._async_get_elements_by_classification_with_property_value(
         "Anchors", guid, ["anchorGUID"], metadata_element_type=type_name, starts_with=True, ends_with=True,
-        graph_query_depth=0, output_format="JSON", page_size=500))
+        ignore_case=False, graph_query_depth=0, output_format="JSON", page_size=500))
 
 
 async def _facet_values(facet: str) -> dict:
