@@ -14,3 +14,9 @@ Workbooks that show what the layout recognizer in the [`trellis-layout`](https:/
   `generic-relevance` alone ("497 assets") and with the `fea-sweep` profile ("1 sweep, 60 cases, 61% hidden output"), build a parameter table from
   the case names, check conformance against a declared grid, inject deviations, and report drift after cases are added. Runs locally with Python
   and PyYAML only; the Resource Explorer, Portal, Egeria and lineage steps are marked "Phase 3/4 — not run".
+- [06 Regenerate or keep](06%20regenerate-or-keep.ipynb): generate a synthetic analysis project, and say by names which files must be kept (raw data,
+  code), which can be regenerated (derived data, models, checkpoints, caches, logs) and which names cannot settle (results), with an overlay the
+  notebook writes on `generic-relevance` (a non-default configuration, and it says so); score that against the generator's truth, including two
+  planted traps; then compare sizes after a rerun to find raw files that changed. The generator, `regen_keep_gen.py`, sits beside the notebook, and `tests/` holds
+  only its tests. An optional cell, off by default, runs the same overlay on a path list you name in `LAYOUT_STORE_PATHLIST`. Runs locally with
+  Python and PyYAML only; the Egeria and lineage steps are marked "Phase 3/4 — not run".
