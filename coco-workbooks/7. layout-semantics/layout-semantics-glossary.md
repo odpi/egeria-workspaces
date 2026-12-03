@@ -1,10 +1,10 @@
 # Layout Semantics Glossary
 
 > **Author:** Dan Wolfson  
-> **Version:** 1.0  
+> **Version:** 1.1  
 > **Status:** DRAFT  
-> **Date:** 2026-11-27  
-> **Description:** The vocabulary of the Layout Semantics project — the layout profile model and its recognizer, conformance and drift, the method used to test the rules honestly, the terms of the three scenarios (code repositories, BIDS neuroimaging datasets and simulation sweeps), and what those scenarios have discovered so far.
+> **Date:** 2026-12-02  
+> **Description:** The vocabulary of the Layout Semantics project — the layout profile model and its recognizer, conformance and drift, the method used to test the rules honestly, the terms of the five scenarios (code repositories, BIDS neuroimaging datasets, simulation sweeps, raw and derived data, and copies and versions), and what those scenarios have discovered so far.
 
 ---
 
@@ -19,7 +19,7 @@ The project works in small, checked steps.  A **layout profile** is a short, ver
 are components, what role each file plays and what should be hidden.  A **recognizer** applies profiles to a list of
 paths — names and sizes, almost never file contents — and writes findings that keep the same identity from one survey to
 the next.  The same model then checks **conformance**: whether a tree follows a declared layout, and how it has
-**drifted** since the last survey.  So far it has been tried on three kinds of tree:
+**drifted** since the last survey.  So far it has been tried on five kinds of tree:
 
 * **Code repositories** — which folders are real components, and which are tests, fixtures, tooling, generated output
   or copies.
@@ -27,6 +27,10 @@ the next.  The same model then checks **conformance**: whether a tree follows a 
   of the BIDS specification.
 * **Simulation sweeps** (notebook 04a, `simulation-case-layout`) — a generated, CalculiX-shaped finite-element
   parameter sweep, recognized as one sweep with one part per case.
+* **Raw and derived data** (notebook 06, `regenerate-or-keep`) — which files of an analysis project can be made again
+  and which must be kept.
+* **Copies and versions** (notebook 07, `copies-and-versions`) — a dataset's copies, versions, backup and look-alike,
+  told apart by names and sizes.
 
 The same words came back with different meanings as the work went on.  *Run* meant a case to one reader and an
 execution to another; *spent*, *held out* and *fit* were used as if everyone knew the method behind them; *not checked*
@@ -273,6 +277,70 @@ Terms for a parametric simulation study (notebook 04a, a CalculiX-shaped finite-
 
 ### Purpose
 Groups the simulation terms so that a case is never confused with a sweep, nor a run with a case.
+
+### Parent ID
+Glossary::LayoutSemanticsGlossary
+
+### Parent Relationship Type Name
+CollectionMembership
+
+### Authors
+- Dan Wolfson
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Collection Folder
+
+### Display Name
+Scenario: Raw and Derived Data
+
+### Qualified Name
+CollectionFolder::LayoutSemanticsGlossary::RawAndDerivedData
+
+### Description
+The terms of the raw-and-derived scenario (notebook 06, `regenerate-or-keep`): an analysis project of raw exports, code and everything a pipeline writes, and the question of what can be made again and what must be kept.
+
+### Purpose
+Groups the terms needed to read a keep / regenerable / cannot-tell answer and its limits.
+
+### Parent ID
+Glossary::LayoutSemanticsGlossary
+
+### Parent Relationship Type Name
+CollectionMembership
+
+### Authors
+- Dan Wolfson
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Collection Folder
+
+### Display Name
+Scenario: Copies and Versions
+
+### Qualified Name
+CollectionFolder::LayoutSemanticsGlossary::CopiesAndVersions
+
+### Description
+The terms of the copies-and-versions scenario (notebook 07, `copies-and-versions`): one dataset, its copies, its versions, a backup and a look-alike, told apart by file names and sizes.
+
+### Purpose
+Groups the terms needed to read a candidate-copies result and what it cannot prove.
 
 ### Parent ID
 Glossary::LayoutSemanticsGlossary
@@ -1195,6 +1263,129 @@ Glossary::LayoutSemanticsGlossary::ManifestReading
 
 ### Usage
 Adding a file or field to the list is a profile change and needs a stated reason. Every file opened is listed in `content-reads.txt`.
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Profile Overlay
+
+### Summary
+A small profile, kept outside the shipped set, that extends a shipped profile and adds rules that are tried before the inherited ones.
+
+### Description
+An overlay names the profile it extends (`extends`), declares its roles and relevance, and lists its own rules; the recognizer tries the overlay's rules first and then the inherited ones, so the first match still wins. An overlay may use a free-text kind. It changes no shipped profile: the shipped file is byte-identical before and after. A survey run with an overlay is a run of a different configuration, and the recognizer says so (see Non-Default Configuration). An overlay is not an Egeria type.
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::ProfileOverlay
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::LayoutModel
+
+### Usage
+Name the overlay and the profile it extends beside any result it produced, and never compare its numbers with a run of the shipped profile alone as if they were the same configuration.
+
+### Example
+Notebook 06 writes a small overlay that classes a project's files as keep, regenerable or cannot tell; notebook 07 writes one that makes each folder holding a marker file a dataset and each `.bak` folder a hidden backup.
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Non-Default Configuration
+
+### Summary
+The recognizer's own statement that a survey ran with something other than the shipped profiles alone, such as an overlay.
+
+### Description
+The recognizer records how each survey was configured. When an overlay or a changed profile is in use, its report opens with a NON-DEFAULT CONFIGURATION line, and the result is of a different configuration, not of the shipped profiles as reviewed. The line comes from the recognizer, not from the notebook, so it cannot be left out by accident.
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::NonDefaultConfiguration
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::LayoutModel
+
+### Usage
+Print the line before the result, and read every number under it as a description of that configuration only.
+
+### Example
+Notebooks 06 and 07 print the recognizer's NON-DEFAULT CONFIGURATION line, then the overlay's name, before their first result.
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Candidate-Copies Report
+
+### Summary
+A report that groups the components of one kind whose sets of file names (hidden files left out) are identical.
+
+### Description
+For the components of the kinds asked for, the report compares the sorted lists of file names, relative to each component's folder and leaving out hidden files, and lists every group with more than one member. It is a report, not a rule: nothing is merged, hidden or reclassified because of it. Equal names say nothing about content, so a group is a set of candidates to check, not of proven copies. A copy that gained or lost files has a different set of names and is not grouped.
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::CandidateCopiesReport
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::LayoutModel
+
+### Usage
+Call it after a survey and treat each group as candidates; confirm with sizes, and an exact copy only with a content hash.
+
+### Example
+In notebook 07 the report puts seven datasets in one group: the original, three exact copies and three edited copies.
 
 ### Authors
 - Dan Wolfson
@@ -6101,6 +6292,1490 @@ Glossary::LayoutSemanticsGlossary::ConformanceCategory
 
 ### Expression
 is the lesson behind the
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+## Part 11: Scenario — Raw and Derived Data
+
+Notebook 06 (`regenerate-or-keep`) asks of one analysis project what can be made again and what must be kept, by file names only. These are its terms, its lesson and their relationships.
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Raw Data
+
+### Summary
+Data as it arrived from its source (an instrument, an export, a delivery), before any processing in the project.
+
+### Description
+Raw data cannot be made again from anything else in the project, so it is kept. A layout can only suggest which files are raw, usually by a folder name such as `raw/`; whether a file really is raw is a fact about where it came from, which names do not record.
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::RawData
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::RawAndDerivedData
+
+### Usage
+Say "names say raw" rather than "raw" when the only evidence is the folder the file sits in.
+
+### Example
+Instrument exports under `raw/` are raw by convention; a file converted from them and saved under `raw/` is not.
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Derived Data
+
+### Summary
+Data a pipeline makes from raw data or from other derived data: cleaned data, features, models, checkpoints, reports, logs and caches.
+
+### Description
+Derived data can in principle be made again by re-running the pipeline on the raw data, which is why it is a candidate for cleanup. In Egeria, the fact that one file is made from another is lineage (a DataFlow through the process that made it); names alone cannot supply it. Results are derived but are often published and kept, so they are a separate case (see Cannot Tell).
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::DerivedData
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::RawAndDerivedData
+
+### Usage
+Treat "derived" from names as a convention to confirm, not as permission to delete.
+
+### Example
+`processed/`, `features/`, `models/` and `logs/` folders written by a project's pipeline.
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Keep
+
+### Summary
+The class of files that nothing in the project can make again: raw data, code, notebooks and the pipeline definition.
+
+### Description
+One of the three classes of notebook 06. A file is classed keep because its name or folder says it is raw data, code or the definition of the pipeline. The class describes what the names say; a hand-made correction saved in a derived folder is still a file to keep, which names cannot show (see Naming Trap).
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::KeepClass
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::RawAndDerivedData
+
+### Usage
+Report keep with the share of bytes it holds, and with the files where the names disagree with what is known.
+
+### Example
+In notebook 06 the overlay classes 25 of the project's 65 files as keep; they hold 13,095 of its 31,890 bytes (41.1% of the bytes).
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Regenerable
+
+### Summary
+The class of files a project's pipeline makes from its raw data, and so could make again.
+
+### Description
+One of the three classes of notebook 06: cleaned data, features, models, checkpoints, the built report, logs and caches. Regenerable is not free: making the files again costs compute and time, needs the same code and environment, and assumes the pipeline is deterministic, none of which names show.
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::RegenerableClass
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::RawAndDerivedData
+
+### Usage
+Quote regenerable as a share of bytes, and always beside the known misses; it is a candidate for cleanup, not a decision.
+
+### Example
+In notebook 06 the overlay classes 35 of the project's 65 files as regenerable; they hold 16,517 of its 31,890 bytes (51.8% of the bytes).
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Cannot Tell
+
+### Summary
+The class of files whose names cannot say whether they may be regenerated: results, which are derived but often kept.
+
+### Description
+One of the three classes of notebook 06. Results are made by the pipeline, but a result that was published, sent or signed off must be kept as it was, and its name does not say which. Cannot tell is the honest answer, not a failure of the rules.
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::CannotTellClass
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::RawAndDerivedData
+
+### Usage
+Send cannot-tell files to their owner; do not fold them into either other class to make the numbers look complete.
+
+### Example
+`results/` and `results_final_v2/` hold derived files that may have been published.
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Pipeline Definition
+
+### Summary
+The files that say how derived data is made: the pipeline or workflow file, its configuration and the code it runs.
+
+### Description
+The pipeline definition is kept, because the derived data can be made again only with it. Its presence in a project is what makes the regenerable class meaningful; whether the pipeline still runs, and produces the same output, is not something names can show. In Egeria the definition could be described as a process and its lineage, which this scenario does not create.
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::PipelineDefinition
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::RawAndDerivedData
+
+### Usage
+Before calling anything regenerable, check that the pipeline definition is present and kept.
+
+### Example
+A `pipeline.yaml` or `Snakefile` at the project's top level, with its `src/` folder.
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Naming Trap
+
+### Summary
+A file whose folder or name puts it in the wrong class, so that a rule based on names gives a confident, wrong answer.
+
+### Description
+Two traps appear in notebook 06: conversions saved under `raw/` (they look raw but can be made again from the raw exports), and hand-made corrections saved under a processed folder (they look regenerable but nothing can make them again). Rules can be made more specific, but a name stays a convention: the trap is the reason every class figure is reported with its misses.
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::NamingTrap
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::RawAndDerivedData
+
+### Usage
+Look for the traps by name pattern and report them as known misses beside the totals.
+
+### Example
+In notebook 06, 61 of 65 files are classed as the generator built them; the 4 misses are trap files.
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Glossary Term
+
+### Display Name
+A Folder Name Is a Convention, Not a Guarantee
+
+### Summary
+A rule that classes files by their folder is right only as long as people saved the files where the convention says.
+
+### Description
+Notebook 06 classes a whole project by names alone and is right for most files, but both kinds of misplaced file the generator includes, a conversion under `raw/` and a hand correction under a processed folder, are classed wrongly with full confidence. More rules would move the misses, not remove them, because the folder is the only evidence.
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::LessonFolderNameIsConvention
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::Discoveries
+
+### Usage
+Learned: a names-only class is a convention, reported with its misses. Known limit: telling a conversion from a raw export, or a hand correction from pipeline output, needs lineage or content, which names do not give.
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+ISARelationship
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::ProfileOverlay
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::LayoutProfile
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::ProfileOverlay
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::ProfileComposition
+
+### Expression
+builds on the shipped profile by
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::NonDefaultConfiguration
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::ProfileOverlay
+
+### Expression
+is reported for any survey that uses a
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::NonDefaultConfiguration
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::SurveySnapshot
+
+### Expression
+is recorded with the
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::KeepClass
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::RelevanceClass
+
+### Expression
+is a class assigned, like a
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::RegenerableClass
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::RelevanceClass
+
+### Expression
+is a class assigned, like a
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::CannotTellClass
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::RelevanceClass
+
+### Expression
+is a class assigned, like a
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::KeepClass
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::RawData
+
+### Expression
+holds
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::KeepClass
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::PipelineDefinition
+
+### Expression
+holds
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::RegenerableClass
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::DerivedData
+
+### Expression
+holds
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::DerivedData
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::RawData
+
+### Expression
+is made from
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::DerivedData
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::PipelineDefinition
+
+### Expression
+is made by the steps of the
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::RegenerableClass
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::GeneratedContent
+
+### Expression
+extends to project data the idea of
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::NamingTrap
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::RuleBasis
+
+### Expression
+defeats a rule whose basis is convention, see
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::LessonFolderNameIsConvention
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::NamingTrap
+
+### Expression
+is the lesson behind the
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::LessonFolderNameIsConvention
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::RuleBasis
+
+### Expression
+states the limit of a convention
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+## Part 12: Scenario — Copies and Versions
+
+Notebook 07 (`copies-and-versions`) finds one dataset's copies, versions, backup and look-alike by file names and sizes. These are its terms, its lessons and their relationships.
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Dataset Marker File
+
+### Summary
+A file whose presence makes the folder holding it a dataset; it is recognized by its name and never read.
+
+### Description
+In notebook 07 the overlay makes every folder that holds `dataset.yaml` a dataset component. The marker is matched by name only, so a copy of the dataset carries the marker too, and so does a different dataset that uses the same convention. The marker says "this is a dataset", not "this is that dataset".
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::DatasetMarkerFile
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::CopiesAndVersions
+
+### Usage
+Use a marker to find datasets; use the candidate-copies report and sizes to relate them.
+
+### Example
+`dataset.yaml` at the top of a dataset folder.
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Equivalent Copy
+
+### Summary
+A dataset folder with the same file names and the same sizes as another: a candidate exact copy.
+
+### Description
+Within a candidate-copies group, members whose sizes agree name by name form one equivalent set. The original sits in that set with its copies, and names and sizes cannot say which one came first. Equal names and sizes do not prove equal content: an exact copy is confirmed only by a content hash, which is a content read.
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::EquivalentCopy
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::CopiesAndVersions
+
+### Usage
+Call these candidate exact copies until a content hash confirms them.
+
+### Example
+Folders such as `shared/survey/` and `survey (copy)/` holding the same names and sizes as `survey/`.
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Divergent Copy
+
+### Summary
+A dataset folder with the same file names as another but at least one different size: a copy that was edited.
+
+### Description
+A divergent copy is grouped by the candidate-copies report, because its names are the same, and then told apart by size. A size change shows that a file was edited, not which version is the right one.
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::DivergentCopy
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::CopiesAndVersions
+
+### Usage
+Report divergent copies for an owner to reconcile; do not pick a winner by date or size.
+
+### Example
+Folders such as `survey_final/` and `survey_final_v2/`, with one or two files edited.
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Dataset Version
+
+### Summary
+An earlier or later state of a dataset, with files missing or added, kept beside it.
+
+### Description
+A version shares most of its names with the dataset, but not all, so the candidate-copies report, which needs identical sets of names, does not group it. A near-match test (most names shared) would find versions, but would also start to catch look-alikes; it is not in the recognizer.
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::DatasetVersion
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::CopiesAndVersions
+
+### Usage
+Expect versions to be missed by the candidate-copies report and look for them by name convention or a near-match test.
+
+### Example
+`versions/v1/`, `v2/` and `v3/` beside a dataset.
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Backup Folder
+
+### Summary
+A folder whose name says it is a backup copy, kept out of view by a rule.
+
+### Description
+In notebook 07 the overlay's first rule makes a folder whose name ends in `.bak` a backup, with relevance hidden, and it is tried before the dataset rule, so the backup is not counted as a dataset even though it holds the marker file. The shipped generic profile hides `.bak` files, not `.bak` folders.
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::BackupFolder
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::CopiesAndVersions
+
+### Usage
+Hide backups by an explicit rule, placed before any rule that would claim them, and report how many files it hid.
+
+### Example
+`survey.bak/`, a byte-identical backup of the dataset.
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Look-Alike Dataset
+
+### Summary
+A different dataset that uses the same marker file, so that it is recognized as a dataset but is not a copy.
+
+### Description
+A look-alike carries the marker but shares few or no file names with the dataset, so the candidate-copies report correctly leaves it out of the group. A looser near-match test would be the first to confuse it with a version.
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::LookAlikeDataset
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::CopiesAndVersions
+
+### Usage
+Keep look-alikes apart; a shared marker is not evidence of a shared origin.
+
+### Example
+`survey-2/`, another survey with its own files and the same `dataset.yaml` convention.
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Equal Names and Sizes Do Not Prove Equal Content
+
+### Summary
+Two folders with the same file names and sizes may still differ in content.
+
+### Description
+Notebook 07 groups seven datasets by identical names and splits them by size, which separates the edited copies from the rest. The remaining equivalent set is still only a set of candidates: an edit that keeps every size the same is invisible, and names and sizes cannot say which member is the original.
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::LessonEqualNamesNotEqualContent
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::Discoveries
+
+### Usage
+Learned: names and sizes find candidate copies cheaply. Known limit: confirming an exact copy, or naming the original, needs a content hash or a record of where each copy came from.
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Create Glossary Term
+
+### Display Name
+Versions Need a Near-Match Test the Recognizer Does Not Have
+
+### Summary
+A dataset's versions are missed by a report that groups only identical sets of names.
+
+### Description
+In notebook 07, 9 of 12 folders are identified; the 3 misses are the versions, which are copies of the dataset but have files added or removed. The miss is kept on purpose to show the limit; a near-match test would find them, at the cost of starting to group look-alikes.
+
+### Glossary Name
+Glossary::LayoutSemanticsGlossary
+
+### Qualified Name
+Glossary::LayoutSemanticsGlossary::LessonVersionsNeedNearMatch
+
+### Folders
+- CollectionFolder::LayoutSemanticsGlossary::Discoveries
+
+### Usage
+Learned: identical-name grouping finds copies, not versions. Known limit: finding versions needs a near-match rule with its own false matches, which is not in the recognizer.
+
+### Authors
+- Dan Wolfson
+
+### Version Identifier
+1.0
+
+### Content Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::CandidateCopiesReport
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::Component
+
+### Expression
+groups by identical names the
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::CandidateCopiesReport
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::Recognizer
+
+### Expression
+is reported by the
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::DatasetMarkerFile
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::Component
+
+### Expression
+makes the folder that holds it a
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::DatasetMarkerFile
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::ManifestReading
+
+### Expression
+is recognized by name only, unlike
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::EquivalentCopy
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::CandidateCopiesReport
+
+### Expression
+is found in a group of the
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::DivergentCopy
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::CandidateCopiesReport
+
+### Expression
+is found in a group of the
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+Antonym
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::EquivalentCopy
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::DivergentCopy
+
+### Expression
+an equivalent copy has every size equal; a divergent copy has at least one size changed
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::DatasetVersion
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::CandidateCopiesReport
+
+### Expression
+is not grouped by the
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::BackupFolder
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::RelevanceClass
+
+### Expression
+is hidden by its
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::BackupFolder
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::ProfileRule
+
+### Expression
+is claimed first by an ordered
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::LookAlikeDataset
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::DatasetMarkerFile
+
+### Expression
+carries the same
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::EquivalentCopy
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::VendoredContent
+
+### Expression
+is the dataset counterpart of
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::LessonEqualNamesNotEqualContent
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::EquivalentCopy
+
+### Expression
+is the lesson behind the
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::LessonEqualNamesNotEqualContent
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::CandidateCopiesReport
+
+### Expression
+states the limit of the
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::LessonVersionsNeedNearMatch
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::DatasetVersion
+
+### Expression
+is the lesson behind the
+
+### Steward
+Dan Wolfson
+
+### Term Relationship Status
+DRAFT
+
+___
+
+---
+
+___
+
+## Link Term-Term Relationship
+
+### Relationship Type
+RelatedTerm
+
+### Term 1
+Glossary::LayoutSemanticsGlossary::LessonVersionsNeedNearMatch
+
+### Term 2
+Glossary::LayoutSemanticsGlossary::LookAlikeDataset
+
+### Expression
+explains the cost of a looser test, which starts to group a
 
 ### Steward
 Dan Wolfson
