@@ -1,0 +1,418 @@
+"""Directory Layouts (The Catalog > Data Assets): the three endpoints, the findings rules and the words.
+
+Fixtures in fixtures/directory_layouts/ are real answers from a 6.4 platform (2026-12-06): pyegeria's layout
+dicts (01, 08, 09), the annotations of one folder survey (07, 13) and a SurveyReport element (10). Annotation
+reuse cases (odpi/egeria#9499) are those shapes linked to more than one report.
+
+No platform is needed: the routes run against a fake pyegeria.
+"""
+import asyncio
+import copy
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+import directory_layout_handler as dlh
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+HERE = Path(__file__).resolve().parent
+MODULE = HERE.parent
+FIX = HERE / "fixtures" / "directory_layouts"
+FRESH = MODULE.parents[1] / "egeria-freshstart" / "PyegeriaWebHandler"
+
+
+def fixture(name):
+    return json.loads((FIX / name).read_text())
+
+
+SHARED = fixture("08-shared-layout-with-rule.json")
+BINDING = fixture("09-folder-binding-via-rule.json")
+PRIVATE = fixture("01-layout-dict.json")
+SURVEY = fixture("07-annotations-after-survey.json")
+PROPOSAL = fixture("13-annotations-clean-run-by-survey-report.json")["by_survey_report"]
+REPORT = fixture("10-survey-report-element.json")
+
+LAYOUT_QN = SHARED["schemaType"]["qualifiedName"]
+CONF = SURVEY["conformance"][0]
+VIOLATIONS = SURVEY["violations"]
+
+
+def report(guid, when):
+    r = copy.deepcopy(REPORT)
+    r["elementHeader"]["guid"] = guid
+    r["properties"]["completionTime"] = when
+    return r
+
+
+R1 = report("report-1", "2026-12-06T20:00:00+00:00")
+R2 = report("report-2", "2026-12-07T20:00:00+00:00")
+R3 = report("report-3", "2026-12-08T20:00:00+00:00")
+
+
+def linked(annotations, *reports):
+    return {a["guid"]: list(reports) for a in annotations}
+
+
+def changed(annotation, guid, **data):
+    a = copy.deepcopy(annotation)
+    a["guid"] = guid
+    d = json.loads(a["properties"]["jsonProperties"])
+    d.update(data)
+    a["properties"]["jsonProperties"] = json.dumps(d)
+    return a
+
+
+# ── Findings on the real shapes ──────────────────────────────────────────────────────────────────────────
+
+def test_real_survey_headline_and_each_violation_once_with_its_action():
+    f = dlh.build_findings(LAYOUT_QN, [CONF], VIOLATIONS, linked([CONF, *VIOLATIONS], REPORT))
+    latest = f["latest"]
+    assert f["status"] == "checked"
+    assert (latest["score"], latest["checkedCount"], latest["violationCount"], latest["conformingCount"]) == (66, 9, 3, 6)
+    assert latest["producer"] == "folder-survey-service"
+    assert latest["lastConfirmed"] == REPORT["properties"]["completionTime"]
+    assert len(f["violations"]) == 3
+    assert all(v["action"] for v in f["violations"])
+    assert {(v["violationType"], v["path"]) for v in f["violations"]} == {
+        ("UNEXPECTED_FILE", "run_2/raw.dat"), ("MISSING_REQUIRED", "run_2"), ("UNEXPECTED_FILE", "stray.txt")}
+    assert not f["resolved"] and not f["history"]
+
+
+def test_match_is_on_relative_path_never_the_absolute_one():
+    moved = copy.deepcopy(VIOLATIONS)
+    for v in moved:
+        v["properties"]["offendingPath"] = "/somewhere/else/entirely"
+    f = dlh.build_findings(LAYOUT_QN, [CONF], moved, linked([CONF, *moved], REPORT))
+    assert all(v["action"] for v in f["violations"])
+
+
+def test_no_annotation_guid_reaches_the_answer():
+    f = dlh.build_findings(LAYOUT_QN, [CONF], VIOLATIONS, linked([CONF, *VIOLATIONS], REPORT))
+    text = json.dumps(f)
+    for a in [CONF, *VIOLATIONS]:
+        assert a["guid"] not in text
+
+
+def test_advisory_has_no_marker():
+    f = dlh.build_findings(LAYOUT_QN, [CONF], [], linked([CONF], REPORT))
+    assert len(f["violations"]) == 3 and not any(v["action"] for v in f["violations"])
+
+
+def test_reused_annotation_is_dated_from_its_reports_not_its_create_time():
+    f = dlh.build_findings(LAYOUT_QN, [CONF], [], linked([CONF], R2, R1))
+    assert f["latest"]["found"] == R1["properties"]["completionTime"]
+    assert f["latest"]["lastConfirmed"] == R2["properties"]["completionTime"]
+    assert [h["same"] for h in f["history"]] == [True]
+
+
+def test_changed_result_old_violations_are_resolved_and_not_open():
+    clean = changed(CONF, "conf-clean", violations=[], violationCount=0)
+    reports = {CONF["guid"]: [R1], "conf-clean": [R2], **linked(VIOLATIONS, R1)}
+    f = dlh.build_findings(LAYOUT_QN, [CONF, clean], VIOLATIONS, reports)
+    assert f["latest"]["violationCount"] == 0 and f["violations"] == []
+    assert len(f["resolved"]) == 3
+    assert [h["same"] for h in f["history"]] == [False]
+
+
+def test_same_result_returning_after_a_different_one():
+    other = changed(CONF, "conf-other", violationCount=0, violations=[])
+    f = dlh.build_findings(LAYOUT_QN, [CONF, other], [], {CONF["guid"]: [R1, R3], "conf-other": [R2]})
+    assert f["latest"]["violationCount"] == 3
+    assert f["latest"]["found"] == R1["properties"]["completionTime"]
+    assert [h["same"] for h in f["history"]] == [False, True]
+
+
+# ── Absence states: none of these may read as "0 violations" ─────────────────────────────────────────────
+
+def test_never_surveyed():
+    f = dlh.build_findings(LAYOUT_QN, [], [], {})
+    assert f["status"] == "not-checked" and f["latest"] is None
+
+
+def test_survey_without_layout_analysis_or_a_proposal_is_not_a_check():
+    f = dlh.build_findings(LAYOUT_QN, PROPOSAL["conformance"], [], linked(PROPOSAL["conformance"], R3))
+    assert f["status"] == "not-checked" and f["latest"] is None
+
+
+def test_findings_against_an_earlier_layout_are_history():
+    f = dlh.build_findings("Other::Layout::1.0", [CONF], VIOLATIONS, linked([CONF, *VIOLATIONS], R1))
+    assert f["status"] == "not-checked" and f["latest"] is None and f["violations"] == []
+    assert len(f["earlierLayouts"]) == 1
+
+
+def test_unreadable_report_says_not_known():
+    f = dlh.build_findings(LAYOUT_QN, [CONF], VIOLATIONS, {})
+    assert f["status"] == "checked"
+    assert f["latest"]["lastConfirmed"] is None and f["latest"]["producer"] is None
+    assert f["violationsKnown"] is False and f["resolved"] == []
+    assert f["notes"]
+
+
+def test_two_results_and_no_report_is_not_ordered_by_guess():
+    f = dlh.build_findings(LAYOUT_QN, [CONF, changed(CONF, "conf-2", violationCount=0)], [], {})
+    assert f["status"] == "order-not-known" and f["latest"] is None
+
+
+def test_unparsable_json_properties():
+    bad = copy.deepcopy(CONF)
+    bad["properties"]["jsonProperties"] = "{not json"
+    f = dlh.build_findings(LAYOUT_QN, [bad], [], linked([bad], R1))
+    assert f["status"] == "unreadable" and f["latest"] is None and f["notes"]
+
+
+def test_proposal_with_no_siblings_is_not_a_measured_zero():
+    f = dlh.build_findings(None, PROPOSAL["conformance"], [], linked(PROPOSAL["conformance"], R1))
+    assert f["status"] == "no-layout"
+    assert f["proposed"]["homogeneity"] is None and f["proposed"]["template"] == "report.pdf\n"
+
+
+# ── Routes against a fake pyegeria ───────────────────────────────────────────────────────────────────────
+
+def el(guid, type_name, supers=(), **props):
+    return {"elementHeader": {"guid": guid, "type": {"typeName": type_name, "superTypeNames": list(supers)}},
+            "properties": {"displayName": guid, "qualifiedName": guid, **props}}
+
+
+FOLDER_GUID = BINDING["binding"][0]["folderGuid"]
+SCHEMA_GUID = SHARED["schemaType"]["guid"]
+RULE_GUID = SHARED["rule"]["guid"]
+SCHEMA_EL = el(SCHEMA_GUID, "DirectorySchemaType", qualifiedName=LAYOUT_QN)
+RULE_EL = el(RULE_GUID, "LayoutStandardRule", enforcementMode="enforced", qualifiedName=SHARED["rule"]["qualifiedName"])
+FOLDER_EL = el(FOLDER_GUID, "FileFolder")
+
+
+class Platform:
+    """What the fake platform holds."""
+
+    def __init__(self):
+        self.version = (True, "6.4-SNAPSHOT")
+        self.types = True
+        self.layouts = [SHARED["schemaType"]]
+        self.related = {(SCHEMA_GUID, "ImplementedBy"): [RULE_EL], (RULE_GUID, "ImplementedBy"): [SCHEMA_EL],
+                        (RULE_GUID, "GovernedBy"): [FOLDER_EL], (FOLDER_GUID, "GovernedBy"): [RULE_EL]}
+        self.conformance, self.violations = [], []
+        self.elements = {FOLDER_GUID: FOLDER_EL, SCHEMA_GUID: SCHEMA_EL}
+        self.folder_layout = BINDING
+        self.fail_related = False
+
+
+@pytest.fixture
+def platform(monkeypatch):
+    p = Platform()
+
+    class DL:
+        async def async_related(self, client, guid, relationship, start_at_end=1):
+            if p.fail_related:
+                raise RuntimeError("links unreadable")
+            return p.related.get((guid, relationship), [])
+
+        async def async_retrieve(self, client, path, **guids):
+            return p.elements.get(next(iter(guids.values())))
+
+    class Client:
+        def __init__(self, **kwargs):
+            pass
+
+    class Schema(Client):
+        async def _async_find_directory_layouts(self, search, start_from=0, page_size=100):
+            return p.layouts[start_from:start_from + page_size]
+
+        async def _async_get_directory_layout(self, guid):
+            return SHARED
+
+        async def _async_get_folder_layout(self, guid):
+            return p.folder_layout
+
+    class Discovery(Client):
+        async def _async_get_layout_conformance(self, guid, start_from=0, page_size=100):
+            return p.conformance[start_from:start_from + page_size]
+
+        async def _async_get_path_violations(self, guid, start_from=0, page_size=100):
+            return p.violations[start_from:start_from + page_size]
+
+    async def types_status(client):
+        return p.types
+
+    async def version(client):
+        return (*p.version, "https://platform")
+
+    async def client_async(cls, url, server):
+        return cls()
+
+    monkeypatch.setattr(dlh, "_pyegeria", lambda: {"ClassificationExplorer": Client, "SchemaMaker": Schema,
+                                                   "DataDiscovery": Discovery, "dl": DL(),
+                                                   "types_status": types_status})
+    monkeypatch.setattr(dlh, "_client_async", client_async)
+    monkeypatch.setattr(dlh.e64, "async_egeria_6_4_status", version)
+    return p
+
+
+@pytest.fixture
+def api():
+    app = FastAPI()
+    app.include_router(dlh.router)
+    return TestClient(app)
+
+
+LIST = "/api/tech-catalog/directory-layouts"
+CARD = f"/api/tech-catalog/folders/{FOLDER_GUID}/layout"
+
+
+def test_list_shared_layout(platform, api):
+    d = api.get(LIST).json()
+    row = d["items"][0]
+    assert d["state"] == "read"
+    assert (row["shared"], row["private"], row["enforcementMode"], row["folderCount"]) == (True, False, "enforced", 1)
+
+
+def test_list_private_layout(platform, api):
+    guid = PRIVATE["schemaType"]["guid"]
+    platform.layouts = [PRIVATE["schemaType"]]
+    platform.related = {(guid, "Schema"): [el("data-folder", "DataFolder", ["FileFolder"])]}
+    row = api.get(LIST).json()["items"][0]
+    assert (row["private"], row["shared"], row["ruleCount"], row["folderCount"]) == (True, False, 0, 1)
+
+
+def test_folder_with_its_own_layout_is_not_counted_under_the_rules(platform, api):
+    platform.related[(FOLDER_GUID, "Schema")] = [el("own", "DirectorySchemaType")]
+    assert api.get(LIST).json()["items"][0]["folderCount"] == 0
+
+
+def test_list_unread_links_are_not_zero(platform, api):
+    platform.fail_related = True
+    row = api.get(LIST).json()["items"][0]
+    assert row["useRead"] is False and row["folderCount"] is None and row["ruleCount"] is None
+
+
+@pytest.mark.parametrize("path", [LIST, f"{LIST}/{SCHEMA_GUID}", CARD])
+def test_before_6_4(platform, api, path):
+    platform.version = (False, "6.3")
+    d = api.get(path).json()
+    assert d["state"] == "needs-6.4" and d["words"] == "Directory layouts need Egeria 6.4; this platform is 6.3."
+    assert d.get("items") is None
+
+
+def test_platform_without_the_layout_types(platform, api):
+    platform.types = False
+    assert api.get(LIST).json()["state"] == "needs-6.4"
+
+
+def test_version_not_readable_and_nothing_found_is_not_known(platform, api):
+    platform.version, platform.types, platform.layouts = (None, ""), None, []
+    d = api.get(LIST).json()
+    assert d == {"state": "not-known", "words": dlh.NOT_KNOWN_WORDS, "items": None}
+
+
+def test_6_4_with_no_layouts(platform, api):
+    platform.layouts = []
+    assert api.get(LIST).json() == {"state": "read", "capped": False, "items": []}
+
+
+def test_pyegeria_without_the_layout_reads(monkeypatch, api):
+    monkeypatch.setattr(dlh, "_pyegeria", lambda: None)
+    d = api.get(LIST).json()
+    assert d["state"] == "not-read" and d["items"] is None and "pyegeria" in d["words"]
+
+
+def test_detail(platform, api):
+    d = api.get(f"{LIST}/{SCHEMA_GUID}").json()
+    assert d["segments"] == SHARED["segments"]
+    assert d["rules"][0]["modeWords"].startswith("Enforced")
+    assert d["folders"][0]["via"] == "GovernedBy"
+    assert d["folders"][0]["findings"] == {"status": "not-checked", "score": None, "violationCount": None,
+                                           "lastConfirmed": None}
+
+
+def test_detail_unknown_guid_is_404(platform, api):
+    assert api.get(f"{LIST}/nope").status_code == 404
+
+
+def test_folder_card(platform, api):
+    platform.conformance, platform.violations = [CONF], VIOLATIONS
+    for a in [CONF, *VIOLATIONS]:
+        platform.related[(a["guid"], "ReportedAnnotation")] = [REPORT]
+    d = api.get(CARD).json()
+    assert d["layout"]["binding"] == ["GovernedBy"] and d["layout"]["rule"]["enforcementMode"] == "enforced"
+    assert d["findings"]["latest"]["score"] == 66 and len(d["findings"]["violations"]) == 3
+
+
+def test_annotation_merged_away_while_reading_is_dropped(platform, api):
+    gone = changed(CONF, "merged-away", violationCount=0)
+    platform.conformance = [CONF, gone]
+    platform.related[(CONF["guid"], "ReportedAnnotation")] = [REPORT]
+
+    original = dlh._all_pages
+    calls = {"n": 0}
+
+    async def pages(read):
+        calls["n"] += 1
+        if calls["n"] == 3:  # the re-read: the merged annotation has gone
+            platform.conformance = [CONF]
+        return await original(read)
+
+    dlh._all_pages = pages
+    try:
+        d = api.get(CARD).json()
+    finally:
+        dlh._all_pages = original
+    assert d["findings"]["status"] == "checked" and d["findings"]["notes"] == []
+
+
+def test_routes_take_no_user_or_password():
+    for route in dlh.router.routes:
+        names = {q.name for q in route.dependant.query_params}
+        assert names == {"url", "server"}
+
+
+def test_real_pyegeria_main_has_the_reads_when_installed():
+    pytest.importorskip("pyegeria.core.directory_layout")
+    assert dlh._pyegeria() is not None
+
+
+# ── Words (node) and wiring, both stacks ─────────────────────────────────────────────────────────────────
+
+def run_js(expr):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    words = src.split("/* dl-words:begin */")[1].split("/* dl-words:end */")[0]
+    out = subprocess.run([node, "-e", words + f"\nconsole.log(JSON.stringify({expr}))"], capture_output=True,
+                         text=True, check=True)
+    return json.loads(out.stdout)
+
+
+@pytest.mark.parametrize("status", ["not-checked", "not-read", "unreadable", "order-not-known"])
+def test_row_without_a_finding_never_shows_zero(status):
+    cells = run_js(f"dlRowFindings({{status: '{status}', violationCount: null}})")
+    assert not any(c.startswith("0") for c in cells)
+
+
+def test_zero_violations_carries_the_date():
+    cells = run_js("dlRowFindings({status:'checked', score:100, violationCount:0, lastConfirmed:'2026-12-06T20:37:56+00:00'})")
+    assert cells == ["100%", "0 (2026-12-06 20:37 UTC)"]
+
+
+def test_headline_and_pattern_words():
+    latest = {"score": 66, "checkedCount": 9, "conformingCount": 6, "violationCount": 3, "enforcementMode": "enforced"}
+    assert run_js(f"dlHeadline({json.dumps(latest)}, 'L', 'R')") == \
+        "66% conform (6 of 9 checked), 3 violations, against L under R (enforced)"
+    assert run_js(r"dlPatternMeaning('run_{n:\\d+}')") == r"A name of this form, where n = any text matching \d+"
+
+
+def test_unread_use_is_not_no_rule():
+    assert run_js("dlUseText({useRead:false})") == "How it is used: not read"
+
+
+@pytest.mark.parametrize("base", [MODULE, FRESH], ids=["quickstart", "freshstart"])
+def test_wired_in_both_stacks(base):
+    html = (base / "tech-catalog.html").read_text()
+    assert "/static/directory-layouts-ui.js" in html
+    assert "label: 'Directory Layouts'" in html
+    assert "React.createElement(DirectoryLayoutsView" in html
+    assert "React.createElement(FolderLayoutSection" in html
+    assert "app.include_router(directory_layout_router)" in (base / "pyegeria_handler.py").read_text()

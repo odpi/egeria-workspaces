@@ -1,0 +1,100 @@
+{
+  "conformance": [
+    {
+      "guid": "76364f93-636e-4df8-82cd-b6e56b0affc4",
+      "typeName": "DirectoryStructureAnnotation",
+      "properties": {
+        "class": "DirectoryStructureAnnotationProperties",
+        "typeName": "DirectoryStructureAnnotation",
+        "qualifiedName": "667581b9-2d4a-4b4d-a6c1-1be4f5beb5e1::Directory Layout Conformance::1796589831146",
+        "displayName": "Directory Layout Conformance",
+        "description": "First discovered Sun Dec 06 20:43:51 GMT 2026 in survey report 19d15d64-5a36-4550-ba4a-76f61ed97508",
+        "annotationType": "Directory Layout Conformance",
+        "summary": "How well the files and directories under the surveyed directory conform to its layout standard.",
+        "confidence": 100,
+        "expression": "run_{n:\\d+}/ [multiple]\nrun_{n:\\d+}/report.pdf\nnotes.txt [optional] [role=notes]\n",
+        "explanation": "The surveyed directory has a layout standard: a DirectorySchemaType that describes the files and directories expected beneath it.  This annotation records the conformance score, which is the percentage of the files and directories checked that conform to it, and lists the violations.",
+        "analysisStep": "Profiling Associated Resources",
+        "jsonProperties": "{\"layoutStandard\":\"Coco Pharmaceuticals::DirectorySchemaType::trial-Run-Layout-Shared::1.0\",\"rule\":\"Coco Pharmaceuticals::LayoutStandardRule::trial-Demo-Rule-Enforced::1.0\",\"enforcementMode\":\"enforced\",\"checkedCount\":9,\"violationCount\":3,\"violations\":[{\"violationType\":\"UNEXPECTED_FILE\",\"offendingPath\":\"run_2/raw.dat\",\"expectedPattern\":\"report.pdf\"},{\"violationType\":\"MISSING_REQUIRED\",\"offendingPath\":\"run_2\",\"expectedPattern\":\"report.pdf\"},{\"violationType\":\"UNEXPECTED_FILE\",\"offendingPath\":\"stray.txt\",\"expectedPattern\":\"notes.txt\"}]}",
+        "conformanceScore": 66
+      }
+    }
+  ],
+  "violations": [
+    {
+      "guid": "0a897471-f661-4e7f-a298-325c8cd394b5",
+      "typeName": "PathViolationAnnotation",
+      "properties": {
+        "class": "PathViolationAnnotationProperties",
+        "typeName": "PathViolationAnnotation",
+        "qualifiedName": "667581b9-2d4a-4b4d-a6c1-1be4f5beb5e1::Path Violation::UNEXPECTED_FILE::stray.txt::notes.txt::1796589831146",
+        "displayName": "Path Violation (UNEXPECTED_FILE::stray.txt::notes.txt) ",
+        "description": "First discovered Sun Dec 06 20:43:51 GMT 2026 in survey report 19d15d64-5a36-4550-ba4a-76f61ed97508",
+        "annotationType": "Path Violation",
+        "summary": "The file stray.txt is not expected here.  Expected: notes.txt.",
+        "explanation": "The layout standard of the surveyed directory is enforced.  This annotation requests action on one file or directory that is missing, unexpected or badly named.",
+        "analysisStep": "Produce Actions",
+        "actionSourceName": "folder-survey-service",
+        "actionRequested": "Unexpected or badly named file",
+        "actionProperties": {
+          "violationType": "UNEXPECTED_FILE",
+          "relativePath": "stray.txt",
+          "layoutStandard": "Coco Pharmaceuticals::DirectorySchemaType::trial-Run-Layout-Shared::1.0"
+        },
+        "ruleViolated": "Coco Pharmaceuticals::LayoutStandardRule::trial-Demo-Rule-Enforced::1.0",
+        "offendingPath": "/deployments/coco-data-lake/trial-layout-demo/stray.txt",
+        "expectedPattern": "notes.txt"
+      }
+    },
+    {
+      "guid": "918f9c79-0c2e-4686-9950-d72848fa3567",
+      "typeName": "PathViolationAnnotation",
+      "properties": {
+        "class": "PathViolationAnnotationProperties",
+        "typeName": "PathViolationAnnotation",
+        "qualifiedName": "667581b9-2d4a-4b4d-a6c1-1be4f5beb5e1::Path Violation::MISSING_REQUIRED::run_2::report.pdf::1796589831146",
+        "displayName": "Path Violation (MISSING_REQUIRED::run_2::report.pdf) ",
+        "description": "First discovered Sun Dec 06 20:43:51 GMT 2026 in survey report 19d15d64-5a36-4550-ba4a-76f61ed97508",
+        "annotationType": "Path Violation",
+        "summary": "Nothing in run_2 matches the required report.pdf.",
+        "explanation": "The layout standard of the surveyed directory is enforced.  This annotation requests action on one file or directory that is missing, unexpected or badly named.",
+        "analysisStep": "Produce Actions",
+        "actionSourceName": "folder-survey-service",
+        "actionRequested": "Required file or directory is missing",
+        "actionProperties": {
+          "violationType": "MISSING_REQUIRED",
+          "relativePath": "run_2",
+          "layoutStandard": "Coco Pharmaceuticals::DirectorySchemaType::trial-Run-Layout-Shared::1.0"
+        },
+        "ruleViolated": "Coco Pharmaceuticals::LayoutStandardRule::trial-Demo-Rule-Enforced::1.0",
+        "offendingPath": "/deployments/coco-data-lake/trial-layout-demo/run_2",
+        "expectedPattern": "report.pdf"
+      }
+    },
+    {
+      "guid": "efa8d49c-e196-4ff2-983c-ee995ce958b9",
+      "typeName": "PathViolationAnnotation",
+      "properties": {
+        "class": "PathViolationAnnotationProperties",
+        "typeName": "PathViolationAnnotation",
+        "qualifiedName": "667581b9-2d4a-4b4d-a6c1-1be4f5beb5e1::Path Violation::UNEXPECTED_FILE::run_2/raw.dat::report.pdf::1796589831146",
+        "displayName": "Path Violation (UNEXPECTED_FILE::run_2/raw.dat::report.pdf) ",
+        "description": "First discovered Sun Dec 06 20:43:51 GMT 2026 in survey report 19d15d64-5a36-4550-ba4a-76f61ed97508",
+        "annotationType": "Path Violation",
+        "summary": "The file run_2/raw.dat is not expected here.  Expected: report.pdf.",
+        "explanation": "The layout standard of the surveyed directory is enforced.  This annotation requests action on one file or directory that is missing, unexpected or badly named.",
+        "analysisStep": "Produce Actions",
+        "actionSourceName": "folder-survey-service",
+        "actionRequested": "Unexpected or badly named file",
+        "actionProperties": {
+          "violationType": "UNEXPECTED_FILE",
+          "relativePath": "run_2/raw.dat",
+          "layoutStandard": "Coco Pharmaceuticals::DirectorySchemaType::trial-Run-Layout-Shared::1.0"
+        },
+        "ruleViolated": "Coco Pharmaceuticals::LayoutStandardRule::trial-Demo-Rule-Enforced::1.0",
+        "offendingPath": "/deployments/coco-data-lake/trial-layout-demo/run_2/raw.dat",
+        "expectedPattern": "report.pdf"
+      }
+    }
+  ]
+}

@@ -589,6 +589,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
 <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
 <script>window.EGERIA_FOR_LINEAGE = true; window.EGERIA_FOR_LINEAGE_VISIBLE = false;  /* shown per-section by App */</script>
 <script src="/static/egeria-shared-ui.js?v=2026-11-22-cv2"></script>
+<script src="/static/directory-layouts-ui.js?v=2026-12-06a"></script>
 <script>
 'use strict';
 // React hook aliases (mirror type-explorer.html)
@@ -1938,6 +1939,8 @@ function AssetDetail({ item, detailLoading, onNavigate, creds, sectionId }) {
     // Sub-panes: Schema and Lineage (lazy-loaded on first open) — moved above
     // Relationships so the specific, structured views aren't buried below the
     // generic flattened relationship dump.
+    item.guid && React.createElement(FolderLayoutSection, { item: item, creds: creds }),
+
     item.hasSchema      && React.createElement(SchemaPane,         { guid: item.guid, creds: creds, onNavigate: onNavigate }),
     item.hasLineage     && React.createElement(LineagePane,        { guid: item.guid }),
     item.hasAnnotations && React.createElement(AnnotationsSubPane, { guid: item.guid, creds: creds, onNavigate: onNavigate }),
@@ -3609,6 +3612,7 @@ var SECTION_TABS = {
     { id: 'data-stores', label: 'Data Stores', endpoint: '/api/tech-catalog/data-stores' },
     { id: 'data-feeds',  label: 'Data Feeds',  endpoint: '/api/tech-catalog/data-feeds' },
     { id: 'data-sets',   label: 'Data Sets',   endpoint: '/api/tech-catalog/data-sets' },
+    { id: 'directory-layouts', label: 'Directory Layouts', custom: true },
   ],
   apis: [
     { id: 'apis', label: 'APIs', endpoint: '/api/tech-catalog/apis' },
@@ -3691,7 +3695,9 @@ function SectionView({ sectionId, creds, navTarget, onNavigate, searchQuery }) {
       })
     ),
     currentTab && currentTab.custom
-      ? (currentTab.id === 'annotations'
+      ? (currentTab.id === 'directory-layouts'
+          ? React.createElement(DirectoryLayoutsView, { key: 'directory-layouts', creds: creds })
+          : currentTab.id === 'annotations'
           ? React.createElement(AnnotationsTabView, { key: 'annotations', creds: creds, navTarget: navTarget, onNavigate: onNavigate })
           : currentTab.id === 'survey-types'
           ? React.createElement(SurveyTypesView, { key: 'survey-types', creds: creds })

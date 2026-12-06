@@ -13,3 +13,6 @@ type_system_handler.py
 static/egeria-shared-ui.js
 static/chart-render-guard.js
 digital_products_handler.py
+directory_layout_handler.py
+egeria_6_4_support.py
+static/directory-layouts-ui.js

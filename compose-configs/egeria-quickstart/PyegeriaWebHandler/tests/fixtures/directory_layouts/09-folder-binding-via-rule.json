@@ -1,0 +1,56 @@
+{
+  "schemaType": {
+    "guid": "23a602b5-feae-4f48-80dd-cd4bbca146f4",
+    "qualifiedName": "Coco Pharmaceuticals::DirectorySchemaType::trial-Run-Layout-Shared::1.0",
+    "displayName": "trial-Run-Layout-Shared",
+    "description": "Trial shared layout: numbered runs, each with a report, plus optional notes."
+  },
+  "rule": {
+    "guid": "d8e24e34-ddfb-4f3a-82b6-8b129c1bf381",
+    "qualifiedName": "Coco Pharmaceuticals::LayoutStandardRule::trial-Demo-Rule-Enforced::1.0",
+    "displayName": "trial-Demo-Rule-Enforced",
+    "enforcementMode": "enforced"
+  },
+  "binding": [
+    {
+      "folderGuid": "9b730d8b-02b8-4419-a67c-a69ff8725cd4",
+      "folderQualifiedName": "FileFolder::egeria-workspaces:/deployments/coco-data-lake/trial-layout-demo",
+      "via": "GovernedBy"
+    }
+  ],
+  "segments": [
+    {
+      "position": 1,
+      "segmentType": "directory",
+      "namePattern": "run_{n:\\d+}",
+      "required": true,
+      "multiple": true,
+      "qualifiedName": "Coco Pharmaceuticals::DirectorySchemaType::trial-Run-Layout-Shared::1.0::run_{n:\\d+}/",
+      "displayName": "run_{n:\\d+}",
+      "guid": "8c3ac603-e881-4881-8896-4b1408a7a3d2",
+      "children": [
+        {
+          "position": 1,
+          "segmentType": "file",
+          "namePattern": "report.pdf",
+          "required": true,
+          "multiple": false,
+          "qualifiedName": "Coco Pharmaceuticals::DirectorySchemaType::trial-Run-Layout-Shared::1.0::run_{n:\\d+}/report.pdf",
+          "displayName": "report.pdf",
+          "guid": "3e7d5046-c3db-435e-858f-cbcaa1a3a01d"
+        }
+      ]
+    },
+    {
+      "position": 2,
+      "segmentType": "file",
+      "namePattern": "notes.txt",
+      "required": false,
+      "multiple": false,
+      "artifactRole": "notes",
+      "qualifiedName": "Coco Pharmaceuticals::DirectorySchemaType::trial-Run-Layout-Shared::1.0::notes.txt",
+      "displayName": "notes.txt",
+      "guid": "41960275-a05d-40c2-945c-389e45bf4f85"
+    }
+  ]
+}

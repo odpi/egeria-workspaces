@@ -1,0 +1,316 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * Copyright Contributors to the ODPi Egeria project.
+ *
+ * The Catalog > Data Assets > Directory Layouts: the tab (DirectoryLayoutsView) and the folder card
+ * (FolderLayoutCard, also on a folder's details in Data Stores). Loaded by tech-catalog.html after
+ * egeria-shared-ui.js; shared by quickstart and freshstart. Backend: directory_layout_handler.py.
+ *
+ * No annotation GUID is kept or shown: Egeria may merge and delete annotations (odpi/egeria#9499).
+ * The part between dl-words:begin and dl-words:end runs under node in tests: keep it free of hooks. */
+
+/* dl-words:begin */
+var DL_NO_LAYOUTS = 'No directory layouts are defined yet. Add one with the Dr.Egeria directory layout commands, ' +
+  'or run a folder survey with layoutAnalysis = VALIDATE_OR_PROPOSE.';
+var DL_NO_RULE = 'No rule uses this layout: surveys report conformance but raise no actions.';
+var DL_NOT_CHECKED = 'Not yet checked by a survey.';
+var DL_KINDS = { MISSING_REQUIRED: 'Missing required', UNEXPECTED_FILE: 'Unexpected file',
+  UNEXPECTED_DIRECTORY: 'Unexpected directory', TOO_MANY: 'Too many' };
+
+function dlDate(s) {
+  var t = s ? Date.parse(s) : NaN;
+  if (isNaN(t)) return 'date not known';
+  return new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+}
+
+// How a layout is used, for the list. Unread links are "not read", never "no rule" or "0 folders".
+function dlUseText(item) {
+  if (!item.useRead) return 'How it is used: not read';
+  var kinds = [];
+  if (item.shared) kinds.push('Shared through a rule');
+  if (item.private) kinds.push('Private to one folder');
+  if (!kinds.length) kinds.push('Not used by a rule or a folder');
+  var mode = !item.ruleCount ? 'no rule' : (item.enforcementMode || 'enforcement mode not recorded') +
+    (item.ruleCount > 1 ? ' (' + item.ruleCount + ' rules)' : '');
+  var n = item.folderCount;
+  return kinds.join(' · ') + ' · ' + mode + ' · ' + n + (n === 1 ? ' folder' : ' folders');
+}
+
+function dlCardinality(seg) {
+  // Egeria reads a missing "required" as true and a missing "multiple" as false.
+  return [seg.required === false ? 'optional' : 'required', seg.multiple === true ? 'many' : 'one'];
+}
+
+function dlPatternMeaning(pattern) {
+  var parts = [];
+  var re = /\{([^{}:]+)(?::((?:[^{}]|\{[^{}]*\})*))?\}/g, m;
+  while ((m = re.exec(pattern || ''))) parts.push(m[1] + ' = ' + (m[2] ? 'any text matching ' + m[2] : 'any text'));
+  return parts.length ? 'A name of this form, where ' + parts.join('; ') : 'Exactly this name';
+}
+
+// A folder row's conformance and violation cells. "0" appears only when a finding exists and lists none.
+function dlRowFindings(f) {
+  if (!f || f.status === 'not-read') return ['Not read', 'Not read'];
+  if (f.status === 'not-checked' || f.status === 'no-layout') return [DL_NOT_CHECKED, '—'];
+  if (f.status === 'unreadable') return ['A result could not be read', 'Not known'];
+  if (f.status === 'order-not-known') return ['Latest result not known', 'Not known'];
+  var score = typeof f.score === 'number' ? f.score + '%' : 'Score not recorded';
+  var count = typeof f.violationCount === 'number' ? String(f.violationCount) : 'Not recorded';
+  return [score, count + ' (' + dlDate(f.lastConfirmed) + ')'];
+}
+
+function dlHeadline(latest, layoutName, ruleName) {
+  var out = typeof latest.score === 'number' ? latest.score + '% conform' : 'Conformance score not recorded';
+  if (latest.conformingCount !== null && latest.checkedCount !== null)
+    out += ' (' + latest.conformingCount + ' of ' + latest.checkedCount + ' checked)';
+  var n = latest.violationCount;
+  out += typeof n === 'number' ? ', ' + n + (n === 1 ? ' violation' : ' violations') : ', violations not recorded';
+  if (layoutName) out += ', against ' + layoutName;
+  if (ruleName) out += ' under ' + ruleName + (latest.enforcementMode ? ' (' + latest.enforcementMode + ')' : '');
+  return out;
+}
+
+function dlShortName(qn) {
+  var parts = String(qn || '').split('::');
+  return parts.length >= 3 ? parts[parts.length - 2] : (qn || '');
+}
+
+function dlDatesText(x) {
+  return 'Found ' + dlDate(x.found) + ', last confirmed ' + dlDate(x.lastConfirmed) +
+    ', by ' + (x.producer || 'engine not known') + '.';
+}
+
+function dlFindingsStatusText(status) {
+  return { 'not-checked': DL_NOT_CHECKED,
+    'unreadable': 'A conformance result exists but does not say which layout it checked, so it is not shown.',
+    'order-not-known': 'Several results exist, but no dated survey report could be read, so the latest is not known.',
+  }[status] || null;
+}
+/* dl-words:end */
+
+var _DL_HDR = { fontWeight: 700, fontSize: 13, margin: '18px 0 8px', paddingBottom: 5, borderBottom: '1px solid var(--border)', color: 'var(--accent)' };
+
+function _dlNote(text, color) {
+  return React.createElement('div', { style: { padding: '6px 0', color: color || 'var(--dim)', fontSize: 12, overflowWrap: 'anywhere' } }, text);
+}
+
+function _dlBadge(text, color) {
+  return React.createElement('span', { key: text, style: { fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 10,
+    border: '0.5px solid ' + (color || 'var(--border)'), color: color || 'var(--dim)', whiteSpace: 'nowrap' } }, text);
+}
+
+// A table with draggable column widths (makeResizableCols: no hooks, so any number per render).
+function _dlTable(headers, widths, rows) {
+  var rz = makeResizableCols(headers.length, widths);
+  var cell = { padding: '5px 8px', fontSize: 12, borderBottom: '1px solid var(--border)', verticalAlign: 'top', textAlign: 'left', overflowWrap: 'anywhere' };
+  return React.createElement('div', { style: { overflowX: 'auto' } },
+    React.createElement('table', { style: { borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed' } },
+      resizableColgroup(rz),
+      React.createElement('thead', null, React.createElement('tr', null, headers.map(function(h, i) {
+        return React.createElement('th', { key: i, style: Object.assign({}, cell, { color: 'var(--dim)', position: 'relative' }) },
+          h, colResizeHandle(rz.onResizeDown, i));
+      }))),
+      React.createElement('tbody', null, rows.map(function(r) {
+        return React.createElement('tr', { key: r.key, onClick: r.onClick, style: r.onClick ? { cursor: 'pointer' } : undefined },
+          r.cells.map(function(c, i) { return React.createElement('td', { key: i, style: cell }, c); }));
+      }))));
+}
+
+function _dlFetch(url, creds) {
+  return egeriaFetch(url, creds).then(function(r) {
+    return r.json().catch(function() { return {}; }).then(function(d) {
+      if (!r.ok) {
+        var e = new Error(typeof d.detail === 'string' ? d.detail : 'HTTP ' + r.status);
+        e.status = r.status;
+        throw e;
+      }
+      return d;
+    });
+  });
+}
+
+function _useDlJson(url, creds, attempt) {
+  var _s = React.useState({ loading: true, data: null, error: '' }), s = _s[0], set = _s[1];
+  React.useEffect(function() {
+    if (!url || !creds) return;
+    var cancelled = false;
+    set({ loading: true, data: null, error: '' });
+    _dlFetch(url, creds)
+      .then(function(d) { if (!cancelled) set({ loading: false, data: d, error: '' }); })
+      .catch(function(e) { if (!cancelled) set({ loading: false, data: null, error: e.message }); });
+    return function() { cancelled = true; };
+  }, [url, creds, attempt]);
+  return s;
+}
+
+function _dlSegments(segments, depth) {
+  return (segments || []).reduce(function(out, seg, i) {
+    var dir = seg.segmentType === 'directory';
+    out.push({ key: seg.guid || seg.qualifiedName || depth + '-' + i, cells: [
+      React.createElement('span', { title: dlPatternMeaning(seg.namePattern), style: { paddingLeft: depth * 18 } },
+        (dir ? '📁 ' : '📄 '), React.createElement('code', null, (seg.namePattern || seg.displayName || '') + (dir ? '/' : ''))),
+      React.createElement('span', { style: { display: 'flex', gap: 5, flexWrap: 'wrap' } }, dlCardinality(seg).map(function(t) { return _dlBadge(t); })),
+      seg.artifactRole || '',
+    ] });
+    return out.concat(_dlSegments(seg.children, depth + 1));
+  }, []);
+}
+
+function _dlViolationsTable(rows, openRow, setOpenRow) {
+  var out = [];
+  rows.forEach(function(v, i) {
+    var key = v.violationType + '|' + v.path + '|' + i;
+    out.push({ key: key, onClick: v.action ? function() { setOpenRow(openRow === key ? '' : key); } : undefined, cells: [
+      React.createElement('code', null, v.path || '(folder itself)'), DL_KINDS[v.violationType] || v.violationType || 'not recorded',
+      v.expectedPattern || '', v.action ? _dlBadge((openRow === key ? '▾ ' : '▸ ') + 'action requested', '#fbbf24') : '',
+    ] });
+    if (v.action && openRow === key) out.push({ key: key + '-a', cells: [
+      v.action.summary, v.action.actionRequested, 'Rule: ' + (dlShortName(v.action.ruleViolated) || 'not recorded'),
+      'Raised by ' + (v.action.producer || 'not recorded') + (v.action.offendingPath ? ' on ' + v.action.offendingPath : ''),
+    ] });
+  });
+  return _dlTable(['Path', 'Kind', 'Expected', 'Action'], ['34%', '22%', '22%', '22%'], out);
+}
+
+// The folder card. `embedded`: inside a folder's details, where "follows no layout" is a single line.
+function FolderLayoutCard({ folderGuid, creds, embedded }) {
+  var _a = React.useState(0), attempt = _a[0], setAttempt = _a[1];
+  var _o = React.useState(''), openRow = _o[0], setOpenRow = _o[1];
+  var _h = React.useState(false), showHistory = _h[0], setShowHistory = _h[1];
+  var s = _useDlJson('/api/tech-catalog/folders/' + encodeURIComponent(folderGuid) + '/layout', creds, attempt);
+  if (s.loading) return _dlNote('Reading the directory layout…');
+  if (s.error) return React.createElement('div', null, _dlNote('Couldn’t read this folder’s layout: ' + s.error, '#f87171'),
+    React.createElement('button', { onClick: function() { setAttempt(attempt + 1); } }, '↻ Try again'));
+  var d = s.data;
+  if (d.state !== 'read') return _dlNote(d.words, '#fbbf24');
+  var layout = d.layout, f = d.findings, latest = f.latest;
+  var bound = layout && (layout.binding || []).map(function(v) {
+    return v === 'Schema' ? 'directly (Schema)' : 'through the rule (GovernedBy)';
+  });
+  var history = (f.history || []).length + (f.resolved || []).length + (f.earlierLayouts || []).length;
+  return React.createElement('div', { className: 'dl-folder-card', style: { minWidth: 0, overflowWrap: 'anywhere' } },
+    !embedded && React.createElement('div', { style: { fontSize: 16, fontWeight: 700 } }, d.folder.displayName),
+    layout
+      ? _dlNote('Follows ' + (layout.displayName || dlShortName(layout.qualifiedName)) + ', bound ' +
+          // The folder's own Schema layout takes precedence over a rule's.
+          bound[0] + (layout.rule ? '. Rule: ' + layout.rule.displayName + ' (' + (layout.rule.enforcementMode || 'mode not recorded') + ').' : '. No rule.'), 'var(--text)')
+      : _dlNote('This folder follows no directory layout.'),
+    layout && dlFindingsStatusText(f.status) && _dlNote(dlFindingsStatusText(f.status), '#fbbf24'),
+    latest && React.createElement('div', null,
+      React.createElement('div', { style: _DL_HDR }, 'Latest conformance'),
+      _dlNote(dlHeadline(latest, dlShortName(latest.layoutStandard), dlShortName(latest.rule)), 'var(--text)'),
+      _dlNote(dlDatesText(latest)),
+      !latest.violationsListed ? _dlNote('The result does not list its violations.', '#fbbf24')
+        : f.violations.length ? _dlViolationsTable(f.violations, openRow, setOpenRow)
+        : _dlNote('The finding lists no violations.'),
+      latest.expression && React.createElement('details', null,
+        React.createElement('summary', { style: { fontSize: 12, cursor: 'pointer' } }, 'Layout checked'),
+        React.createElement('pre', { style: { fontSize: 11, whiteSpace: 'pre-wrap' } }, latest.expression))),
+    (f.notes || []).map(function(n) { return React.createElement(React.Fragment, { key: n }, _dlNote(n, '#fbbf24')); }),
+    f.proposed && React.createElement('div', null,
+      React.createElement('div', { style: _DL_HDR }, 'Proposed layout'),
+      _dlNote(typeof f.proposed.homogeneity === 'number' ? 'Homogeneity ' + f.proposed.homogeneity + '%.'
+        : f.proposed.siblingDirectoryCount === 0 ? 'Homogeneity not measured: there were no sibling directories to compare with.'
+        : 'Homogeneity not recorded.'),
+      _dlNote(dlDatesText(f.proposed)),
+      React.createElement('pre', { style: { fontSize: 11, whiteSpace: 'pre-wrap' } }, f.proposed.template || 'No template recorded.')),
+    history > 0 && React.createElement('div', null,
+      React.createElement('div', { style: Object.assign({ cursor: 'pointer' }, _DL_HDR), onClick: function() { setShowHistory(!showHistory); } },
+        (showHistory ? '▾ ' : '▸ ') + 'History: ' + f.history.length + ' earlier ' + (f.history.length === 1 ? 'check' : 'checks')),
+      showHistory && React.createElement('div', null,
+        f.history.length > 0 && _dlTable(['Checked', 'By', 'Result'], ['34%', '33%', '33%'], f.history.map(function(h, i) {
+          return { key: i, cells: [dlDate(h.date), h.producer || 'engine not known', h.same ? 'The same as now' : 'A different result'] };
+        })),
+        f.resolved.length > 0 && React.createElement('div', null, _dlNote('Resolved: not reported by the latest check'),
+          _dlTable(['Path', 'Kind', 'Summary', 'Last reported'], ['22%', '18%', '38%', '22%'], f.resolved.map(function(v, i) {
+            return { key: i, cells: [v.relativePath, DL_KINDS[v.violationType] || v.violationType, v.summary, dlDate(v.lastConfirmed)] };
+          }))),
+        f.earlierLayouts.length > 0 && React.createElement('div', null, _dlNote('Results against other layouts'),
+          _dlTable(['Layout', 'Score', 'Violations', 'Last confirmed'], ['34%', '16%', '16%', '34%'], f.earlierLayouts.map(function(v, i) {
+            return { key: i, cells: [dlShortName(v.layoutStandard), typeof v.score === 'number' ? v.score + '%' : 'not recorded',
+              typeof v.violationCount === 'number' ? v.violationCount : 'not recorded', dlDate(v.lastConfirmed)] };
+          }))))),
+    _dlNote('Only the findings Egeria returns to you are shown.'));
+}
+
+function _DlLayoutDetail({ guid, creds, attempt }) {
+  var s = _useDlJson('/api/tech-catalog/directory-layouts/' + encodeURIComponent(guid), creds, attempt);
+  var _f = React.useState(null), folder = _f[0], setFolder = _f[1];
+  var _m = React.useState(false), graph = _m[0], setGraph = _m[1];
+  if (s.loading) return _dlNote('Loading…');
+  if (s.error) return _dlNote('Couldn’t read this layout: ' + s.error, '#f87171');
+  var d = s.data;
+  if (d.state !== 'read') return _dlNote(d.words, '#fbbf24');
+  var st = d.schemaType;
+  if (folder) return React.createElement('div', null,
+    React.createElement('button', { onClick: function() { setFolder(null); } }, '← ' + (st.displayName || 'Layout')),
+    React.createElement(FolderLayoutCard, { key: folder, folderGuid: folder, creds: creds }));
+  return React.createElement('div', { style: { minWidth: 0, overflowWrap: 'anywhere' } },
+    React.createElement('div', { style: { fontSize: 18, fontWeight: 700 } }, st.displayName || st.qualifiedName),
+    st.description && _dlNote(st.description, 'var(--text)'),
+    React.createElement('div', { style: _DL_HDR }, 'Expected structure'),
+    d.mermaidGraph && React.createElement('button', { onClick: function() { setGraph(!graph); } }, graph ? 'Show the tree' : 'Show the graph'),
+    graph ? React.createElement(MermaidDiagram, { code: d.mermaidGraph, label: 'Directory layout' })
+      : d.segments.length ? _dlTable(['Name pattern', 'Expectation', 'Artifact role'], ['52%', '28%', '20%'], _dlSegments(d.segments, 0))
+      : _dlNote('This layout has no path segments.'),
+    React.createElement('div', { style: _DL_HDR }, 'Rule'),
+    d.rules.length === 0 ? _dlNote(DL_NO_RULE) : d.rules.map(function(r) {
+      return React.createElement('div', { key: r.guid, style: { marginBottom: 8 } },
+        React.createElement('div', { style: { fontSize: 13, fontWeight: 600 } }, r.displayName + ' ', _dlBadge(r.enforcementMode || 'mode not recorded')),
+        r.description && _dlNote(r.description), _dlNote(r.modeWords));
+    }),
+    React.createElement('div', { style: _DL_HDR }, 'Folders following this layout'),
+    d.folders.length === 0 ? _dlNote('No folder follows this layout.')
+      : _dlTable(['Folder', 'Bound', 'Conformance', 'Violations'], ['32%', '24%', '22%', '22%'], d.folders.map(function(f) {
+          var cells = dlRowFindings(f.findings);
+          return { key: f.guid, onClick: function() { setFolder(f.guid); }, cells: [
+            React.createElement('span', { style: { color: 'var(--accent)' } }, f.displayName),
+            f.via === 'Schema' ? 'directly (Schema)' : 'through the rule (GovernedBy)', cells[0], cells[1]] };
+        })));
+}
+
+function DirectoryLayoutsView({ creds }) {
+  var _w = useResizable(320, null, null, 'DirectoryLayoutsView.sideW'), sideW = _w[0], onDivDown = _w[1];
+  var _q = React.useState(''), filter = _q[0], setFilter = _q[1];
+  var _sel = React.useState(null), selected = _sel[0], setSelected = _sel[1];
+  var _a = React.useState(0), attempt = _a[0], setAttempt = _a[1];
+  var s = _useDlJson('/api/tech-catalog/directory-layouts', creds, attempt);
+  var data = s.data;
+  var items = data && data.state === 'read' ? data.items : [];
+  var q = filter.trim().toLowerCase();
+  var shown = items.filter(function(i) { return !q || (i.displayName || '').toLowerCase().indexOf(q) !== -1; });
+  var listMsg = s.loading ? _dlNote('Loading…')
+    : s.error ? _dlNote('Couldn’t read directory layouts: ' + s.error, '#f87171')
+    : data.state !== 'read' ? _dlNote(data.words, '#fbbf24')
+    : !items.length ? _dlNote(DL_NO_LAYOUTS)
+    : !shown.length ? _dlNote('No matches.') : null;
+  return React.createElement('div', { className: 'body' },
+    React.createElement('div', { className: 'sidebar', style: { width: sideW, display: 'flex', flexDirection: 'column' } },
+      React.createElement('div', { className: 'search-wrap', style: { display: 'flex', gap: 6 } },
+        React.createElement('input', { className: 'search-input', type: 'search', placeholder: 'Filter layouts by name…', value: filter,
+          onChange: function(e) { setFilter(e.target.value); } }),
+        React.createElement('button', { onClick: function() { setAttempt(attempt + 1); }, title: 'Refresh' }, '↻')),
+      React.createElement('div', { style: { overflowY: 'auto', flex: 1, padding: listMsg ? '0 10px' : 0 } },
+        listMsg,
+        data && data.capped && _dlNote('Showing the first ' + items.length + ': the list is incomplete.', '#fbbf24'),
+        shown.map(function(i) {
+          return React.createElement('div', { key: i.guid, className: 'tree-item' + (i.guid === selected ? ' sel' : ''),
+              onClick: function() { setSelected(i.guid); },
+              style: { display: 'block', padding: '6px 10px', whiteSpace: 'normal', overflowWrap: 'anywhere' } },
+            React.createElement('div', { style: { fontSize: 13 } }, i.displayName),
+            React.createElement('div', { style: { fontSize: 11, color: 'var(--dim)', marginTop: 2 } }, dlUseText(i)));
+        }))),
+    React.createElement(ResizeDivider, { onMouseDown: onDivDown }),
+    React.createElement('div', { className: 'main', style: { minWidth: 0, overflowY: 'auto', padding: '16px 22px' } },
+      selected ? React.createElement(_DlLayoutDetail, { key: selected, guid: selected, creds: creds, attempt: attempt })
+        : data && data.state !== 'read' ? _dlNote(data.words, '#fbbf24')
+        : _dlNote('Select a directory layout to see it.')));
+}
+
+// On a folder's details (Data Stores).
+function FolderLayoutSection({ item, creds }) {
+  var types = [item.typeName].concat(item.superTypeNames || []);
+  if (types.indexOf('FileFolder') === -1 && types.indexOf('DataFolder') === -1) return null;
+  return React.createElement('div', null,
+    React.createElement('div', { style: _DL_HDR }, 'Directory layout'),
+    React.createElement(FolderLayoutCard, { key: item.guid, folderGuid: item.guid, creds: creds, embedded: true }));
+}
