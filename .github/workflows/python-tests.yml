@@ -44,6 +44,10 @@ jobs:
       run: |
         pytest tests/test_shared_portal_files.py
 
+    - name: Airflow log pruner removes old run and DAG processor logs; start-up does not walk the logs
+      run: |
+        pytest tests/test_airflow_log_pruner.py
+
     - name: Guard that every served page initialises mermaid with securityLevel 'strict'
       run: |
         pytest tests/test_mermaid_security_level.py
