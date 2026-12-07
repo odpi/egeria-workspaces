@@ -18,9 +18,9 @@ bad() { echo "FAIL: $*"; fail=1; }
 
 if [ "${1:-}" = build ]; then
   for e in quickstart freshstart; do
-    docker build -q -f "$CC/egeria-$e/PyegeriaWebHandler/Dockerfile-portal-image" -t "portal-$e:$e-$TAG" "$CC/egeria-$e/PyegeriaWebHandler" >/dev/null
+    docker build -q -f "$CC/egeria-$e/PyegeriaWebHandler/Dockerfile-portal-image" --build-context egeria-portal-vendor="$UP/portal-vendor" -t "portal-$e:$e-$TAG" "$CC/egeria-$e/PyegeriaWebHandler" >/dev/null
   done
-  docker build -q -f "$CC/egeria-quickstart/Dockerfile-apache-web-nonroot" -t "apache-web:$TAG" "$CC/egeria-quickstart" >/dev/null
+  docker build -q -f "$CC/egeria-quickstart/Dockerfile-apache-web-nonroot" --build-context egeria-portal-vendor="$UP/portal-vendor" -t "apache-web:$TAG" "$CC/egeria-quickstart" >/dev/null
 fi
 
 M=$(mktemp -d); trap 'rm -rf "$M"; docker rm -f tr112a-c >/dev/null 2>&1 || true' EXIT

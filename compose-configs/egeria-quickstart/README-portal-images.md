@@ -38,12 +38,13 @@ Build and prove them with `sg docker -c 'bash charts/tests/proof112a.sh build'` 
 
 ## Content compose mounts: baked in or mounted?
 
-Nothing is baked in except the handler code. Each is left for the chart to mount, because it lives outside the
+Nothing is baked in except the handler code and the browser libraries (`portal-vendor/`, PO-87). Each is left for the chart to mount, because it lives outside the
 build context (the repository root, not `PyegeriaWebHandler/`), is edited by users, or is state.
 
 | Compose mount | In the image? | Why |
 |---|---|---|
 | `./PyegeriaWebHandler:/app` | **baked** (`COPY . .`) | the code |
+| `portal-vendor:/portal-vendor:ro` | **baked** (`COPY --from=egeria-portal-vendor`; build with `--build-context egeria-portal-vendor=<repo>/portal-vendor`, required: without it the build fails) | the browser libraries served at `/vendor/` (PO-87), versioned in the repo with MANIFEST.tsv |
 | `exchange-*/config:/config` | mounted | environment config, outside the context |
 | `work:/work` | mounted | user working files |
 | `coco-workbooks:/coco-workbooks` | mounted | user-edited notebooks, large, outside the context |
@@ -54,6 +55,7 @@ build context (the repository root, not `PyegeriaWebHandler/`), is edited by use
 | `exchange-*/coco-dags:/app/coco-dags` | mounted | content |
 | five `exchange-*/<name>:/deployments/<name>:ro` (loading-bay, landing-area, coco-data-lake, distribution-hub, treasury-dts-history) | mounted read-only | the platform's data exchange folders (same PVCs) |
 | Apache: `work`, `coco-workbooks`, `templates`, `portal-docs` under `htdocs`, `logs` | mounted | content and logs |
+| Apache: `portal-vendor:/usr/local/apache2/vendor:ro` | **baked** in `Dockerfile-apache-web-nonroot` (`--build-context egeria-portal-vendor=…`, required: without it the build fails) | `/vendor/` (PO-87) |
 
 The two Portal copies are separate because the code diverges. `proof112a.sh` also checks that `docker compose config`
 for both compose files is identical to the commit before this work.

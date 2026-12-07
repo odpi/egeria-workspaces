@@ -106,6 +106,12 @@ directory, type `./airflow.sh <command>`, where **command** might be an airflow 
 * Marquez UI is port 3000
 * Listens to OpenLineage events on port 5050 (admin/health on 5051)
 
+### Log retention
+Airflow writes a log folder for every DAG run and does not delete old ones itself; the Coco DAGs alone make about
+10,000 a day. The `airflow-log-pruner` service removes run folders and daily DAG processor folders more than 7 days
+old, once an hour. To keep a different number of days, set `AIRFLOW_LOG_RETENTION_DAYS` in the shell you start the
+stack from (or in `.env`) and recreate the service. `./prune-airflow-logs.sh [days] [--dry-run]` prunes straight away.
+
 ## Reaching Airflow and Marquez from another machine
 
 With `--demo`, `quick-start-local` binds all of their ports to `127.0.0.1`, even though the rest of the demo

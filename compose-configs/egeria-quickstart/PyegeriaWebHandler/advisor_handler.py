@@ -97,6 +97,10 @@ async def advisor_status():
     }
 
 
+#: PO-56: the 502 detail when the SSO handoff token cannot be minted. A fixed sentence: no exception text.
+SSO_FAILED_DETAIL = "Could not prepare the Advisor session. Try again; if it keeps failing, ask an administrator to check the Portal log."
+
+
 @router.post("/handoff")
 async def handoff(request: Request, body: HandoffRequest):
     """Mint an SSO handoff URL for the caller's persona. No lock to acquire."""
@@ -115,8 +119,10 @@ async def handoff(request: Request, body: HandoffRequest):
     try:
         sso_token = await make_portal_sso_token(user, body.persona, persona)
     except Exception as exc:
-        logger.error(f"advisor: SSO token minting failed: {exc}")
-        raise HTTPException(status_code=502, detail=f"Could not prepare Advisor session: {exc}")
+        # PO-56: the exception goes to the log only (an argument, never in the format string); the browser gets a
+        # fixed sentence, since exception text can carry internal host or token-service detail.
+        logger.opt(exception=exc).error("advisor: SSO token minting failed: {}", exc)
+        raise HTTPException(status_code=502, detail=SSO_FAILED_DETAIL) from exc
 
     base = browser_facing_url(EGERIA_ADVISOR_URL, request, 8880)
     advisor_sso_url = f"{base.rstrip('/')}/#pt={sso_token}"

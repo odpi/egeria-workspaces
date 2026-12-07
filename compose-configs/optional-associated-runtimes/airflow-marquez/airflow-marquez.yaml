@@ -155,8 +155,12 @@ services:
     command:
       - -c
       - |
-        mkdir -v -p /opt/airflow/{logs,dags,plugins,config,coco-dags}
-        chown -v -R "${AIRFLOW_UID:-50000}:0" /opt/airflow/{logs,dags,plugins,config,coco-dags}
+        mkdir -p /opt/airflow/{logs,dags,plugins,config,coco-dags}
+        # Not recursive into logs: it holds a folder per DAG run, and on a Mac bind mount ownership does not
+        # persist, so a recursive chown re-walked every log file on every start (over 20 minutes once the
+        # folder reached 100,000 runs). Airflow creates the folders below logs itself, as AIRFLOW_UID.
+        chown "${AIRFLOW_UID:-50000}:0" /opt/airflow/logs
+        chown -R "${AIRFLOW_UID:-50000}:0" /opt/airflow/{dags,plugins,config,coco-dags}
         /entrypoint airflow db migrate
         /entrypoint airflow fab users create --username airflow --password airflow --role Admin --firstname Airflow --lastname Admin --email airflow@example.com || true
         /entrypoint airflow version
@@ -167,6 +171,23 @@ services:
       _AIRFLOW_WWW_USER_USERNAME: ${_AIRFLOW_WWW_USER_USERNAME:-airflow}
       _AIRFLOW_WWW_USER_PASSWORD: ${_AIRFLOW_WWW_USER_PASSWORD:-airflow}
     user: "0:0"
+
+  # Removes run and DAG processor log folders more than AIRFLOW_LOG_RETENTION_DAYS days old (default 7), every
+  # hour. Airflow has no setting that does this for local log files. See prune_airflow_logs.py.
+  airflow-log-pruner:
+    image: python:3.12-slim
+    user: "${AIRFLOW_UID:-50000}:0"
+    command: ["python", "/prune_airflow_logs.py", "--logs-dir", "/opt/airflow/logs", "--every", "3600"]
+    environment:
+      AIRFLOW_LOG_RETENTION_DAYS: "${AIRFLOW_LOG_RETENTION_DAYS:-7}"
+    volumes:
+      - ./prune_airflow_logs.py:/prune_airflow_logs.py:ro
+      - ${AIRFLOW_PROJ_DIR:-./runtime-data}/logs:/opt/airflow/logs
+    network_mode: none
+    restart: always
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
 
   marquez:
     image: marquezproject/marquez:latest

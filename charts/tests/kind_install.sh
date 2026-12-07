@@ -17,7 +17,7 @@ REPO=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
 CHART=$REPO/charts/egeria-platform
 SHARED=$REPO/compose-configs/shared-infra
 PGIMG=${PGIMG:-pgvector/pgvector:pg17}
-KFIMG=${KFIMG:-cleanstart/kafka@sha256:3bfad519feac67e6bd1ae2b18b3e4770cdf2fedf53ecff7b38a520a7c5d77564}
+KFIMG=${KFIMG:-cleanstart/kafka@sha256:84c3c05ef52cf5bca344705224ab20729c26b63f588b1ee7d71eedb57daf1812}
 case $ENV in quickstart) PORT=9443; PFX=qs ;; freshstart) PORT=8443; PFX=fs ;; *) echo "environment?"; exit 2 ;; esac
 
 kubectl get ns "$NS" >/dev/null 2>&1 || kubectl create ns "$NS" >/dev/null
@@ -25,6 +25,8 @@ if [ "$BUNDLED" != 1 ]; then
   PGIMG=$PGIMG KFIMG=$KFIMG bash "$(dirname "$(readlink -f "$0")")/kind_infra.sh" "$NS"
 fi
 
+# rebuild the vendored subcharts (charts/, gitignored) from the local sources: a stale egeria-common breaks the templates
+$HELM dependency update "$CHART" >/dev/null
 T0=$(date +%s)
 ARGS=(--set environment="$ENV")
 if [ "$BUNDLED" = 1 ]; then

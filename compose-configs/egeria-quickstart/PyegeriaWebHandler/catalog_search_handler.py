@@ -16,6 +16,10 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
 from loguru import logger
 
+from egeria_error_mapping import (
+    AUTH_401_DETAIL, AUTH_403_DETAIL, EGERIA_ERROR_RESPONSES, auth_error_status, raise_egeria_http_error,
+)
+
 from egeria_auth import apply_token
 from result_cache import request_identity
 from pyegeria.omvs.classification_explorer import ClassificationExplorer
@@ -164,6 +168,34 @@ def _is_unrecognized_type_error(exc: Exception) -> bool:
     return "OMAG-COMMON-400-018" in s or "is not recognized" in s
 
 
+#: PO-25: the browser gets a fixed sentence per status, never the exception text (which can carry host names,
+#: qualified names or raw HTTP bodies); the exception itself goes to the log only.
+_SEARCH_ERROR_DETAIL = {
+    400: "Egeria rejected the search request; check the search term and filters.",
+    401: AUTH_401_DETAIL,
+    403: AUTH_403_DETAIL,
+    404: "Egeria could not find what the search asked for.",
+    502: "Egeria could not be reached or returned an error for this search; see the server log.",
+    504: "Egeria did not respond in time; the server may be busy. Try again in a moment.",
+}
+_SEARCH_ERROR_FALLBACK = "Catalog search failed; see the server log."
+
+
+def _search_http_error(exc: Exception) -> HTTPException:
+    """PO-25: the HTTPException for a failed search. An Egeria auth refusal is 401/403 (PO-9, by class and code), any
+    other Egeria error keeps the status raise_egeria_http_error maps it to, and only an unexpected exception is 500.
+    The detail is always a fixed sentence (_SEARCH_ERROR_DETAIL), never str(exc)."""
+    status = auth_error_status(exc)
+    if status is None:
+        try:
+            raise_egeria_http_error(exc)
+        except HTTPException as mapped:
+            status = mapped.status_code
+        else:                                    # raise_egeria_http_error always raises; defensive only
+            status = 500
+    return HTTPException(status_code=status, detail=_SEARCH_ERROR_DETAIL.get(status, _SEARCH_ERROR_FALLBACK))
+
+
 def _classification_explorer(url, server, user_id, user_pwd):
     resolved_url, resolved_server, resolved_uid, resolved_pwd = _creds(url, server, user_id, user_pwd)
     ce = ClassificationExplorer(
@@ -260,7 +292,7 @@ def _serialize_rest_api_hit(hit: dict) -> dict:
     }
 
 
-@router.get("/api/catalog/search")
+@router.get("/api/catalog/search", responses=EGERIA_ERROR_RESPONSES)
 def catalog_search(
     q: str = Query(..., min_length=1, description="Search query"),
     types: Optional[List[str]] = Query(
@@ -330,11 +362,13 @@ def catalog_search(
             try:
                 raw = _do_search(None)
             except Exception as exc2:
-                logger.exception("catalog_search failed for q=%r (unrestricted retry)", q)
-                raise HTTPException(status_code=500, detail=str(exc2))
+                # loguru formats with str.format: the query is an ARGUMENT, never part of the format string (a query
+                # holding "{" or "}" is logged literally). printf-style "%r" was never filled in by loguru.
+                logger.exception("catalog_search failed for q={!r} (unrestricted retry)", q)
+                raise _search_http_error(exc2) from exc2
         else:
-            logger.exception("catalog_search failed for q=%r", q)
-            raise HTTPException(status_code=500, detail=str(exc))
+            logger.exception("catalog_search failed for q={!r}", q)
+            raise _search_http_error(exc) from exc
 
     items = []
     for el in (raw if isinstance(raw, list) else []):
@@ -365,7 +399,7 @@ def catalog_search(
             _serialize_pyegeria_hit(h) for h in search_pyegeria_docs(q, limit=_PYEGERIA_HIT_LIMIT)
         ]
     except Exception:
-        logger.exception("catalog_search: pyegeria docs search failed for q=%r", q)
+        logger.exception("catalog_search: pyegeria docs search failed for q={!r}", q)
 
     # REST API endpoint hits (REST APIs page) -- same reasoning as python-api
     # above: no guid, kept out of the dedup pass, reads an already-cached
@@ -375,7 +409,7 @@ def catalog_search(
             _serialize_rest_api_hit(h) for h in search_rest_apis(q, limit=_REST_API_HIT_LIMIT)
         ]
     except Exception:
-        logger.exception("catalog_search: REST API search failed for q=%r", q)
+        logger.exception("catalog_search: REST API search failed for q={!r}", q)
 
     groups = [
         {

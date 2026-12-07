@@ -75,7 +75,7 @@ The platform pod waits up to 600 seconds for both to accept TCP connections befo
 
 | Image | Where it comes from |
 |---|---|
-| Platform | `docker.io/odpi/egeria-platform:6.3`, pinned by digest in `charts/egeria-platform/values.yaml`. Public; nothing to build. |
+| Platform | `docker.io/odpi/egeria-platform:6.4-SNAPSHOT`, pinned by digest in `charts/egeria-platform/values.yaml`. Public; nothing to build. |
 | Portal (`portal-quickstart` or `portal-freshstart`) | **Build it yourself.** It is not published. |
 | Apache front door (`apache-web`, one image for both environments) | **Build it yourself.** It is not published. |
 
@@ -84,10 +84,13 @@ tests use is in `charts/tests/proof112a.sh`; it is equivalent to:
 
 ```bash
 cd compose-configs
-docker build -f egeria-freshstart/PyegeriaWebHandler/Dockerfile-portal-image -t portal-freshstart:freshstart-6.3-<sha> egeria-freshstart/PyegeriaWebHandler
-docker build -f egeria-quickstart/PyegeriaWebHandler/Dockerfile-portal-image -t portal-quickstart:quickstart-6.3-<sha> egeria-quickstart/PyegeriaWebHandler
-docker build -f egeria-quickstart/Dockerfile-apache-web-nonroot -t apache-web:6.3-<sha> egeria-quickstart
+docker build -f egeria-freshstart/PyegeriaWebHandler/Dockerfile-portal-image --build-context egeria-portal-vendor=../portal-vendor -t portal-freshstart:freshstart-6.3-<sha> egeria-freshstart/PyegeriaWebHandler
+docker build -f egeria-quickstart/PyegeriaWebHandler/Dockerfile-portal-image --build-context egeria-portal-vendor=../portal-vendor -t portal-quickstart:quickstart-6.3-<sha> egeria-quickstart/PyegeriaWebHandler
+docker build -f egeria-quickstart/Dockerfile-apache-web-nonroot --build-context egeria-portal-vendor=../portal-vendor -t apache-web:6.3-<sha> egeria-quickstart
 ```
+
+`--build-context egeria-portal-vendor=../portal-vendor` bakes the browser libraries the pages load from `/vendor/` (PO-87) into both
+images. It is required: without `--build-context egeria-portal-vendor=…` the build fails.
 
 `<sha>` is the short commit you built from (the tag convention, not a requirement). Push the images to a registry
 your cluster can pull from.

@@ -959,6 +959,14 @@ function _renderAdvTile(s) {
   el.innerHTML = '<button class="btn btn-accent" onclick="launchAdvisor()">Ask Advisor →</button>';
 }
 
+// PO-56: the Trellis handoff routes answer a refusal with FastAPI's {detail: "..."} (a 502/503/404 HTTPException),
+// and a missing persona with {ok: false, reason: "..."}. Read the detail first, keep reason as the fallback; a
+// non-string detail (a 422 validation list) is not shown as text.
+function _trellisHandoffMessage(data) {
+  if (data && typeof data.detail === 'string' && data.detail) return data.detail;
+  return (data && data.reason) || 'unavailable';
+}
+
 function launchAdvisor() {
   // Open the tab synchronously, inside the click handler, so the browser's
   // popup blocker doesn't reject it once we redirect it after the (cross-
@@ -972,7 +980,7 @@ function launchAdvisor() {
   }).then(function(r) { return r.json(); }).then(function(data) {
     if (!data.ok) {
       if (tab) tab.close();
-      alert('Could not open Egeria Advisor: ' + (data.reason || 'unavailable'));
+      alert('Could not open Egeria Advisor: ' + _trellisHandoffMessage(data));
       return;
     }
     if (tab) { tab.opener = null; tab.location = data.advisor_sso_url; }
@@ -1023,7 +1031,7 @@ function launchResourceExplorer() {
   }).then(function(r) { return r.json(); }).then(function(data) {
     if (!data.ok) {
       if (tab) tab.close();
-      alert('Could not open Resource Explorer: ' + (data.reason || 'unavailable'));
+      alert('Could not open Resource Explorer: ' + _trellisHandoffMessage(data));
       return;
     }
     if (tab) { tab.opener = null; tab.location = data.resource_explorer_sso_url; }

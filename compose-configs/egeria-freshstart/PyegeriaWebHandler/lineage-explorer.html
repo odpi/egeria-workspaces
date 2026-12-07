@@ -203,7 +203,7 @@
     .welcome-text { font-size: 15px; }
     .welcome-hint { font-size: 12px; color: var(--dim); }
   </style>
-  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <script src="/vendor/mermaid@11/mermaid.min.js"></script>
   <script>/* React 18 production *//**
  * @license React
  * react.production.min.js
@@ -516,7 +516,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
      browsers that cached the file before that header existed. -->
 <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
 <script>window.EGERIA_FOR_LINEAGE = true;</script>
-<script src="/static/egeria-shared-ui.js?v=2026-11-22-cv2"></script>
+<script src="/static/egeria-shared-ui.js?v=2026-12-06-mmd"></script>
 
 </head>
 <body>
@@ -609,7 +609,7 @@ function MermaidDiagram({ code }) {
         if (ref.current) ref.current.innerHTML = '<pre style="color:#f87171;font-size:11px">Mermaid library failed to load (check network access to cdn.jsdelivr.net) — diagram cannot be rendered.</pre>';
         return;
       }
-      window.mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'loose' });
+      window.mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'strict' });
       window.mermaid.render(id.current, code)
         .then(function(r) { if (ref.current) ref.current.innerHTML = r.svg; })
         .catch(function(e) { console.error('Mermaid render error:', e); if (ref.current) ref.current.innerHTML = '<pre style="color:red;font-size:10px">' + String(e) + '</pre>'; });

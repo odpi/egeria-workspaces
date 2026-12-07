@@ -1,0 +1,44 @@
+{
+  "schemaType": {
+    "guid": "08a8b38f-3feb-492f-a85a-12ef48589a99",
+    "qualifiedName": "Coco Pharmaceuticals::DirectorySchemaType::trial-Run-Layout::1.0",
+    "displayName": "trial-Run-Layout",
+    "description": "Trial layout: a folder of numbered runs, each with a report, plus optional notes."
+  },
+  "rule": null,
+  "segments": [
+    {
+      "position": 1,
+      "segmentType": "directory",
+      "namePattern": "run_{n:\\d+}",
+      "required": true,
+      "multiple": true,
+      "qualifiedName": "Coco Pharmaceuticals::DirectorySchemaType::trial-Run-Layout::1.0::run_{n:\\d+}/",
+      "displayName": "run_{n:\\d+}",
+      "guid": "ed71e924-e9fd-4849-bef9-38f363901d72",
+      "children": [
+        {
+          "position": 1,
+          "segmentType": "file",
+          "namePattern": "report.pdf",
+          "required": true,
+          "multiple": false,
+          "qualifiedName": "Coco Pharmaceuticals::DirectorySchemaType::trial-Run-Layout::1.0::run_{n:\\d+}/report.pdf",
+          "displayName": "report.pdf",
+          "guid": "cef38224-ad7a-4f23-b676-f84b91212e11"
+        }
+      ]
+    },
+    {
+      "position": 2,
+      "segmentType": "file",
+      "namePattern": "notes.txt",
+      "required": false,
+      "multiple": false,
+      "artifactRole": "notes",
+      "qualifiedName": "Coco Pharmaceuticals::DirectorySchemaType::trial-Run-Layout::1.0::notes.txt",
+      "displayName": "notes.txt",
+      "guid": "26692216-b415-4b9c-a04f-85c65841e2a2"
+    }
+  ]
+}
