@@ -383,6 +383,7 @@ Ports follow a consistent scheme so both environments can run simultaneously wit
 | pyegeria-web (FastAPI/MCP) | **`8800`** | **`7800`** | `8000` | |
 | my-egeria (`my-profile` TUI) | **`8820`** | *`7820`* (reserved) | `8020` | via Apache `/my-egeria/` |
 | ProjectExplorer | *`8830`* (planned) | *`7830`* (reserved) | tbd | see BACKLOG `PORT-7` |
+| DataHub (UI / API) | **`8870`** / `8871` | *`7870` / `7871`* (unused) | `9002` / `8080` | optional runtime, one instance, `127.0.0.1` only |
 | Obsidian (web / https) | **`8860`** / `8861` | — | `3000` / `3001` | optional |
 | Shared Kafka | `9192`–`9194` | `9192`–`9194` | same | **fixed — shared-infra** |
 | Shared PostgreSQL | `5442` | `5442` | same | **fixed — shared-infra** |

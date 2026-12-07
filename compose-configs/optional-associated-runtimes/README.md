@@ -10,6 +10,8 @@ Currently there are compose configurations for:
     * Dagster - used for orchestrating pipelines and metadata harvesting with Egeria and OpenLineage.
     * Prefect - used for workflow automation and Egeria catalog integrations.
     * Apache Atlas - an Atlas/Hadoop/Hive stack for demonstrating Egeria's integration with Apache Atlas.
+    * DataHub - the DataHub metadata catalog, to support a DataHub and Egeria integration. Uses the shared
+        Kafka and Postgres; UI 8870 / API 8871 bound to 127.0.0.1 only. See datahub/README.md.
     * MLflow - a machine learning lifecycle tool, with a MinIO artifact store, for experimenting with Egeria integrations.
     * Milvus - a vector database used in AI workloads.
     * DuckDB - a federation server used for querying across multiple data sources like Postgres, S3, and Iceberg.
