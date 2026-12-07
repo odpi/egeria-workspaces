@@ -384,6 +384,7 @@ Ports follow a consistent scheme so both environments can run simultaneously wit
 | my-egeria (`my-profile` TUI) | **`8820`** | *`7820`* (reserved) | `8020` | via Apache `/my-egeria/` |
 | ProjectExplorer | *`8830`* (planned) | *`7830`* (reserved) | tbd | see BACKLOG `PORT-7` |
 | Obsidian (web / https) | **`8860`** / `8861` | — | `3000` / `3001` | optional |
+| NATS (client / monitoring) | `4222` / `8222` | `4222` / `8222` | same | optional runtime, one instance, `127.0.0.1` only |
 | Shared Kafka | `9192`–`9194` | `9192`–`9194` | same | **fixed — shared-infra** |
 | Shared PostgreSQL | `5442` | `5442` | same | **fixed — shared-infra** |
 | Shared OpenLineage proxy | `6000` / `6001` | `6000` / `6001` | same | shared-infra |
