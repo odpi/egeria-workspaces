@@ -24,13 +24,13 @@ Postgres** for its metadata. It adds only what shared-infra does not have.
 
 ## Resource needs
 
-- **Memory:** up to 6 GB of container limits while running, plus 2 GB while the update job
-  runs, plus 1 GB with `actions`. This is on top of the Egeria stacks and shared-infra.
-- **CPU:** startup is heavy. The containers are capped (GMS 3, OpenSearch 2, UI 1), so on a
-  busy host the first start can take many minutes.
-- **Disk:** about 3.6 GB to download for the four required images (4.1 GB with `actions`);
-  expect two to three times that on disk (an estimate). OpenSearch and the `datahub`
-  database then grow with the metadata loaded.
+- **Memory:** about 3.1 GB in use when idle (GMS 1.4 GB, OpenSearch 1.1 GB, UI 0.5 GB),
+  measured with almost no metadata loaded. The limits allow up to 6 GB while running, plus
+  2 GB while the update job runs, plus 1 GB with `actions`. This is on top of the Egeria stacks
+  and shared-infra.
+- **CPU:** startup is the heavy part. The containers are capped (GMS 3, OpenSearch 2, UI 1).
+- **Disk:** the four required images take about 8.3 GB (3.6 GB to download; `actions` adds
+  about 0.5 GB of download). Data starts at under 20 MB and grows with the metadata loaded.
   Allow 10–20 GB. OpenSearch stops accepting writes when the Docker disk has less than 5 GB
   free.
 
@@ -105,17 +105,21 @@ Add `--profile actions` to both commands to include `datahub-actions`. The UI is
 `datahub-gms` is healthy (`docker compose ps`). `docker compose logs datahub-system-update`
 shows what the update job did.
 
-## What it puts on the shared Kafka
+## What it puts on shared infrastructure
 
-DataHub's topic names have no common prefix. In v1.9.1 they include
-`MetadataChangeProposal_v1`, `FailedMetadataChangeProposal_v1`,
-`MetadataChangeLog_Versioned_v1`, `MetadataChangeLog_Timeseries_v1`, `PlatformEvent_v1` and
-`DataHubUsageEvent_v1`. They are created with one partition. None of them collides with
-Egeria's topics.
+These stay after `docker compose down`.
 
-The shared Kafka keeps messages for 24 hours by default, so do not rely on it to hold
-DataHub's change log for longer: an integration that was down for more than a day should
-re-read from GMS.
+| Where | What |
+|---|---|
+| Shared Postgres | database `datahub` (one table, `public.metadata_aspect_v2`), role `datahub_admin` |
+| Shared Kafka, topics | `DataHubUsageEvent_v1`, `FailedMetadataChangeProposal_v1`, `MetadataChangeEvent_v4`, `MetadataChangeLog_Timeseries_v1`, `MetadataChangeLog_Versioned_v1`, `MetadataChangeProposal_v1`, `PlatformEvent_v1` |
+| Shared Kafka, consumer groups | `datahub-usage-event-consumer-job-client`, `generic-mae-consumer-job-client`, `generic-mce-consumer-job-client`, `generic-platform-event-job-client`, `mce-consumer-job-client` |
+| Docker | volume `datahub_datahub-opensearch-data` (search indexes) |
+
+The topic names have no common prefix; none collides with Egeria's topics. Each has one
+partition and the shared broker's 512 MB size limit. The shared Kafka keeps most messages for
+24 hours, so do not rely on it to hold DataHub's change log for longer: an integration that was
+down for more than a day should re-read from GMS.
 
 ## Removing it completely
 
@@ -124,14 +128,24 @@ database, and the topics stay on Kafka. Dropping those is a separate, deliberate
 shared infrastructure. After deleting the indexes but keeping the database, the indexes have
 to be rebuilt with DataHub's `RestoreIndices` upgrade job.
 
-## Not yet verified
+## Verified
 
-This configuration has been checked with `docker compose config` only. It has **not yet been
-started**. In particular, still to be confirmed on first run:
+**First run, 2026-12-07**, macOS, Docker, arm64, against the shared Kafka and PostgreSQL 17 of
+a running quickstart:
 
-- the update job creating its tables with the pre-created database and role, on PostgreSQL 17;
-- the topics it creates on the shared Kafka;
-- memory limits being enough, and the actual disk used.
+- the update job created its table, topics and indexes with the pre-created database and role,
+  and exited 0 after 47 seconds; GMS was healthy about half a minute later (images already
+  pulled);
+- GMS `/health` and the UI answered on 8871 and 8870;
+- a test dataset sent to GMS asynchronously went through Kafka into Postgres and appeared in
+  search;
+- no container restarted or was OOM-killed; the quickstart platform and portal still answered,
+  and the Kafka log showed no coordinator timeouts;
+- `docker compose down` removed the containers and the private network.
+
+**Not checked:** signing in to the UI, a second start on existing data, the `actions` profile,
+`DATAHUB_AUTH_ENABLED=true`, `init_datahub.sh` on a fresh Postgres volume, and behaviour under
+a real metadata load.
 
 As always, your feedback and participation are welcome.
 
