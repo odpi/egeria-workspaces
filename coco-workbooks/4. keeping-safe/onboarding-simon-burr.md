@@ -392,6 +392,8 @@ ___
 
 ## Part 3: Si's first ninety days
 
+Si's plan is his own working document, and its tasks name the weaknesses he expects to find, so the campaign, its three projects and their tasks are private to Si and to Ivor, his manager.  Each carries two governance zones, `simonburr` and `ivorpadlock`: the personal zones of the two people who may see it.
+
 ___
 
 ## Create Campaign
@@ -415,6 +417,10 @@ A ninety-day plan covering my first three months as CISO, divided into three thi
 - SimonBurr::Project::First30DaysLearningPhase
 - SimonBurr::Project::Next30DaysEstablishingPhase
 - SimonBurr::Project::Final30DaysOperatingPhase
+
+### Zone Membership
+- simonburr
+- ivorpadlock
 
 ### Authors
 - Simon Burr
@@ -461,6 +467,10 @@ My first job is to listen.  I need to get to know Ivor, Sidney, Gary and Lemmie,
 - SimonBurr::Task::First30DaysLearningPhase::LearnFromAcquisitions
 - SimonBurr::Task::First30DaysLearningPhase::AuditEgeriaUsers
 
+### Zone Membership
+- simonburr
+- ivorpadlock
+
 ### Authors
 - Simon Burr
 
@@ -489,6 +499,10 @@ To understand how security has been run so far, and where my colleagues think th
 
 ### Description
 Meet Ivor Padlock, Sidney Seeker, Gary Geeke and Lemmie Stage to learn how security has been handled, what the fraud investigation found, and how the IT systems are built, deployed and run.
+
+### Zone Membership
+- simonburr
+- ivorpadlock
 
 ### Authors
 - Simon Burr
@@ -519,6 +533,10 @@ To understand what the company has committed to and which risks matter most.
 ### Description
 Read the data security strategy and the risk register, and the governance definitions in the Chief Security Officer's folio, paying particular attention to the two Critical cyber security risks.
 
+### Zone Membership
+- simonburr
+- ivorpadlock
+
 ### Authors
 - Simon Burr
 
@@ -547,6 +565,10 @@ To know what I am protecting.
 
 ### Description
 Work through the systems inventory in Egeria with Gary Geeke, including the systems of the Austin and Bucharest acquisitions, to understand what runs where and who owns it.
+
+### Zone Membership
+- simonburr
+- ivorpadlock
 
 ### Authors
 - Simon Burr
@@ -577,6 +599,10 @@ To build on the security monitoring and testing that the acquisitions already ru
 ### Description
 Meet the people who run the SIEM, threat detection, data loss prevention and penetration testing at Austin and Bucharest, and learn what they monitor, what they test, how often, and what they have learned.
 
+### Zone Membership
+- simonburr
+- ivorpadlock
+
 ### Authors
 - Simon Burr
 
@@ -605,6 +631,10 @@ To make sure that open metadata - which now describes our systems and their weak
 
 ### Description
 Use Egeria Audit to review the user accounts, clear-text passwords, missing user identities and unsecured governance zones in Egeria, starting with my own account.
+
+### Zone Membership
+- simonburr
+- ivorpadlock
 
 ### Authors
 - Simon Burr
@@ -650,6 +680,10 @@ With the landscape understood, I need to model the threats, agree a shared vocab
 - SimonBurr::Task::Next30DaysEstablishingPhase::PlanContinuousPenetrationTesting
 - SimonBurr::Task::Next30DaysEstablishingPhase::DesignMonitoringExtension
 
+### Zone Membership
+- simonburr
+- ivorpadlock
+
 ### Authors
 - Simon Burr
 
@@ -678,6 +712,10 @@ To identify how the systems the business depends on could be attacked.
 
 ### Description
 Use the STRIDE method on the solution components of the strategic information supply chains, and scope each risk to the components it threatens.
+
+### Zone Membership
+- simonburr
+- ivorpadlock
 
 ### Authors
 - Simon Burr
@@ -708,6 +746,10 @@ To give everyone a shared understanding of the words security people use.
 ### Description
 Write the security glossary with Ivor Padlock and Sidney Seeker, for use in the security awareness training.
 
+### Zone Membership
+- simonburr
+- ivorpadlock
+
 ### Authors
 - Simon Burr
 
@@ -737,6 +779,10 @@ To test our defences continuously rather than once a year.
 ### Description
 Design the layers of testing - scheduled vulnerability scanning, automated penetration testing and periodic expert-led tests - scoped by the systems inventory and prioritized by the risks scoped to each component.
 
+### Zone Membership
+- simonburr
+- ivorpadlock
+
 ### Authors
 - Simon Burr
 
@@ -765,6 +811,10 @@ To make sure attacks on the original Coco Pharmaceuticals systems are detected.
 
 ### Description
 Using the security event flows of the acquisitions' SIEMs as a template, identify where each original Coco Pharmaceuticals system's security events should go, and what is not monitored today.
+
+### Zone Membership
+- simonburr
+- ivorpadlock
 
 ### Authors
 - Simon Burr
@@ -809,6 +859,10 @@ By the end of my first ninety days, the testing should be running and its result
 - SimonBurr::Task::Final30DaysOperatingPhase::FirstManagementReview
 - SimonBurr::Task::Final30DaysOperatingPhase::ReportProgress
 
+### Zone Membership
+- simonburr
+- ivorpadlock
+
 ### Authors
 - Simon Burr
 
@@ -837,6 +891,10 @@ To find weaknesses before attackers do.
 
 ### Description
 Start scheduled vulnerability scanning and automated penetration testing on the systems that implement the components with the highest-rated risks, and catalogue the results through the Data Discovery API.
+
+### Zone Membership
+- simonburr
+- ivorpadlock
 
 ### Authors
 - Simon Burr
@@ -867,6 +925,10 @@ To start the plan-do-check-act cycle.
 ### Description
 Hold the first ISMS management review, using the control implementation rate and the first test results to decide what to act on next.
 
+### Zone Membership
+- simonburr
+- ivorpadlock
+
 ### Authors
 - Simon Burr
 
@@ -895,6 +957,10 @@ To show the value of the investment in IT security.
 
 ### Description
 Report to Ivor Padlock and the governance leaders on what has been found, what has been fixed, and what is planned next.
+
+### Zone Membership
+- simonburr
+- ivorpadlock
 
 ### Authors
 - Simon Burr
