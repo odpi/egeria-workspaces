@@ -75,7 +75,13 @@ USER ${NB_UID}
 # way after any future CA distrust.
 RUN mamba install --yes --quiet -n base -c conda-forge --override-channels "ca-certificates>=2026.10.19" \
     && mamba clean --all -f -y
-RUN python -m pip install --no-cache-dir --retries 10 --timeout 60 rich pipx
+# pipx is held below 1.19.3. From 1.19.3 pipx refuses a directory or interpreter that the group can write to: it
+# will not write a venv's shared-pip path under /home/jovyan ("Cannot write the shared pip path in ..."), and it
+# will not upgrade a venv whose Python is in /opt/conda ("cannot trust the Python interpreter at /opt/conda"). This
+# base image makes both group-writable on purpose, so that it can run under an arbitrary user id, and a clean build
+# fails. Lift the pin only with a Python and PIPX_HOME that pipx trusts, and check `pipx upgrade pyegeria` in a
+# running container as well as the build.
+RUN python -m pip install --no-cache-dir --retries 10 --timeout 60 rich "pipx<1.19.3"
 RUN python -m pip install --no-cache-dir --retries 10 --timeout 60 textual textual-dev
 RUN python -m pip install --no-cache-dir --retries 10 --timeout 60 plotly dash
 RUN python -m pip install --no-cache-dir --retries 10 --timeout 60 \
