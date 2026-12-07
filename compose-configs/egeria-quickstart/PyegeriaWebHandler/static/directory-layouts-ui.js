@@ -13,6 +13,9 @@ var DL_NO_LAYOUTS = 'No directory layouts are defined yet. Add one with the Dr.E
   'or run a folder survey with layoutAnalysis = VALIDATE_OR_PROPOSE.';
 var DL_NO_RULE = 'No rule uses this layout: surveys report conformance but raise no actions.';
 var DL_NOT_CHECKED = 'Not yet checked by a survey.';
+var DL_ACTIONS_NOT_KNOWN = 'No requests for action are marked below because which ones are current isn’t known. ' +
+  'This does not mean none were raised.';
+var DL_NO_DATE_HINT = 'No dated survey report could be read for this result. Open the folder for details.';
 var DL_KINDS = { MISSING_REQUIRED: 'Missing required', UNEXPECTED_FILE: 'Unexpected file',
   UNEXPECTED_DIRECTORY: 'Unexpected directory', TOO_MANY: 'Too many' };
 
@@ -56,6 +59,11 @@ function dlRowFindings(f) {
   var score = typeof f.score === 'number' ? f.score + '%' : 'Score not recorded';
   var count = typeof f.violationCount === 'number' ? String(f.violationCount) : 'Not recorded';
   return [score, count + ' (' + dlDate(f.lastConfirmed) + ')'];
+}
+
+// Tooltip for a folder row that shows "date not known"; null when the row needs none.
+function dlRowHint(f) {
+  return f && f.status === 'checked' && dlDate(f.lastConfirmed) === 'date not known' ? DL_NO_DATE_HINT : null;
 }
 
 function dlHeadline(latest, layoutName, ruleName) {
@@ -201,7 +209,10 @@ function FolderLayoutCard({ folderGuid, creds, embedded }) {
       _dlNote(dlHeadline(latest, dlShortName(latest.layoutStandard), dlShortName(latest.rule)), 'var(--text)'),
       _dlNote(dlDatesText(latest)),
       !latest.violationsListed ? _dlNote('The result does not list its violations.', '#fbbf24')
-        : f.violations.length ? _dlViolationsTable(f.violations, openRow, setOpenRow)
+        : f.violations.length ? React.createElement('div', null,
+            // Unmarked rows must not read as "no actions raised".
+            f.violationsKnown === false && _dlNote(DL_ACTIONS_NOT_KNOWN, '#fbbf24'),
+            _dlViolationsTable(f.violations, openRow, setOpenRow))
         : _dlNote('The finding lists no violations.'),
       latest.expression && React.createElement('details', null,
         React.createElement('summary', { style: { fontSize: 12, cursor: 'pointer' } }, 'Layout checked'),
@@ -262,10 +273,11 @@ function _DlLayoutDetail({ guid, creds, attempt }) {
     React.createElement('div', { style: _DL_HDR }, 'Folders following this layout'),
     d.folders.length === 0 ? _dlNote('No folder follows this layout.')
       : _dlTable(['Folder', 'Bound', 'Conformance', 'Violations'], ['32%', '24%', '22%', '22%'], d.folders.map(function(f) {
-          var cells = dlRowFindings(f.findings);
+          var cells = dlRowFindings(f.findings), hint = dlRowHint(f.findings);
           return { key: f.guid, onClick: function() { setFolder(f.guid); }, cells: [
             React.createElement('span', { style: { color: 'var(--accent)' } }, f.displayName),
-            f.via === 'Schema' ? 'directly (Schema)' : 'through the rule (GovernedBy)', cells[0], cells[1]] };
+            f.via === 'Schema' ? 'directly (Schema)' : 'through the rule (GovernedBy)', cells[0],
+            hint ? React.createElement('span', { title: hint }, cells[1]) : cells[1]] };
         })));
 }
 

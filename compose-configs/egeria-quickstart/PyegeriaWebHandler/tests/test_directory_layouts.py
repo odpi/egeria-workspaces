@@ -434,6 +434,53 @@ function egeriaFetch(url, creds) {
     assert state == {"loading": False, "data": {"state": "read"} if ok else None, "error": "" if ok else "Sign in"}
 
 
+def card_text(findings):
+    """The folder card's strings, in render order, with React and the fetch stubbed."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    data = {"state": "read", "folder": {"displayName": "F"}, "findings": findings,
+            "layout": {"displayName": "L", "binding": ["Schema"], "rule": None}}
+    stub = """
+var React = { Fragment: 'f', useState: function(v) { return [v, function() {}]; },
+  createElement: function(type, props) { return { children: [].slice.call(arguments, 2) }; } };
+function makeResizableCols() { return {}; }
+function resizableColgroup() { return null; }
+function colResizeHandle() { return null; }
+"""
+    run = f"""
+_useDlJson = function() {{ return {{ loading: false, error: '', data: {json.dumps(data)} }}; }};
+var out = [];
+(function walk(n) {{
+  if (typeof n === 'string') out.push(n);
+  else if (Array.isArray(n)) n.forEach(walk);
+  else if (n && n.children) walk(n.children);
+}})(FolderLayoutCard({{ folderGuid: 'g', creds: null }}));
+console.log(JSON.stringify(out));
+"""
+    out = subprocess.run([node, "-e", stub + src + run], capture_output=True, text=True, check=True)
+    return json.loads(out.stdout)
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_unmarked_violations_say_when_current_actions_are_not_known(known):
+    latest = {"score": 50, "checkedCount": 2, "conformingCount": 1, "violationCount": 1, "violationsListed": True}
+    row = {"violationType": "UNEXPECTED_FILE", "path": "a.txt", "action": None}
+    text = card_text({"status": "checked", "latest": latest, "violations": [row], "violationsKnown": known,
+                      "history": [], "resolved": [], "earlierLayouts": [], "notes": [], "proposed": None})
+    warning = [i for i, s in enumerate(text) if "does not mean none were raised" in s]
+    assert bool(warning) is (not known)
+    if warning:
+        assert warning[0] < text.index("Path")  # above the violations table
+
+
+def test_only_an_undated_checked_row_gets_a_hint():
+    assert "No dated survey report" in run_js("dlRowHint({status:'checked', lastConfirmed:null})")
+    assert run_js("dlRowHint({status:'checked', lastConfirmed:'2026-12-06T20:37:56+00:00'})") is None
+    assert run_js("dlRowHint({status:'not-checked'})") is None
+
+
 @pytest.mark.parametrize("base", [MODULE, FRESH], ids=["quickstart", "freshstart"])
 def test_wired_in_both_stacks(base):
     html = (base / "tech-catalog.html").read_text()
