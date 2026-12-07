@@ -73,6 +73,10 @@ jobs:
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_vendor_mount.py
         pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_vendor_mount.py
 
+    - name: Directory Layouts endpoints, findings rules and absence words (both stacks' wiring)
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_directory_layouts.py
+
     - name: Run Quickstart Handler tests
       run: |
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_fastapi_handler_health.py compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_mcp_server_basic.py

@@ -1,0 +1,26 @@
+{
+  "by_survey_report": {
+    "conformance": [
+      {
+        "guid": "f1683d92-3c2d-406d-965f-138162c96614",
+        "typeName": "DirectoryStructureAnnotation",
+        "properties": {
+          "class": "DirectoryStructureAnnotationProperties",
+          "typeName": "DirectoryStructureAnnotation",
+          "qualifiedName": "1b1e3643-7932-43e1-b662-9b6d90914dd8::Proposed Directory Layout::1796589917272",
+          "displayName": "Proposed Directory Layout",
+          "description": "First discovered Sun Dec 06 20:45:17 GMT 2026 in survey report 1038e461-75c5-4334-bda0-9d37314f6a09",
+          "annotationType": "Proposed Directory Layout",
+          "summary": "The layout that the files and directories under the surveyed directory appear to follow.",
+          "confidence": 0,
+          "explanation": "The surveyed directory has no layout standard.  This annotation proposes one, based on the structure shared by most of the directories that sit in the same place in the directory tree.  The homogeneity is the percentage of those directories that share the structure.  The proposal is for a steward to review - nothing is enforced until it is set up as the layout standard for the directory.",
+          "analysisStep": "Profiling Associated Resources",
+          "jsonProperties": "{\"siblingDirectoryCount\":0,\"matchingDirectoryCount\":0,\"siblingGroups\":[]}",
+          "proposedTemplate": "report.pdf\n",
+          "homogeneity": 0
+        }
+      }
+    ],
+    "violations": []
+  }
+}
