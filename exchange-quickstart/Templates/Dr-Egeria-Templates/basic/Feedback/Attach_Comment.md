@@ -1,7 +1,19 @@
-# Attach Comment
+___
+
+## Attach Comment
 > Attach a comment to a referenceable element via the AttachedComment relationship.
 
-## Label
+### Commented On Element
+>	**Input Required**: True
+
+>	**Attribute Type**: Reference Name
+
+>	**Description**: The element being commented on.
+
+>	**Alternative Labels**: Associated Element
+
+
+### Label
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -11,7 +23,15 @@
 >	**Alternative Labels**: Wire Label
 
 
-## Journal Entry
+### Comment
+>	**Input Required**: False
+
+>	**Attribute Type**: Reference Name
+
+>	**Description**: The comment being attached.
+
+
+### Journal Entry
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -19,10 +39,12 @@
 >	**Description**: A text entry into a journal.
 
 
-## Description
+### Description
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
 
 >	**Description**: A description.
 
+
+___
