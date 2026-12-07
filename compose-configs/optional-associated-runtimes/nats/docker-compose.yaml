@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright Contributors to the Egeria project
+
+# NATS server with JetStream, for evaluating NATS as an alternative to Kafka
+# for Egeria's event bus. It changes nothing in Egeria or shared-infra. See
+# README.md in this directory.
+#
+#   docker compose up -d
+#   docker compose down        # keeps the JetStream data
+#
+# Needs egeria_network (created by compose-configs/shared-infra/ensure-shared-infra.sh).
+#
+# This server has no authentication, so its host ports are bound to loopback
+# only, whatever EGERIA_BIND_IP says. Reach it remotely through an SSH tunnel.
+
+services:
+  nats:
+    image: "${NATS_IMAGE:-nats:2.15.3-alpine}"
+    container_name: egeria-optional-nats
+    restart: unless-stopped
+    command: ["--config", "/etc/nats/nats-server.conf"]
+    mem_limit: 1g
+    volumes:
+      - ./nats-server.conf:/etc/nats/nats-server.conf:ro
+      - nats-jetstream-data:/data # Streams and consumers survive restarts
+    ports:
+      - "127.0.0.1:4222:4222" # Clients
+      - "127.0.0.1:8222:8222" # HTTP monitoring (/varz, /jsz, /healthz)
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - egeria_network # Containers connect to nats://egeria-optional-nats:4222
+
+networks:
+  egeria_network:
+    external: true
+
+volumes:
+  nats-jetstream-data:

@@ -14,6 +14,8 @@ Currently there are compose configurations for:
         Kafka and Postgres; UI 8870 / API 8871 bound to 127.0.0.1 only. See datahub/README.md.
     * MLflow - a machine learning lifecycle tool, with a MinIO artifact store, for experimenting with Egeria integrations.
     * Milvus - a vector database used in AI workloads.
+    * NATS with JetStream - a messaging server, for evaluating NATS against Kafka as Egeria's event bus.
+        Ports 4222 (clients) and 8222 (monitoring) are bound to 127.0.0.1 only. See nats/README.md.
     * DuckDB - a federation server used for querying across multiple data sources like Postgres, S3, and Iceberg.
     * Superset—an analytics and reporting dashboard that we use to present Egeria survey results.
     * Unity Catalog—The Open Source version of Unity Catalog—we use for demonstrating Egeria's integration with other catalogs.
