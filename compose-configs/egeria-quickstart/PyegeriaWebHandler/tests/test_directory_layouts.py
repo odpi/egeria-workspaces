@@ -481,6 +481,46 @@ def test_only_an_undated_checked_row_gets_a_hint():
     assert run_js("dlRowHint({status:'not-checked'})") is None
 
 
+def escaped_mermaid(code):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    src = (MODULE / "static" / "egeria-shared-ui.js").read_text()
+    start = src.index("function escapeMermaidShapeLabels(")
+    fn = src[start:src.index("function MermaidDiagram(")]
+    out = subprocess.run([node, "-e", fn + f"console.log(JSON.stringify(escapeMermaidShapeLabels({json.dumps(code)})))"],
+                         capture_output=True, text=True, check=True)
+    return json.loads(out.stdout)
+
+
+def node_graph(name):
+    return ('flowchart TD\n4@{ shape: rect, label: "*Path Segment Attribute*\n**' + name + '**"}\n'
+            '1==>|"Schema"|4\nstyle 4 color:#ffffe0')
+
+
+# Left: as Egeria sends it (raw, not escaped). Right: the source that mermaid draws as the left, checked by
+# rendering with mermaid 11 on 2026-12-07. A backslash takes four: YAML halves them, then markdown does.
+@pytest.mark.parametrize("name,sent_to_mermaid", [
+    (r"run_{n:\d+}", r"run\\_{n:\\\\d+}"),
+    (r"dp={n:[0-9]{3}}_pressure={p:[0-9]+(\.[0-9]+)?}", r"dp={n:[0-9]{3}}\\_pressure={p:[0-9]+(\\\\.[0-9]+)?}"),
+    ("*.log", r"\\*.log"),
+    ("(?<id>x)", "(?&lt;id>x)"),
+    ("trial-Data Folder", "trial-Data Folder"),
+])
+def test_names_in_mermaid_node_labels_are_escaped(name, sent_to_mermaid):
+    assert escaped_mermaid(node_graph(name)) == node_graph(sent_to_mermaid)
+
+
+def test_mermaid_text_outside_node_labels_is_untouched():
+    graph = 'flowchart TD\nA["a\\d"] -->|"b\\."| B\n2@{ shape: rect, label: "plain"}'
+    assert escaped_mermaid(graph) == graph
+
+
+def test_mermaid_diagram_renders_the_escaped_text():
+    src = (MODULE / "static" / "egeria-shared-ui.js").read_text()
+    assert "window.mermaid.render(id, escapeMermaidShapeLabels(code))" in src
+
+
 @pytest.mark.parametrize("base", [MODULE, FRESH], ids=["quickstart", "freshstart"])
 def test_wired_in_both_stacks(base):
     html = (base / "tech-catalog.html").read_text()

@@ -357,7 +357,7 @@ def test_the_related_panel_is_on_every_explorer_card_and_the_catalogs():
     assert tc.count("React.createElement(E64RelatedRows, { data: detail.related") == 1
     assert "E64UI.isLinkable = _elementIsLinkable;" in HTML
     for page in ("type-explorer.html", "tech-catalog.html"):
-        assert "egeria-shared-ui.js?v=2026-11-22-cv2" in (_DIR / page).read_text()
+        assert "egeria-shared-ui.js?v=2026-12-06-mmd" in (_DIR / page).read_text()
 
 
 def test_type_nav_map_routes_the_6_4_types_to_their_explorer_sections():
