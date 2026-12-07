@@ -1,7 +1,9 @@
-# Create Like
+___
+
+## Create Like
 > Creates a like (with optional emoji) on a metadata element.
 
-## Journal Entry
+### Journal Entry
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -9,7 +11,7 @@
 >	**Description**: A text entry into a journal.
 
 
-## Category
+### Category
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -19,7 +21,7 @@
 >	**Alternative Labels**: Category Name
 
 
-## Qualified Name
+### Qualified Name
 >	**Input Required**: False
 
 >	**Attribute Type**: QN
@@ -27,7 +29,7 @@
 >	**Description**: A unique qualified name for the element. Generated using the qualified name pattern  if not user specified.
 
 
-## Version Identifier
+### Version Identifier
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -39,7 +41,7 @@
 >	**Default Value**: 1.0
 
 
-## Identifier
+### Identifier
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -49,7 +51,7 @@
 >	**Alternative Labels**: ID
 
 
-## GUID
+### GUID
 >	**Input Required**: False
 
 >	**Attribute Type**: GUID
@@ -59,7 +61,7 @@
 >	**Alternative Labels**: Guid; guid
 
 
-## URL
+### URL
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -67,10 +69,12 @@
 >	**Description**: Link to supporting information
 
 
-## Search Keywords
+### Search Keywords
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
 
 >	**Description**: Keywords to facilitate finding the element
 
+
+___

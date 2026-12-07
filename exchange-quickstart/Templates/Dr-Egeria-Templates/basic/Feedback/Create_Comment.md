@@ -1,9 +1,11 @@
-# Create Comment
+___
+
+## Create Comment
 > Creates a comment on a metadata element.
 >
 >	**Alternative Names**: Add Comment
 
-## Display Name
+### Display Name
 >	**Input Required**: True
 
 >	**Attribute Type**: Simple
@@ -13,7 +15,7 @@
 >	**Alternative Labels**: "Term Name"
 
 
-## Commented On Element
+### Commented On Element
 >	**Input Required**: True
 
 >	**Attribute Type**: Reference Name
@@ -23,7 +25,7 @@
 >	**Alternative Labels**: Associated Element
 
 
-## Comment Type
+### Comment Type
 >	**Input Required**: False
 
 >	**Attribute Type**: Valid Value
@@ -33,7 +35,7 @@
 >	**Valid Values**: STANDARD_COMMENT,QUESTION,ANSWER,SUGGESTION,USAGE_EXPERIENCE,REQUIREMENT,OTHER
 
 
-## Journal Entry
+### Journal Entry
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -41,7 +43,7 @@
 >	**Description**: A text entry into a journal.
 
 
-## Category
+### Category
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -51,7 +53,7 @@
 >	**Alternative Labels**: Category Name
 
 
-## Description
+### Description
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -59,7 +61,15 @@
 >	**Description**: A description.
 
 
-## Qualified Name
+### Legal
+>	**Input Required**: False
+
+>	**Attribute Type**: Simple
+
+>	**Description**: Copyright and/or license information for the element or associated resource.
+
+
+### Qualified Name
 >	**Input Required**: False
 
 >	**Attribute Type**: QN
@@ -67,7 +77,7 @@
 >	**Description**: The unique, text name of an element.
 
 
-## Search Keywords
+### Search Keywords
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
@@ -75,7 +85,15 @@
 >	**Description**: A list of search keywords.
 
 
-## GUID
+### Zone Membership
+>	**Input Required**: False
+
+>	**Attribute Type**: Simple List
+
+>	**Description**: Zones scope visibility of elements to different users.
+
+
+### GUID
 >	**Input Required**: False
 
 >	**Attribute Type**: GUID
@@ -85,7 +103,7 @@
 >	**Alternative Labels**: guid; Guid
 
 
-## URL
+### URL
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -93,7 +111,7 @@
 >	**Description**: URL for further information.
 
 
-## Version Identifier
+### Version Identifier
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -104,3 +122,5 @@
 
 >	**Default Value**: 1.0
 
+
+___

@@ -1,7 +1,9 @@
-# Create Regulation
+___
+
+## Create Regulation
 > Defines a relevant legal regulation that the business operation must comply with. Often regulations are divided into regulation articles.
 
-## Display Name
+### Display Name
 >	**Input Required**: True
 
 >	**Attribute Type**: Simple
@@ -11,19 +13,19 @@
 >	**Alternative Labels**: "Term Name"
 
 
-## Domain Identifier
+### Domain Identifier
 >	**Input Required**: False
 
->	**Attribute Type**: Enum
+>	**Attribute Type**: Valid Value
 
->	**Description**: String representing the governance domain. All domains is ALL
+>	**Description**: The governance domain, looked up from the domainIdentifier valid value set (deployments may extend this set without rebuilding Egeria). All domains is "All Domains". Accepts either the current display name or a preferred-value integer; old-style ALL_CAPS enum names (e.g. IT_INFRASTRUCTURE) are still accepted for backward compatibility.
 
->	**Valid Values**: ALL,DATA,PRIVACY,SECURITY,IT_INFRASTRUCTURE,SOFTWARE_DEVELOPMENT,CORPORATE,ASSET_MANAGEMENT,OTHER
+>	**Valid Values**: All Domains,Data,Privacy,Security,IT Infrastructure,Software Development,Corporate,Asset Management,Other
 
->	**Default Value**: ALL
+>	**Default Value**: All Domains
 
 
-## Implications
+### Implications
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
@@ -31,7 +33,7 @@
 >	**Description**: List of implications.
 
 
-## Importance
+### Importance
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -39,7 +41,7 @@
 >	**Description**: Importance of the definition.
 
 
-## Outcomes
+### Outcomes
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
@@ -47,7 +49,7 @@
 >	**Description**: List of desired outcomes.
 
 
-## Results
+### Results
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
@@ -55,7 +57,7 @@
 >	**Description**: A list of expected results.
 
 
-## Summary
+### Summary
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -63,7 +65,7 @@
 >	**Description**: A short summary of the element's meaning or purpose.
 
 
-## Usage
+### Usage
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -71,7 +73,7 @@
 >	**Description**: The usage guidance for this element — how it is intended to be used in context.
 
 
-## Regulation Source
+### Regulation Source
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -79,7 +81,7 @@
 >	**Description**: The source of the regulation - often, an authority.
 
 
-## Regulators
+### Regulators
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
@@ -87,7 +89,7 @@
 >	**Description**: A list of regulators.
 
 
-## Journal Entry
+### Journal Entry
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -95,7 +97,7 @@
 >	**Description**: A text entry into a journal.
 
 
-## Category
+### Category
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -105,7 +107,7 @@
 >	**Alternative Labels**: Category Name
 
 
-## Description
+### Description
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -113,7 +115,15 @@
 >	**Description**: A description.
 
 
-## Qualified Name
+### Legal
+>	**Input Required**: False
+
+>	**Attribute Type**: Simple
+
+>	**Description**: Copyright and/or license information for the element or associated resource.
+
+
+### Qualified Name
 >	**Input Required**: False
 
 >	**Attribute Type**: QN
@@ -121,7 +131,7 @@
 >	**Description**: The unique, text name of an element.
 
 
-## Content Status
+### Content Status
 >	**Input Required**: False
 
 >	**Attribute Type**: Valid Value
@@ -133,7 +143,7 @@
 >	**Default Value**: ACTIVE
 
 
-## Scope
+### Scope
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -141,7 +151,7 @@
 >	**Description**: Scope of the definition or element.
 
 
-## Search Keywords
+### Search Keywords
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
@@ -149,7 +159,15 @@
 >	**Description**: A list of search keywords.
 
 
-## GUID
+### Zone Membership
+>	**Input Required**: False
+
+>	**Attribute Type**: Simple List
+
+>	**Description**: Zones scope visibility of elements to different users.
+
+
+### GUID
 >	**Input Required**: False
 
 >	**Attribute Type**: GUID
@@ -159,7 +177,7 @@
 >	**Alternative Labels**: guid; Guid
 
 
-## URL
+### URL
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -167,7 +185,7 @@
 >	**Description**: URL for further information.
 
 
-## Version Identifier
+### Version Identifier
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -179,10 +197,12 @@
 >	**Default Value**: 1.0
 
 
-## Authors
+### Authors
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
 
 >	**Description**: The authors.
 
+
+___

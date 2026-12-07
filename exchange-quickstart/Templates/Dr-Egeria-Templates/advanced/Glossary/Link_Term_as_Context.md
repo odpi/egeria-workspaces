@@ -1,9 +1,11 @@
-# Link Term as Context
+___
+
+## Link Term as Context
 > Relates a glossary term as context to a referenceable.
 >
 >	**Alternative Names**: Used in Context; Term as Context
 
-## Term 1
+### Term 1
 >	**Input Required**: True
 
 >	**Attribute Type**: Reference Name
@@ -13,7 +15,7 @@
 >	**Alternative Labels**: Term; Term Name
 
 
-## Element Id
+### Element Id
 >	**Input Required**: True
 
 >	**Attribute Type**: Reference Name
@@ -23,110 +25,72 @@
 >	**Alternative Labels**: Element Name; Member Id
 
 
-## Label
+### Confidence
+>	**Input Required**: False
+
+>	**Attribute Type**: Simple Int
+
+>	**Description**: A percent confidence in the proposed adding of the member.
+
+
+### Expression
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
 
->	**Description**: A label used to identify or categorise a relationship link.
-
->	**Alternative Labels**: Wire Label
+>	**Description**: An expression describing a membership, relationship or classification.
 
 
-## Journal Entry
+### Source
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
 
->	**Description**: A text entry into a journal.
+>	**Description**: The source of the information.
 
 
-## Description
+### Steward
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
 
->	**Description**: A description.
+>	**Description**: The identifier of the steward responsible for the element.
 
 
-## Effective From
+### Term Relationship Status
+>	**Input Required**: False
+
+>	**Attribute Type**: Valid Value
+
+>	**Description**: The status of the term-term relationship.
+
+>	**Valid Values**: DRAFT,ACTIVE,DEPRECATED,OBSOLETE,OTHER
+
+>	**Default Value**: ACTIVE
+
+
+### Effective Time
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
 
->	**Description**: The beginning of when an element is viewable.
+>	**Description**: An ISO-8601 string representing the time to use for evaluating effectivity of the elements related to this one.
 
 
-## Effective Time
+### Effective From
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
 
->	**Description**: The time at which an element must be effective in order to be returned by the request.
+>	**Description**: A string in ISO-8601 format that defines the when an element becomes effective (visible).
 
 
-## Effective To
+### Effective To
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
 
->	**Description**: The ending time at which an element is visible.
+>	**Description**: A string in ISO-8601 format that defines the when an element is no longer effective (visible).
 
 
-## External Source GUID
->	**Input Required**: False
-
->	**Attribute Type**: GUID
-
->	**Description**: The unique identifier of an external source.
-
-
-## External Source Name
->	**Input Required**: False
-
->	**Attribute Type**: Simple
-
->	**Description**: The name of an external source
-
-
-## For Duplicate Processing
->	**Input Required**: False
-
->	**Attribute Type**: Bool
-
->	**Description**: Flag indicating if the request is to support duplicate processing.
-
-
-## For Lineage
->	**Input Required**: False
-
->	**Attribute Type**: Bool
-
->	**Description**: Flag indicating if the request is to support lineage.
-
-
-## Request ID
->	**Input Required**: False
-
->	**Attribute Type**: Simple
-
->	**Description**: A user provided or system generated request id for a conversation.
-
-
-## Anchor Scope IDs
->	**Input Required**: False
-
->	**Attribute Type**: Reference Name List
-
->	**Description**: A list of IDs that are anchor scopes for this element.
-
-
-## Make Anchor
->	**Input Required**: False
-
->	**Attribute Type**: Bool
-
->	**Description**: Is the element at end2 an anchor to end1?
-
->	**Default Value**: false
-
+___

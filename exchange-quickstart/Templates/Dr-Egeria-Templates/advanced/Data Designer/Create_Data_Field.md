@@ -1,7 +1,9 @@
-# Create Data Field
+___
+
+## Create Data Field
 > Creates or updates a data field — a named, typed element within a data structure. Supports nesting via In Data Field and data class assignment.
 
-## Display Name
+### Display Name
 >	**Input Required**: True
 
 >	**Attribute Type**: Simple
@@ -11,155 +13,7 @@
 >	**Alternative Labels**: "Term Name"
 
 
-## Data Class
->	**Input Required**: False
-
->	**Attribute Type**: Reference Name
-
->	**Description**: The data class that specifies the valid values or patterns for this data field (DataValueDefinition relationship).
-
-
-## Data Type
->	**Input Required**: False
-
->	**Attribute Type**: Simple
-
->	**Description**: The data type of the field or value specification (e.g. string, int, date, boolean).
-
->	**Valid Values**: string,int,long,date,boolean,char,byte,float,double,biginteger,bigdecimal,array<string>,array<int>,map<string,string>,map<string,boolean>,map<string,int>,map<string,long>,map<string,double>,map<string,date>,map<string,object>,short,map<string,array<string>>,other
-
->	**Default Value**: string
-
-
-## Default Value
->	**Input Required**: False
-
->	**Attribute Type**: Simple
-
->	**Description**: The default value assigned to this field or data class when no value is supplied.
-
-
-## In Data Field
->	**Input Required**: False
-
->	**Attribute Type**: Reference Name
-
->	**Description**: The data field that this element is nested within (NestedDataField relationship).
-
-
-## In Data Structure
->	**Input Required**: False
-
->	**Attribute Type**: Reference Name
-
->	**Description**: The data structure that contains this data field (MemberDataField relationship).
-
-
-## Is Nullable
->	**Input Required**: False
-
->	**Attribute Type**: Bool
-
->	**Description**: If true, the field may hold null values.
-
->	**Default Value**: true
-
-
-## Length
->	**Input Required**: False
-
->	**Attribute Type**: Simple Int
-
->	**Description**: The maximum number of characters or digits allowed in the field.
-
-
-## Maximum Cardinality
->	**Input Required**: False
-
->	**Attribute Type**: Simple Int
-
->	**Description**: The maximum number of times this field may appear in the containing data structure (-1 means unbounded).
-
->	**Default Value**: 1
-
-
-## Minimum Cardinality
->	**Input Required**: False
-
->	**Attribute Type**: Simple Int
-
->	**Description**: The minimum number of times this field must appear in the containing data structure.
-
->	**Default Value**: 1
-
-
-## Minimum Length
->	**Input Required**: False
-
->	**Attribute Type**: Simple Int
-
->	**Description**: The minimum number of characters or digits required in the field.
-
-
-## Name Patterns
->	**Input Required**: False
-
->	**Attribute Type**: Simple List
-
->	**Description**: Name patterns for naming standard rules.
-
-
-## Namespace Path
->	**Input Required**: False
-
->	**Attribute Type**: Simple
-
->	**Description**: The namespace path that qualifies the element's name within a larger naming hierarchy.
-
-
-## Ordered Values
->	**Input Required**: False
-
->	**Attribute Type**: Bool
-
->	**Description**: If true, the values in this field are ordered (i.e. sequence matters).
-
-
-## Position
->	**Input Required**: False
-
->	**Attribute Type**: Simple Int
-
->	**Description**: The ordinal position of the data field within its containing data structure.
-
->	**Default Value**: 0
-
-
-## Precision
->	**Input Required**: False
-
->	**Attribute Type**: Simple Int
-
->	**Description**: The number of significant digits after the decimal point for numeric fields.
-
-
-## Sort Order
->	**Input Required**: False
-
->	**Attribute Type**: Simple
-
->	**Description**: The sort order for values in this field. Valid values from DataItemSortOrder enum: UNKNOWN, UNSORTED, ASCENDING, DESCENDING, OTHER.
-
-
-## Units
->	**Input Required**: False
-
->	**Attribute Type**: Simple
-
->	**Description**: The unit of measure for numeric values in this field or specification (e.g. metres, kg, USD).
-
-
-## Allow Duplicate Values
+### Allow Duplicate Values
 >	**Input Required**: False
 
 >	**Attribute Type**: Bool
@@ -169,15 +23,15 @@
 >	**Default Value**: true
 
 
-## Data Class
+### Data Class
 >	**Input Required**: False
 
 >	**Attribute Type**: Reference Name
 
->	**Description**: The data class that specifies the valid values or patterns for this data field (DataValueDefinition relationship).
+>	**Description**: A data class. On Create Data Field, the data class that defines the field's values (DataValueDefinition relationship); on Link Data Class Composition, the parent data class.
 
 
-## Data Type
+### Data Type
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -189,7 +43,7 @@
 >	**Default Value**: string
 
 
-## Default Value
+### Default Value
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -197,7 +51,7 @@
 >	**Description**: The default value assigned to this field or data class when no value is supplied.
 
 
-## In Data Field
+### In Data Field
 >	**Input Required**: False
 
 >	**Attribute Type**: Reference Name
@@ -205,7 +59,7 @@
 >	**Description**: The data field that this element is nested within (NestedDataField relationship).
 
 
-## In Data Structure
+### In Data Structure
 >	**Input Required**: False
 
 >	**Attribute Type**: Reference Name
@@ -213,7 +67,7 @@
 >	**Description**: The data structure that contains this data field (MemberDataField relationship).
 
 
-## Is Nullable
+### Is Nullable
 >	**Input Required**: False
 
 >	**Attribute Type**: Bool
@@ -223,15 +77,15 @@
 >	**Default Value**: true
 
 
-## Length
+### Length
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple Int
 
->	**Description**: The maximum number of characters or digits allowed in the field.
+>	**Description**: The maximum number of characters or digits allowed in the field, or the length of a data value.
 
 
-## Maximum Cardinality
+### Maximum Cardinality
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple Int
@@ -241,7 +95,7 @@
 >	**Default Value**: 1
 
 
-## Minimum Cardinality
+### Minimum Cardinality
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple Int
@@ -251,7 +105,7 @@
 >	**Default Value**: 1
 
 
-## Minimum Length
+### Minimum Length
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple Int
@@ -259,7 +113,7 @@
 >	**Description**: The minimum number of characters or digits required in the field.
 
 
-## Name Patterns
+### Name Patterns
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
@@ -267,7 +121,15 @@
 >	**Description**: Name patterns for naming standard rules.
 
 
-## Ordered Values
+### Namespace Path
+>	**Input Required**: False
+
+>	**Attribute Type**: Simple
+
+>	**Description**: The namespace path that qualifies the element's name within a larger naming hierarchy.
+
+
+### Ordered Values
 >	**Input Required**: False
 
 >	**Attribute Type**: Bool
@@ -275,17 +137,17 @@
 >	**Description**: If true, the values in this field are ordered (i.e. sequence matters).
 
 
-## Position
+### Position
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple Int
 
->	**Description**: The ordinal position of the data field within its containing data structure.
+>	**Description**: The ordinal position: of a data field within its containing data structure, or of a data value among an element's processing variables or a parent value's embedded values (0 means unset).
 
 >	**Default Value**: 0
 
 
-## Precision
+### Precision
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple Int
@@ -293,15 +155,17 @@
 >	**Description**: The number of significant digits after the decimal point for numeric fields.
 
 
-## Sort Order
+### Sort Order
 >	**Input Required**: False
 
->	**Attribute Type**: Simple
+>	**Attribute Type**: Valid Value
 
->	**Description**: The sort order for values in this field. Valid values from DataItemSortOrder enum: UNKNOWN, UNSORTED, ASCENDING, DESCENDING, OTHER.
+>	**Description**: The sort order of the values stored in this data field (DataItemSortOrder enum).
+
+>	**Valid Values**: ASCENDING,DESCENDING,UNSORTED
 
 
-## Units
+### Units
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -309,7 +173,7 @@
 >	**Description**: The unit of measure for numeric values in this field or specification (e.g. metres, kg, USD).
 
 
-## Journal Entry
+### Journal Entry
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -317,7 +181,7 @@
 >	**Description**: A text entry into a journal.
 
 
-## Category
+### Category
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -327,7 +191,7 @@
 >	**Alternative Labels**: Category Name
 
 
-## Description
+### Description
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -335,7 +199,15 @@
 >	**Description**: A description.
 
 
-## Qualified Name
+### Legal
+>	**Input Required**: False
+
+>	**Attribute Type**: Simple
+
+>	**Description**: Copyright and/or license information for the element or associated resource.
+
+
+### Qualified Name
 >	**Input Required**: False
 
 >	**Attribute Type**: QN
@@ -343,7 +215,7 @@
 >	**Description**: The unique, text name of an element.
 
 
-## Content Status
+### Content Status
 >	**Input Required**: False
 
 >	**Attribute Type**: Valid Value
@@ -355,7 +227,7 @@
 >	**Default Value**: ACTIVE
 
 
-## Aliases
+### Aliases
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
@@ -365,17 +237,7 @@
 >	**Alternative Labels**: Alias
 
 
-## Aliases
->	**Input Required**: False
-
->	**Attribute Type**: Simple List
-
->	**Description**: Alternative names for this  field, used in different systems or contexts.
-
->	**Alternative Labels**: Alias
-
-
-## Search Keywords
+### Search Keywords
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
@@ -383,7 +245,15 @@
 >	**Description**: A list of search keywords.
 
 
-## GUID
+### Zone Membership
+>	**Input Required**: False
+
+>	**Attribute Type**: Simple List
+
+>	**Description**: Zones scope visibility of elements to different users.
+
+
+### GUID
 >	**Input Required**: False
 
 >	**Attribute Type**: GUID
@@ -393,7 +263,7 @@
 >	**Alternative Labels**: guid; Guid
 
 
-## URL
+### URL
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -401,7 +271,7 @@
 >	**Description**: URL for further information.
 
 
-## Version Identifier
+### Version Identifier
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -413,7 +283,7 @@
 >	**Default Value**: 1.0
 
 
-## Authors
+### Authors
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
@@ -421,7 +291,35 @@
 >	**Description**: The authors.
 
 
-## Effective From
+### Coverage Category
+>	**Input Required**: False
+
+>	**Attribute Type**: Valid Value
+
+>	**Description**: How the values of the linked data field cover the domain of possible values (CoverageCategory enum).
+
+>	**Valid Values**: UNKNOWN,UNIQUE_IDENTIFIER,IDENTIFIER,CORE_DETAIL,EXTENDED_DETAIL
+
+
+### Is Partition Key
+>	**Input Required**: False
+
+>	**Attribute Type**: Bool
+
+>	**Description**: If true, this data field is part of the partition key for the data it describes.
+
+>	**Default Value**: false
+
+
+### Partition Key Position
+>	**Input Required**: False
+
+>	**Attribute Type**: Simple Int
+
+>	**Description**: Position of this data field within the partition key (starting at 1). Only meaningful when Is Partition Key is true.
+
+
+### Effective From
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -429,7 +327,7 @@
 >	**Description**: The beginning of when an element is viewable.
 
 
-## Effective Time
+### Effective Time
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -437,7 +335,7 @@
 >	**Description**: The time at which an element must be effective in order to be returned by the request.
 
 
-## Effective To
+### Effective To
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -445,7 +343,7 @@
 >	**Description**: The ending time at which an element is visible.
 
 
-## External Source GUID
+### External Source GUID
 >	**Input Required**: False
 
 >	**Attribute Type**: GUID
@@ -453,7 +351,7 @@
 >	**Description**: The unique identifier of an external source.
 
 
-## External Source Name
+### External Source Name
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -461,7 +359,7 @@
 >	**Description**: The name of an external source
 
 
-## For Duplicate Processing
+### For Duplicate Processing
 >	**Input Required**: False
 
 >	**Attribute Type**: Bool
@@ -469,7 +367,7 @@
 >	**Description**: Flag indicating if the request is to support duplicate processing.
 
 
-## For Lineage
+### For Lineage
 >	**Input Required**: False
 
 >	**Attribute Type**: Bool
@@ -477,7 +375,7 @@
 >	**Description**: Flag indicating if the request is to support lineage.
 
 
-## Request ID
+### Request ID
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -485,7 +383,7 @@
 >	**Description**: A user provided or system generated request id for a conversation.
 
 
-## Anchor ID
+### Anchor ID
 >	**Input Required**: False
 
 >	**Attribute Type**: Reference Name
@@ -493,7 +391,7 @@
 >	**Description**: Name of the anchoring element.
 
 
-## Anchor Scope ID
+### Anchor Scope ID
 >	**Input Required**: False
 
 >	**Attribute Type**: Reference Name
@@ -503,7 +401,7 @@
 >	**Alternative Labels**: Anchor Scope
 
 
-## Glossary Term
+### Glossary Term
 >	**Input Required**: False
 
 >	**Attribute Type**: Reference Name
@@ -513,7 +411,7 @@
 >	**Alternative Labels**: Term
 
 
-## Is Own Anchor
+### Is Own Anchor
 >	**Input Required**: False
 
 >	**Attribute Type**: Bool
@@ -525,7 +423,7 @@
 >	**Default Value**: true
 
 
-## Merge Update
+### Merge Update
 >	**Input Required**: False
 
 >	**Attribute Type**: Bool
@@ -537,7 +435,7 @@
 >	**Default Value**: true
 
 
-## Parent at End1
+### Parent at End1
 >	**Input Required**: False
 
 >	**Attribute Type**: Bool
@@ -547,7 +445,7 @@
 >	**Default Value**: true
 
 
-## Parent ID
+### Parent ID
 >	**Input Required**: False
 
 >	**Attribute Type**: Reference Name
@@ -557,15 +455,19 @@
 >	**Alternative Labels**: Parent;
 
 
-## Parent Relationship Attributes
+### Parent Relationship Attributes
 >	**Input Required**: False
 
 >	**Attribute Type**: Dictionary
 
 >	**Description**: A dictionary of relationship attributes to establish the parent relationship.
 
+>	| Parameter Name | Parameter Value |
+>	|---|---|
+>	| example_key | example_value |
 
-## Parent Relationship Type Name
+
+### Parent Relationship Type Name
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -573,43 +475,31 @@
 >	**Description**: The type of parent relationship.
 
 
-## Status
+### Status
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
 
 >	**Description**: Repository or element header status for an element.
 
+>	**Valid Values**: ACTIVE; DELETED; INVALID; OTHER; UNKNOWN
+
 >	**Default Value**: ACTIVE
 
 
-## Zone Membership
->	**Input Required**: False
-
->	**Attribute Type**: Simple
-
->	**Description**: Zones scope visibility of elements to different users.
-
-
-## Additional Properties
+### Additional Properties
 >	**Input Required**: False
 
 >	**Attribute Type**: Dictionary
 
 >	**Description**: Additional Properties  allow arbitrary properties not defined in the type definitions to be added to any referenceable element.
 
-
-## Class Word Classification
->	**Input Required**: False
-
->	**Attribute Type**: Bool
-
->	**Description**: Classification from 0438. Applied to Referenceable. Marker classification (no attributes) indicating the element is a class word in a naming standard.
-
->	**Default Value**: False
+>	| Parameter Name | Parameter Value |
+>	|---|---|
+>	| example_key | example_value |
 
 
-## Confidence Classification
+### Confidence Classification
 >	**Input Required**: False
 
 >	**Attribute Type**: Valid Value
@@ -619,7 +509,7 @@
 >	**Valid Values**: UNCLASSIFIED,AD_HOC,TRANSACTIONAL,AUTHORITATIVE,DERIVED,OBSOLETE,OTHER
 
 
-## Confidentiality Classification
+### Confidentiality Classification
 >	**Input Required**: False
 
 >	**Attribute Type**: Valid Value
@@ -629,7 +519,7 @@
 >	**Valid Values**: UNCLASSIFIED,INTERNAL,CONFIDENTIAL,SENSITIVE,RESTRICTED,OTHER
 
 
-## Criticality Classification
+### Criticality Classification
 >	**Input Required**: False
 
 >	**Attribute Type**: Valid Value
@@ -639,7 +529,7 @@
 >	**Valid Values**: UNCLASSIFIED,MARGINAL,IMPORTANT,CRITICAL,CATASTROPHIC,OTHER
 
 
-## Identifier
+### Identifier
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -649,7 +539,7 @@
 >	**Alternative Labels**: ID
 
 
-## Impact Classification
+### Impact Classification
 >	**Input Required**: False
 
 >	**Attribute Type**: Valid Value
@@ -659,35 +549,19 @@
 >	**Valid Values**: UNCLASSIFIED,LOW,MEDIUM,HIGH,OTHER
 
 
-## Modifier Classification
->	**Input Required**: False
-
->	**Attribute Type**: Bool
-
->	**Description**: Classification from 0438. Applied to Referenceable. Marker classification (no attributes) indicating the element is a modifier in a naming standard.
-
->	**Default Value**: False
-
-
-## Policy Management Point
+### Policy Management Point
 >	**Input Required**: False
 
 >	**Attribute Type**: Dictionary
 
 >	**Description**: Combined classification from 0435. Applied to Referenceable. Structure: {point_type: str, name: str, description: str}. point_type is one of: PolicyAdministrationPoint, PolicyDecisionPoint, PolicyEnforcementPoint, PolicyInformationPoint, PolicyRetrievalPoint. A Referenceable may have multiple policy management point classifications simultaneously.
 
-
-## Prime Word Classification
->	**Input Required**: False
-
->	**Attribute Type**: Bool
-
->	**Description**: Classification from 0438. Applied to Referenceable. Marker classification (no attributes) indicating the element is a prime word in a naming standard.
-
->	**Default Value**: False
+>	| Parameter Name | Parameter Value |
+>	|---|---|
+>	| example_key | example_value |
 
 
-## Retention Classification
+### Retention Classification
 >	**Input Required**: False
 
 >	**Attribute Type**: Valid Value
@@ -697,7 +571,7 @@
 >	**Valid Values**: UNCLASSIFIED,TEMPORARY,PROJECT_LIFETIME,TEAM_LIFETIME,CONTRACT_LIFETIME,REGULATED_LIFETIME,TIMEBOXED_LIFETIME,OTHER
 
 
-## Security Tags
+### Security Tags
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
@@ -705,7 +579,7 @@
 >	**Description**: Optional security tags for security processing.
 
 
-## User Defined Content Status
+### User Defined Content Status
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -713,7 +587,7 @@
 >	**Description**: A user defined content status = only valid if content status is OTHER.
 
 
-## User Defined Status
+### User Defined Status
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -721,7 +595,7 @@
 >	**Description**: Only valid if  Status is set to OTHER. User defined & managed status values.
 
 
-## Classifications
+### Classifications
 >	**Input Required**: false
 
 >	**Attribute Type**: Named DICT
@@ -730,8 +604,12 @@
 
 >	**Alternative Labels**: classification
 
+>	| Parameter Name | Parameter Value |
+>	|---|---|
+>	| example_key | example_value |
 
-## Anchor Scope Name
+
+### Anchor Scope Name
 >	**Input Required**: False
 
 >	**Attribute Type**: Reference Name
@@ -739,10 +617,16 @@
 >	**Description**: Optional qualified name of an anchor scope.
 
 
-## Supplementary Properties
+### Supplementary Properties
 >	**Input Required**: False
 
 >	**Attribute Type**: Named DICT
 
 >	**Description**: Provide supplementary information to the element using the structure of a glossary term
 
+>	| Parameter Name | Parameter Value |
+>	|---|---|
+>	| example_key | example_value |
+
+
+___

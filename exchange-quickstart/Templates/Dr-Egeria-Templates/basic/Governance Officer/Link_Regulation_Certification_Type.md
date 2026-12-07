@@ -1,23 +1,25 @@
-# Link Regulation Certification Type
-> A certification type addressing a specific regulation.
+___
 
-## Certification Type
+## Link Regulation Certification Type
+> Link a regulation certification type to a regulation.
+
+### Certification Type
 >	**Input Required**: True
 
 >	**Attribute Type**: Reference Name
 
->	**Description**: The license type being used for the license.
+>	**Description**: The certification type being used for the certification.
 
 
-## Regulation
+### Regulation
 >	**Input Required**: True
 
 >	**Attribute Type**: Reference Name
 
->	**Description**: The Regulation entity to link to the certification type.
+>	**Description**: The Regulation entity to link to.
 
 
-## Label
+### Label
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -27,7 +29,7 @@
 >	**Alternative Labels**: Wire Label
 
 
-## Journal Entry
+### Journal Entry
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -35,10 +37,12 @@
 >	**Description**: A text entry into a journal.
 
 
-## Description
+### Description
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
 
 >	**Description**: A description.
 
+
+___

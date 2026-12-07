@@ -1,0 +1,241 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright Contributors to the Egeria project
+#
+# DataHub as an optional runtime, to support a DataHub <-> Egeria integration.
+# See README.md in this directory.
+#
+# Derived from DataHub v1.9.1's docker/quickstart/docker-compose.quickstart-profile.yml.
+# Differences:
+#   * No bundled Kafka: DataHub uses shared-infra's egeria-shared-kafka.
+#   * No bundled MySQL: its metadata lives in the `datahub` database on
+#     shared-infra's egeria-shared-postgres (port 5442), created by
+#     compose-configs/shared-infra/docker-entrypoint-initdb.d/init_datahub.sh.
+#   * No separate schema registry: GMS serves its own (SCHEMA_REGISTRY_TYPE=INTERNAL).
+#   * OpenSearch is on a private network and publishes no host port.
+#   * Host ports are 8870 (UI) and 8871 (GMS), bound to 127.0.0.1 only.
+#   * Memory and CPU limits, so it cannot starve the Egeria stacks.
+#   * Telemetry is off.
+#
+# Usage (from this directory, with shared-infra already up and the database
+# created as in README.md):
+#   cp .env.example .env   # then fill in the secrets
+#   docker compose up -d
+#   docker compose down    # keeps the search indexes
+
+# Settings shared by the upgrade job and GMS: storage, search, Kafka, secrets.
+x-datahub-common: &datahub-common
+  # Postgres on shared-infra
+  EBEAN_DATASOURCE_HOST: egeria-shared-postgres:5442
+  EBEAN_DATASOURCE_URL: jdbc:postgresql://egeria-shared-postgres:5442/datahub
+  EBEAN_DATASOURCE_DRIVER: org.postgresql.Driver
+  EBEAN_DATASOURCE_USERNAME: datahub_admin
+  EBEAN_DATASOURCE_PASSWORD: "${DATAHUB_DB_PASSWORD:?set DATAHUB_DB_PASSWORD in .env}"
+  # Search and graph
+  ELASTICSEARCH_HOST: datahub-opensearch
+  ELASTICSEARCH_PORT: "9200"
+  ELASTICSEARCH_PROTOCOL: http
+  ELASTICSEARCH_USE_SSL: "false"
+  ELASTICSEARCH_IMPLEMENTATION: opensearch
+  ELASTICSEARCH_INDEX_BUILDER_MAPPINGS_REINDEX: "true"
+  ELASTICSEARCH_INDEX_BUILDER_SETTINGS_REINDEX: "true"
+  ELASTICSEARCH_INDEX_DOC_IDS_SCHEMA_FIELD_HASH_ID_ENABLED: "true"
+  GRAPH_SERVICE_IMPL: elasticsearch
+  # Kafka on shared-infra, with DataHub's built-in schema registry
+  DATAHUB_MESSAGING_TRANSPORT: kafka
+  KAFKA_BOOTSTRAP_SERVER: egeria-shared-kafka:9192
+  SCHEMA_REGISTRY_TYPE: INTERNAL
+  KAFKA_SCHEMAREGISTRY_URL: http://datahub-gms:8080/schema-registry/api/
+  # Secrets
+  DATAHUB_SYSTEM_CLIENT_SECRET: "${DATAHUB_SYSTEM_CLIENT_SECRET:?set DATAHUB_SYSTEM_CLIENT_SECRET in .env}"
+  DATAHUB_TOKEN_SERVICE_SIGNING_KEY: "${DATAHUB_TOKEN_SERVICE_SIGNING_KEY:?set DATAHUB_TOKEN_SERVICE_SIGNING_KEY in .env}"
+  DATAHUB_TOKEN_SERVICE_SALT: "${DATAHUB_TOKEN_SERVICE_SALT:?set DATAHUB_TOKEN_SERVICE_SALT in .env}"
+  # Everything else, as in the upstream quickstart
+  DATAHUB_BASE_PATH: /
+  DATAHUB_GMS_BASE_PATH: /
+  DATAHUB_TELEMETRY_ENABLED: "false"
+  ENTITY_REGISTRY_CONFIG_PATH: /datahub/datahub-gms/resources/entity-registry.yml
+  ENTITY_VERSIONING_ENABLED: "true"
+  ZDU_STAGE_10: "true"
+  ZDU_STAGE_20: "true"
+
+x-logging: &logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  # Search and graph indexes.
+  datahub-opensearch:
+    image: opensearchproject/opensearch:2.19.3
+    container_name: egeria-optional-datahub-opensearch
+    restart: unless-stopped
+    mem_limit: 2g
+    cpus: 2
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms768m -Xmx1024m
+      # The default thresholds are percentages of the whole disk (read-only at
+      # 95% used), which on a large, mostly full Docker disk trips while many GB
+      # are still free. Use free space instead.
+      cluster.routing.allocation.disk.watermark.low: 10gb
+      cluster.routing.allocation.disk.watermark.high: 7gb
+      cluster.routing.allocation.disk.watermark.flood_stage: 5gb
+    volumes:
+      - datahub-opensearch-data:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sS --fail 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=0s'"]
+      interval: 10s
+      timeout: 15s
+      retries: 20
+      start_period: 60s
+    logging: *logging
+    networks:
+      - datahub_internal
+
+  # One-shot job: creates the tables, Kafka topics and search indexes, and
+  # upgrades them after a version change. GMS and the UI wait for it.
+  datahub-system-update:
+    image: "acryldata/datahub-upgrade:${DATAHUB_VERSION:-v1.9.1}"
+    container_name: egeria-optional-datahub-system-update
+    restart: "no"
+    command: ["-u", "SystemUpdate"]
+    mem_limit: 2g
+    cpus: 2
+    environment:
+      <<: *datahub-common
+      JAVA_OPTS: -Xms512m -Xmx1g
+      DATAHUB_GMS_HOST: datahub-gms
+      DATAHUB_GMS_PORT: "8080"
+      # The database and role already exist (README, "Metadata database").
+      DATAHUB_SQL_SETUP_ENABLED: "true"
+      CREATE_DB: "false"
+      CREATE_USER: "false"
+      DATAHUB_PRECREATE_TOPICS: "true"
+      PARTITIONS: "1" # The shared Kafka is a single broker
+      SCHEMA_REGISTRY_SYSTEM_UPDATE: "true"
+      SPRING_KAFKA_PROPERTIES_AUTO_REGISTER_SCHEMAS: "true"
+      SPRING_KAFKA_PROPERTIES_USE_LATEST_VERSION: "true"
+      USE_CONFLUENT_SCHEMA_REGISTRY: "false"
+      BACKFILL_BROWSE_PATHS_V2: "true"
+      REPROCESS_DEFAULT_BROWSE_PATHS_V2: "false"
+    depends_on:
+      datahub-opensearch:
+        condition: service_healthy
+    logging: *logging
+    networks:
+      - datahub_internal
+      - egeria_network
+
+  # The metadata service (REST and GraphQL), with its Kafka consumers inside it.
+  datahub-gms:
+    image: "acryldata/datahub-gms:${DATAHUB_VERSION:-v1.9.1}"
+    container_name: egeria-optional-datahub-gms
+    hostname: datahub-gms
+    restart: unless-stopped
+    mem_limit: 3g
+    cpus: 3
+    environment:
+      <<: *datahub-common
+      JAVA_OPTS: -Xms1g -Xmx1g
+      MAE_CONSUMER_ENABLED: "true"
+      MCE_CONSUMER_ENABLED: "true"
+      PE_CONSUMER_ENABLED: "true"
+      ENTITY_SERVICE_ENABLE_RETENTION: "true"
+      GRAPH_SERVICE_DIFF_MODE_ENABLED: "true"
+      UI_INGESTION_ENABLED: "true"
+      METADATA_SERVICE_AUTH_ENABLED: "${DATAHUB_AUTH_ENABLED:-false}"
+    ports:
+      - "127.0.0.1:${DATAHUB_GMS_HOST_PORT:-8871}:8080"
+    depends_on:
+      datahub-system-update:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sS --fail http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+    logging: *logging
+    networks:
+      - datahub_internal
+      - egeria_network # Integrations on this network use http://datahub-gms:8080
+
+  # The web UI.
+  datahub-frontend:
+    image: "acryldata/datahub-frontend-react:${DATAHUB_VERSION:-v1.9.1}"
+    container_name: egeria-optional-datahub-frontend
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1
+    environment:
+      DATAHUB_APP_VERSION: "${DATAHUB_VERSION:-v1.9.1}"
+      DATAHUB_GMS_HOST: datahub-gms
+      DATAHUB_GMS_PORT: "8080"
+      DATAHUB_BASE_PATH: /
+      DATAHUB_GMS_BASE_PATH: /
+      PLAY_HTTP_CONTEXT: /
+      DATAHUB_PLAY_MEM_BUFFER_SIZE: 10MB
+      DATAHUB_SECRET: "${DATAHUB_SECRET:?set DATAHUB_SECRET in .env}"
+      DATAHUB_SYSTEM_CLIENT_SECRET: "${DATAHUB_SYSTEM_CLIENT_SECRET:?set DATAHUB_SYSTEM_CLIENT_SECRET in .env}"
+      METADATA_SERVICE_AUTH_ENABLED: "${DATAHUB_AUTH_ENABLED:-false}"
+      DATAHUB_TRACKING_TOPIC: DataHubUsageEvent_v1
+      KAFKA_BOOTSTRAP_SERVER: egeria-shared-kafka:9192
+      ELASTIC_CLIENT_HOST: datahub-opensearch
+      ELASTIC_CLIENT_PORT: "9200"
+      JAVA_OPTS: >-
+        -Xms512m -Xmx512m -Dhttp.port=9002
+        -Dconfig.file=datahub-frontend/conf/application.conf
+        -Djava.security.auth.login.config=datahub-frontend/conf/jaas.conf
+        -Dlogback.configurationFile=datahub-frontend/conf/logback.xml
+        -Dlogback.debug=false -Dpidfile.path=/dev/null
+    ports:
+      - "127.0.0.1:${DATAHUB_UI_HOST_PORT:-8870}:9002"
+    depends_on:
+      datahub-system-update:
+        condition: service_completed_successfully
+    logging: *logging
+    networks:
+      - datahub_internal
+      - egeria_network
+
+  # Optional: runs ingestions started from the UI. Not needed to push metadata
+  # to GMS from outside. Start with: docker compose --profile actions up -d
+  datahub-actions:
+    image: "acryldata/datahub-actions:${DATAHUB_VERSION:-v1.9.1}-slim"
+    container_name: egeria-optional-datahub-actions
+    profiles: ["actions"]
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1
+    environment:
+      ACTIONS_CONFIG: ""
+      ACTIONS_EXTRA_PACKAGES: ""
+      DATAHUB_GMS_HOST: datahub-gms
+      DATAHUB_GMS_PORT: "8080"
+      DATAHUB_GMS_PROTOCOL: http
+      DATAHUB_SYSTEM_CLIENT_ID: __datahub_system
+      DATAHUB_SYSTEM_CLIENT_SECRET: "${DATAHUB_SYSTEM_CLIENT_SECRET:?set DATAHUB_SYSTEM_CLIENT_SECRET in .env}"
+      KAFKA_BOOTSTRAP_SERVER: egeria-shared-kafka:9192
+      KAFKA_PROPERTIES_SECURITY_PROTOCOL: PLAINTEXT
+      SCHEMA_REGISTRY_URL: http://datahub-gms:8080/schema-registry/api/
+      METADATA_AUDIT_EVENT_NAME: MetadataAuditEvent_v4
+      METADATA_CHANGE_LOG_VERSIONED_TOPIC_NAME: MetadataChangeLog_Versioned_v1
+    depends_on:
+      datahub-gms:
+        condition: service_healthy
+    logging: *logging
+    networks:
+      - datahub_internal
+      - egeria_network
+
+volumes:
+  datahub-opensearch-data:
+
+networks:
+  datahub_internal:
+  egeria_network:
+    name: egeria_network
+    external: true

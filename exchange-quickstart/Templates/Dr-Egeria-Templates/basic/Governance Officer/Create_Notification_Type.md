@@ -1,7 +1,9 @@
-# Create Notification Type
+___
+
+## Create Notification Type
 > A NotificationType defines a type of notification that can be sent as a governance control.
 
-## Display Name
+### Display Name
 >	**Input Required**: True
 
 >	**Attribute Type**: Simple
@@ -11,19 +13,19 @@
 >	**Alternative Labels**: "Term Name"
 
 
-## Domain Identifier
+### Domain Identifier
 >	**Input Required**: False
 
->	**Attribute Type**: Enum
+>	**Attribute Type**: Valid Value
 
->	**Description**: String representing the governance domain. All domains is ALL
+>	**Description**: The governance domain, looked up from the domainIdentifier valid value set (deployments may extend this set without rebuilding Egeria). All domains is "All Domains". Accepts either the current display name or a preferred-value integer; old-style ALL_CAPS enum names (e.g. IT_INFRASTRUCTURE) are still accepted for backward compatibility.
 
->	**Valid Values**: ALL,DATA,PRIVACY,SECURITY,IT_INFRASTRUCTURE,SOFTWARE_DEVELOPMENT,CORPORATE,ASSET_MANAGEMENT,OTHER
+>	**Valid Values**: All Domains,Data,Privacy,Security,IT Infrastructure,Software Development,Corporate,Asset Management,Other
 
->	**Default Value**: ALL
+>	**Default Value**: All Domains
 
 
-## Implications
+### Implications
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
@@ -31,7 +33,7 @@
 >	**Description**: List of implications.
 
 
-## Importance
+### Importance
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -39,7 +41,7 @@
 >	**Description**: Importance of the definition.
 
 
-## Outcomes
+### Outcomes
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
@@ -47,7 +49,7 @@
 >	**Description**: List of desired outcomes.
 
 
-## Results
+### Results
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
@@ -55,7 +57,7 @@
 >	**Description**: A list of expected results.
 
 
-## Summary
+### Summary
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -63,7 +65,7 @@
 >	**Description**: A short summary of the element's meaning or purpose.
 
 
-## Usage
+### Usage
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -71,7 +73,7 @@
 >	**Description**: The usage guidance for this element — how it is intended to be used in context.
 
 
-## Implementation Description
+### Implementation Description
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -81,7 +83,7 @@
 >	**Alternative Labels**: Implementation
 
 
-## Planned Completion Date
+### Planned Completion Date
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -89,7 +91,7 @@
 >	**Description**: Planned project end date as an ISO 8601 string.
 
 
-## Multiple Notifications Permitted
+### Multiple Notifications Permitted
 >	**Input Required**: False
 
 >	**Attribute Type**: Bool
@@ -99,15 +101,7 @@
 >	**Default Value**: True
 
 
-## Next Scheduled Notification
->	**Input Required**: False
-
->	**Attribute Type**: Simple
-
->	**Description**: The date of the next scheduled notification.
-
-
-## Notification Count
+### Notification Count
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple Int
@@ -115,23 +109,7 @@
 >	**Description**: The number of notifications sent so far.
 
 
-## Notification Interval
->	**Input Required**: False
-
->	**Attribute Type**: Simple Int
-
->	**Description**: The interval between scheduled notifications in milliseconds.
-
-
-## Minimum Notification Interval
->	**Input Required**: False
-
->	**Attribute Type**: Simple Int
-
->	**Description**: The minimum interval between notifications in milliseconds.
-
-
-## Planned Start Date
+### Planned Start Date
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -139,7 +117,7 @@
 >	**Description**: Planned project start date as an ISO 8601 string.
 
 
-## Journal Entry
+### Journal Entry
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -147,7 +125,7 @@
 >	**Description**: A text entry into a journal.
 
 
-## Category
+### Category
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -157,7 +135,7 @@
 >	**Alternative Labels**: Category Name
 
 
-## Description
+### Description
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -165,7 +143,15 @@
 >	**Description**: A description.
 
 
-## Qualified Name
+### Legal
+>	**Input Required**: False
+
+>	**Attribute Type**: Simple
+
+>	**Description**: Copyright and/or license information for the element or associated resource.
+
+
+### Qualified Name
 >	**Input Required**: False
 
 >	**Attribute Type**: QN
@@ -173,7 +159,7 @@
 >	**Description**: The unique, text name of an element.
 
 
-## Content Status
+### Content Status
 >	**Input Required**: False
 
 >	**Attribute Type**: Valid Value
@@ -185,7 +171,7 @@
 >	**Default Value**: ACTIVE
 
 
-## Scope
+### Scope
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -193,7 +179,7 @@
 >	**Description**: Scope of the definition or element.
 
 
-## Search Keywords
+### Search Keywords
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
@@ -201,7 +187,15 @@
 >	**Description**: A list of search keywords.
 
 
-## GUID
+### Zone Membership
+>	**Input Required**: False
+
+>	**Attribute Type**: Simple List
+
+>	**Description**: Zones scope visibility of elements to different users.
+
+
+### GUID
 >	**Input Required**: False
 
 >	**Attribute Type**: GUID
@@ -211,7 +205,7 @@
 >	**Alternative Labels**: guid; Guid
 
 
-## URL
+### URL
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -219,7 +213,7 @@
 >	**Description**: URL for further information.
 
 
-## Version Identifier
+### Version Identifier
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -231,10 +225,22 @@
 >	**Default Value**: 1.0
 
 
-## Authors
+### Authors
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
 
 >	**Description**: The authors.
 
+
+### Minimum Notification Interval
+>	**Input Required**: False
+
+>	**Attribute Type**: Simple Int
+
+>	**Description**: Minimum minutes between notifications. For a Notification Type with no monitored resources it is the period between notifications; with monitored resources it throttles how often notifications are sent. For a Subscription Type it is the delivery interval of a PERIODIC subscription and the minimum interval of an ONGOING_UPDATE one. In MINUTES.
+
+>	**Alternative Labels**: Subscription Notification Interval
+
+
+___

@@ -1,15 +1,17 @@
-# Link Data Class Composition
-> Link a child data class to a parent data class. 
+___
 
-## Data Class Child
+## Link Data Class Composition
+> Links a child data class  to a parent data class.
+
+### Data Class Child
 >	**Input Required**: True
 
 >	**Attribute Type**: Reference Name
 
->	**Description**: The data class that specifies the valid values or patterns for this data field (DataValueDefinition relationship).
+>	**Description**: The child data class in a relationship.
 
 
-## Label
+### Label
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -19,15 +21,15 @@
 >	**Alternative Labels**: Wire Label
 
 
-## Data Class
+### Data Class
 >	**Input Required**: False
 
 >	**Attribute Type**: Reference Name
 
->	**Description**: The data class that specifies the valid values or patterns for this data field (DataValueDefinition relationship).
+>	**Description**: A data class. On Create Data Field, the data class that defines the field's values (DataValueDefinition relationship); on Link Data Class Composition, the parent data class.
 
 
-## Journal Entry
+### Journal Entry
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -35,7 +37,7 @@
 >	**Description**: A text entry into a journal.
 
 
-## Description
+### Description
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -43,7 +45,7 @@
 >	**Description**: A description.
 
 
-## Effective From
+### Effective From
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -51,7 +53,7 @@
 >	**Description**: The beginning of when an element is viewable.
 
 
-## Effective Time
+### Effective Time
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -59,7 +61,7 @@
 >	**Description**: The time at which an element must be effective in order to be returned by the request.
 
 
-## Effective To
+### Effective To
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -67,7 +69,7 @@
 >	**Description**: The ending time at which an element is visible.
 
 
-## External Source GUID
+### External Source GUID
 >	**Input Required**: False
 
 >	**Attribute Type**: GUID
@@ -75,7 +77,7 @@
 >	**Description**: The unique identifier of an external source.
 
 
-## External Source Name
+### External Source Name
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -83,7 +85,7 @@
 >	**Description**: The name of an external source
 
 
-## For Duplicate Processing
+### For Duplicate Processing
 >	**Input Required**: False
 
 >	**Attribute Type**: Bool
@@ -91,7 +93,7 @@
 >	**Description**: Flag indicating if the request is to support duplicate processing.
 
 
-## For Lineage
+### For Lineage
 >	**Input Required**: False
 
 >	**Attribute Type**: Bool
@@ -99,7 +101,7 @@
 >	**Description**: Flag indicating if the request is to support lineage.
 
 
-## Request ID
+### Request ID
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -107,7 +109,7 @@
 >	**Description**: A user provided or system generated request id for a conversation.
 
 
-## Anchor Scope IDs
+### Anchor Scope IDs
 >	**Input Required**: False
 
 >	**Attribute Type**: Reference Name List
@@ -115,7 +117,7 @@
 >	**Description**: A list of IDs that are anchor scopes for this element.
 
 
-## Make Anchor
+### Make Anchor
 >	**Input Required**: False
 
 >	**Attribute Type**: Bool
@@ -124,3 +126,5 @@
 
 >	**Default Value**: false
 
+
+___
