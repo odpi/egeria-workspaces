@@ -200,7 +200,7 @@ The Postgres user and password are not values: they are in `egeria-servers.omsec
 |---|---|---|
 | `image.repository` | `docker.io/odpi/egeria-platform` | |
 | `image.tag` | `"6.4-SNAPSHOT"` | |
-| `image.digest` | `sha256:5a8d6a12...000309f` | The reference is `repository:tag@digest`; with an empty digest it is `repository:tag`, with an empty tag `repository@digest`. One of the two is required. |
+| `image.digest` | `sha256:b6bf5bd0...6dda9` | The reference is `repository:tag@digest`; with an empty digest it is `repository:tag`, with an empty tag `repository@digest`. One of the two is required. |
 | `image.pullPolicy` | `IfNotPresent` | |
 
 **Resources, probes, storage and network**
