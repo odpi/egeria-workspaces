@@ -268,6 +268,24 @@ function diagramExpandButton(getSvg, title, opts) {
   return b;
 }
 
+// Mermaid reads a node's @{ shape: …, label: "…" } block as YAML and then as markdown, and Egeria writes
+// names into that label as raw text. A directory layout's name pattern such as run_{n:\d+} is then an unknown
+// YAML escape and the whole diagram fails; markdown would also drop the backslash of \. , the * of *.log and
+// the underscores of __init__.py, and <id> would vanish as a tag. Escape the label so it draws as sent.
+// Only what is rendered changes; "copy" and the shown source stay as Egeria sent them.
+function escapeMermaidShapeLabels(code) {
+  // A literal backslash is four in the source: two after YAML, one after markdown.
+  var slashes = function(s) { return s.replace(/\\/g, '\\\\\\\\'); };
+  return String(code).replace(/(@\{[^"\n]*\blabel:\s*")([\s\S]*?)("\s*\})/g, function(_, open, text, close) {
+    var m = /^([\s\S]*?\*\*)([\s\S]*)(\*\*)$/.exec(text);   // *Type* then the element's **name**
+    if (!m) return open + slashes(text) + close;
+    var name = m[2].replace(/[\\*_]|<(?!br\s*\/?>)/g, function(c) {
+      return c === '\\' ? '\\\\\\\\' : c === '<' ? '&lt;' : '\\\\' + c;
+    });
+    return open + slashes(m[1]) + name + m[3] + close;
+  });
+}
+
 function MermaidDiagram({ code, label }) {
   const ref = React.useRef(null);
   const [errMsg, setErrMsg] = React.useState('');
@@ -281,7 +299,7 @@ function MermaidDiagram({ code, label }) {
     function doRender() {
       try { window.mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'strict' }); } catch(_) {}
       var id = 'mmd' + Math.random().toString(36).slice(2);
-      window.mermaid.render(id, code)
+      window.mermaid.render(id, escapeMermaidShapeLabels(code))
         .then(function(result) {
           if (ref.current) ref.current.innerHTML = result.svg || '';
         })
