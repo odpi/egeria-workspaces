@@ -408,6 +408,32 @@ def test_unread_use_is_not_no_rule():
     assert run_js("dlUseText({useRead:false})") == "How it is used: not read"
 
 
+@pytest.mark.parametrize("ok", [True, False], ids=["answered", "refused"])
+def test_no_credentials_does_not_stay_loading(ok):
+    """No persona and no Connect means creds is null. The hook (used by the tab, a layout's page and the
+    folder card) still asks, and ends on the server's answer or its refusal."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    hook = src[src.index("function _dlFetch("):src.index("function _dlSegments(")]
+    stub = """
+var state, asked = [];
+var React = { useState: function(v) { state = v; return [v, function(n) { state = n; }]; },
+              useEffect: function(f) { f(); } };
+function egeriaFetch(url, creds) {
+  asked.push([url, creds]);
+  return Promise.resolve({ ok: OK, status: OK ? 200 : 401,
+    json: function() { return Promise.resolve(OK ? { state: 'read' } : { detail: 'Sign in' }); } });
+}
+""".replace("OK", "true" if ok else "false")
+    run = "_useDlJson('/api/x', null, 0); setTimeout(function() { console.log(JSON.stringify([asked, state])); }, 0);"
+    out = subprocess.run([node, "-e", stub + hook + run], capture_output=True, text=True, check=True)
+    asked, state = json.loads(out.stdout)
+    assert asked == [["/api/x", None]]
+    assert state == {"loading": False, "data": {"state": "read"} if ok else None, "error": "" if ok else "Sign in"}
+
+
 @pytest.mark.parametrize("base", [MODULE, FRESH], ids=["quickstart", "freshstart"])
 def test_wired_in_both_stacks(base):
     html = (base / "tech-catalog.html").read_text()

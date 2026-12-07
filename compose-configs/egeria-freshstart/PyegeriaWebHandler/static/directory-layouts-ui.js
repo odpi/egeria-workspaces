@@ -131,7 +131,8 @@ function _dlFetch(url, creds) {
 function _useDlJson(url, creds, attempt) {
   var _s = React.useState({ loading: true, data: null, error: '' }), s = _s[0], set = _s[1];
   React.useEffect(function() {
-    if (!url || !creds) return;
+    // creds is null until a persona is chosen or Connect is used: egeriaFetch then lets the server use its
+    // defaults, as the other Catalog views do. Waiting for creds here left "Loading…" on screen for good.
     var cancelled = false;
     set({ loading: true, data: null, error: '' });
     _dlFetch(url, creds)
