@@ -5,13 +5,13 @@ description: >
   command or attribute, regenerate Dr.Egeria templates/help/report specs, run
   refresh_specs, validate_compact_specs, gen_md_cmd_templates, gen_dr_help, or
   gen_report_specs, or sync Dr.Egeria templates and help content across the
-  egeria-python, egeria-workspaces, and egeria-advisor repos. Covers the full
+  egeria-python, egeria-workspaces and trellis repos. Covers the full
   lifecycle: compact-spec edits made directly through the Dr.Egeria Spec
   Editor's local REST API (the sole edit path as of 2026-08-05 - Tinderbox is
   retired, this repo's compact JSON is the system of record, no mirroring/
   re-export step) -> compact command JSON in egeria-python -> refresh_specs
   regeneration -> updating the dr-egeria Glossary -> propagating templates/
-  help files to egeria-workspaces (Egeria Portal) and egeria-advisor. Trigger
+  help files to egeria-workspaces (Egeria Portal) and trellis. Trigger
   this even when the user only describes a desired command change in plain
   language ("I want a new attribute on Create Term", "the Data Designer
   family needs a new command") without naming any of these tools directly.
@@ -50,10 +50,10 @@ templates       help glossary     report specs (FormatSets)        above
 (sample-data/    doc (dr-egeria-   (pyegeria/view/
 templates/)      help-*.md)         base_report_formats.py)
         |             |
-        | mirror-copy | dr_egeria --process
+        | sync script | dr_egeria --process
         v             v  (creates/updates "dr-egeria" Glossary)
   egeria-workspaces   Egeria server
-  egeria-advisor
+  trellis
 ```
 
 Things that make this lifecycle easy to get wrong, learned from the current
@@ -77,30 +77,36 @@ state of the repos (see `references/repo_paths.md` for full history/detail):
    - `egeria-python/pyegeria/http clients/Egeria-api-*.http` — worked example
      REST calls (URL + body shape) for that OMVS, useful for confirming exact
      attribute names/types.
-   - `/Users/dwolfson/localGit/egeria-v6/egeria/open-metadata-implementation`
+   - `~/localGit/Egeria V6/egeria/open-metadata-implementation`
      — the local odpi/egeria core repo; the type-system source of truth for
      valid attributes, relationships, and classifications.
-   - `/Users/dwolfson/localGit/egeria-v6/egeria-advisor/data/repos/egeria-docs/site/docs/reference`
+   - `~/localGit/Egeria V6/egeria-docs/site/docs/reference`
      — a local copy of the Egeria docs reference section, better for
      structural/conceptual questions (what a type means) than for exact API
      shapes.
    - For live interrogation of what's actually deployed on a running Egeria
      server, see `type_system_handler.py` in
-     `egeria-workspaces-fs/compose-configs/egeria-quickstart/PyegeriaWebHandler/`
+     `egeria-workspaces/compose-configs/egeria-quickstart/PyegeriaWebHandler/`
      for how to query the type system directly.
 
-2. **Template propagation must be a mirror, not an additive copy.** The old
-   `egeria-workspaces` checkout's copy went stale for ~6 months because
-   commands were added/renamed upstream and nobody removed the old family
-   folders downstream. Always sync with delete-of-stale-files semantics (the
-   bundled script does this with `rsync --delete`), never just copy new files
-   on top of old ones.
+2. **Stale templates must go, but by review, not by the script.** An old
+   copy once went stale for ~6 months because commands were added or renamed
+   upstream and nobody removed the old files downstream. The sync script
+   lists every destination file that has no template at the release tag
+   (STALE); remove those with `git rm` in the sync branch, after checking
+   that the command really was removed or renamed upstream. The script
+   itself never deletes anything (it used to use `rsync --delete` and
+   `rm -rf`; replaced 2026-12-07).
 
-3. **Two local checkouts of egeria-workspaces exist — use the `-fs` one.**
-   `/Users/dwolfson/localGit/egeria-v6/egeria-workspaces-fs` is the active
-   working copy (same GitHub repo, different clone) and is what the Portal
-   app's `PyegeriaWebHandler` actually reads templates from at runtime. The
-   plain `egeria-workspaces` checkout is stale — don't sync into it.
+3. **Sync into a branch made for it, from a release tag.** egeria-workspaces
+   is at `~/localGit/Egeria V6/egeria-workspaces` and trellis at
+   `~/localGit/Egeria V6/trellis`. Other work is often in progress in those
+   checkouts, so make a branch (or `git worktree add`) from the upstream
+   main of each and point the script at it with `WORKSPACES=` and
+   `TRELLIS=`. The `egeria-workspaces-fs` and `egeria-v6/...` checkouts
+   named in older notes no longer exist. Copy from a pyegeria release tag,
+   not from the egeria-python working tree, so the copy matches a released
+   pyegeria.
 
 4. **Tinderbox is retired — don't tell the user to mirror anything there.**
    `DrEgeria-Specs-<Month>.tbx` was the long-term source of truth for full
@@ -152,7 +158,7 @@ Once the edit is confirmed valid, also run the CLI validator for a second
 confirmation and to match the rest of this skill's existing habits:
 
 ```bash
-cd /Users/dwolfson/localGit/egeria-python
+cd ~/localGit/"Egeria V6"/egeria-python
 source .venv/bin/activate   # or prefix subsequent commands with `uv run`
 validate_compact_specs
 ```
@@ -267,7 +273,7 @@ self-contained. To add coverage for a new change:
 2. Add the new filename to `run_dr_tests.py`'s `TEST_FILES` list. (If this
    folder or script is ever missing — e.g. a fresh clone predating the
    migration — recreate the script from
-   `~/.claude/skills/dr-egeria-command-sync/scripts/run_dr_tests_template.py`.)
+   `.claude/skills/dr-egeria-command-sync/scripts/run_dr_tests_template.py` in egeria-workspaces.)
 3. Run it in validate mode first (the default — no live writes):
    ```bash
    python tests/dr-egeria-command-tests/run_dr_tests.py
@@ -303,26 +309,34 @@ change without committing it.
 
 ## Step 5 — Propagate templates to downstream repos
 
-Run the bundled sync script, which mirrors (not merges) the generated
-`basic`/`advanced` template trees into both downstream repos:
+Once the change is in a pyegeria release, run the bundled sync script with
+that release's tag. It copies `sample-data/templates/{basic,advanced}/` at the
+tag (via `git archive`) into the three copies:
 
 ```bash
-bash ~/.claude/skills/dr-egeria-command-sync/scripts/sync_templates.sh
+WORKSPACES=<egeria-workspaces sync branch> TRELLIS=<trellis sync branch> \
+  bash .claude/skills/dr-egeria-command-sync/scripts/sync_templates.sh v6.3.8
 ```
 
-It prints an `rsync` summary of what was added/changed/removed in each
-destination. Review that output — a large number of deletions is expected the
-first time this runs after a long gap (see the mental-model note above), but
-a large number of deletions on a routine run is worth double-checking with
-the user before treating as normal. It also removes an accidental nested
-`templates/templates/` duplicate directory in `egeria-workspaces-fs` if still
-present (leftover from a past mistaken copy, unrelated to this pipeline).
+(`.claude/skills/...` is relative to the egeria-workspaces checkout; set
+`SKIP_TRELLIS=1` to copy into egeria-workspaces only.)
 
 Destinations (see `references/repo_paths.md` if these ever need to change):
-- `egeria-workspaces-fs/templates/{basic,advanced}/<Family>/` — this is what
-  the Portal app's `PyegeriaWebHandler` reads from at runtime
-- `trellis/config/dr-egeria-templates/{basic,advanced}/` (moved 2026-09-06 from
-  `trellis/packages/egeria-advisor/examples/templates/` — repo-level, not package-level)
+- egeria-workspaces `templates/{basic,advanced}/<Family>/` — what the Portal
+  app's `PyegeriaWebHandler` reads at runtime. Its `README.md` is the
+  workspace's own and is not copied over.
+- egeria-workspaces `exchange-quickstart/Templates/Dr-Egeria-Templates/` — a
+  smaller copy for the exchange quickstart. Only the command families it
+  already carries are updated; a new family is added there by hand, on
+  purpose.
+- trellis `config/dr-egeria-templates/{basic,advanced}/` (moved 2026-09-06 from
+  `packages/egeria-advisor/examples/templates/`). egeria-advisor's
+  `command_keyword_index.py`, `dre_templates.py` and `agents/tools.py` read
+  it; run `packages/egeria-advisor/tests/unit` after the copy.
+
+The script never deletes. It ends with a STALE list (see mental-model point
+2): remove those files with `git rm` in the sync branch once the user agrees.
+Name the tag and its commit in each commit message.
 
 ## Step 6 — Update documentation
 
@@ -346,11 +360,11 @@ future runs don't miss it.
 
 ## Step 7 — Report and hand off for review/commit
 
-Do **not** commit or push in `egeria-workspaces-fs` or `egeria-advisor` as
-part of this skill — those are separate repos with their own review process.
-Instead, summarize for the user:
+Do **not** commit or push in egeria-workspaces or trellis without the
+user's go-ahead — they are separate repos with their own review process.
+Summarize for the user:
 - Which families/commands were added, changed, or removed (from the compact
-  JSON diff and the `rsync` output)
+  JSON diff, the sync branches' `git status` and the script's STALE list)
 - Whether Step 3's processing-code check found a gap, and what was done about it
 - Whether regression tests were added in step 3b, and their validate-mode
   results
