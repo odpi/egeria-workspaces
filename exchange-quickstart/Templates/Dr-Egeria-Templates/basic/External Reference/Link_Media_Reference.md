@@ -1,9 +1,11 @@
-# Link Media Reference
+___
+
+## Link Media Reference
 > Link a related media reference to a referenceable via the MediaReferenceLink relationship.
 >
 >	**Alternative Names**: Referenceable->Media Reference; Media Reference
 
-## Element Name
+### Element Name
 >	**Input Required**: True
 
 >	**Attribute Type**: Reference Name
@@ -13,7 +15,7 @@
 >	**Alternative Labels**: Referenceable
 
 
-## Media Reference
+### Media Reference
 >	**Input Required**: True
 
 >	**Attribute Type**: Reference Name
@@ -21,17 +23,7 @@
 >	**Description**: The related media reference to link to.
 
 
-## Label
->	**Input Required**: False
-
->	**Attribute Type**: Simple
-
->	**Description**: A label used to identify or categorise a relationship link.
-
->	**Alternative Labels**: Wire Label
-
-
-## Media Id
+### Media Id
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -39,7 +31,7 @@
 >	**Description**: An identifier of the media being referenced.
 
 
-## Media Usage
+### Media Usage
 >	**Input Required**: False
 
 >	**Attribute Type**: Valid Value
@@ -49,7 +41,7 @@
 >	**Valid Values**: ICON,THUMBNAIL,ILLUSTRATION,USAGE_GUIDANCE,OTHER
 
 
-## Media Usage Other Id
+### Media Usage Other Id
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -57,18 +49,14 @@
 >	**Description**: An id associated with the media usage when not using a standard valid value.
 
 
-## Journal Entry
+### GUID
 >	**Input Required**: False
 
->	**Attribute Type**: Simple
+>	**Attribute Type**: GUID
 
->	**Description**: A text entry into a journal.
+>	**Description**: A unique identifier - typically of an element in this context.
+
+>	**Alternative Labels**: guid; Guid
 
 
-## Description
->	**Input Required**: False
-
->	**Attribute Type**: Simple
-
->	**Description**: A description.
-
+___

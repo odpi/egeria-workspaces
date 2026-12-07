@@ -1,7 +1,9 @@
-# Create Solution Role
-> Creates or updates a solution role — a collection of responsibilities associated with a solution component.
+___
 
-## Display Name
+## Create Solution Role
+> Creates or updates a solution role — a collection of responsibilities associated with a solution component. Role Domain Identifier and Title are accepted but not stored for solution roles: SolutionActorRoleProperties has neither property, so a value is reported as 'not applied'. They are hidden from the template and still accepted so older documents keep working.
+
+### Display Name
 >	**Input Required**: True
 
 >	**Attribute Type**: Simple
@@ -11,45 +13,7 @@
 >	**Alternative Labels**: "Term Name"
 
 
-## Role Domain Identifier
->	**Input Required**: False
-
->	**Attribute Type**: Enum
-
->	**Description**: String representing the governance domain. All domains is ALL
-
->	**Valid Values**: ALL,DATA,PRIVACY,SECURITY,IT_INFRASTRUCTURE,SOFTWARE_DEVELOPMENT,CORPORATE,ASSET_MANAGEMENT,OTHER
-
->	**Default Value**: ALL
-
-
-## Role Identifier
->	**Input Required**: False
-
->	**Attribute Type**: Simple
-
->	**Description**: A user-assigned identifier for the solution role.
-
-
-## Role Type
->	**Input Required**: False
-
->	**Attribute Type**: Simple
-
->	**Description**: Type of the solution role. Currently must be GovernanceRole.
-
->	**Default Value**: GovernanceRole
-
-
-## Title
->	**Input Required**: False
-
->	**Attribute Type**: Simple
-
->	**Description**: Title of the solution role.
-
-
-## Journal Entry
+### Journal Entry
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -57,7 +21,7 @@
 >	**Description**: A text entry into a journal.
 
 
-## Category
+### Category
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -67,7 +31,7 @@
 >	**Alternative Labels**: Category Name
 
 
-## Description
+### Description
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -75,7 +39,15 @@
 >	**Description**: A description.
 
 
-## Qualified Name
+### Legal
+>	**Input Required**: False
+
+>	**Attribute Type**: Simple
+
+>	**Description**: Copyright and/or license information for the element or associated resource.
+
+
+### Qualified Name
 >	**Input Required**: False
 
 >	**Attribute Type**: QN
@@ -83,7 +55,7 @@
 >	**Description**: The unique, text name of an element.
 
 
-## Content Status
+### Content Status
 >	**Input Required**: False
 
 >	**Attribute Type**: Valid Value
@@ -95,7 +67,7 @@
 >	**Default Value**: ACTIVE
 
 
-## Scope
+### Scope
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -103,7 +75,7 @@
 >	**Description**: Scope of the definition or element.
 
 
-## Search Keywords
+### Search Keywords
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
@@ -111,7 +83,15 @@
 >	**Description**: A list of search keywords.
 
 
-## GUID
+### Zone Membership
+>	**Input Required**: False
+
+>	**Attribute Type**: Simple List
+
+>	**Description**: Zones scope visibility of elements to different users.
+
+
+### GUID
 >	**Input Required**: False
 
 >	**Attribute Type**: GUID
@@ -121,7 +101,7 @@
 >	**Alternative Labels**: guid; Guid
 
 
-## URL
+### URL
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -129,7 +109,7 @@
 >	**Description**: URL for further information.
 
 
-## Version Identifier
+### Version Identifier
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple
@@ -141,10 +121,12 @@
 >	**Default Value**: 1.0
 
 
-## Authors
+### Authors
 >	**Input Required**: False
 
 >	**Attribute Type**: Simple List
 
 >	**Description**: The authors.
 
+
+___
