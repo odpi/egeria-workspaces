@@ -30,7 +30,8 @@ function dlUseText(item) {
   if (!item.useRead) return 'How it is used: not read';
   var kinds = [];
   if (item.shared) kinds.push('Shared through a rule');
-  if (item.private) kinds.push('Private to one folder');
+  // Never "private": a layout linked straight to a folder restricts nobody (governance zones do that).
+  if (item.private) kinds.push(!item.shared && item.folderCount === 1 ? 'This folder only' : 'Linked directly to a folder');
   if (!kinds.length) kinds.push('Not used by a rule or a folder');
   var mode = !item.ruleCount ? 'no rule' : (item.enforcementMode || 'enforcement mode not recorded') +
     (item.ruleCount > 1 ? ' (' + item.ruleCount + ' rules)' : '');

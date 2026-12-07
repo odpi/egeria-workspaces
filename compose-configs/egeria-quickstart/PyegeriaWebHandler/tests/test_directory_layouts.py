@@ -521,6 +521,20 @@ def test_mermaid_diagram_renders_the_escaped_text():
     assert "window.mermaid.render(id, escapeMermaidShapeLabels(code))" in src
 
 
+@pytest.mark.parametrize("shared,direct,folders,kinds", [
+    (False, True, 1, "This folder only"),
+    (False, True, 2, "Linked directly to a folder"),
+    (True, False, 1, "Shared through a rule"),
+    (True, True, 2, "Shared through a rule · Linked directly to a folder"),
+])
+def test_use_labels_never_say_private(shared, direct, folders, kinds):
+    item = {"useRead": True, "shared": shared, "private": direct, "folderCount": folders,
+            "ruleCount": 1 if shared else 0, "enforcementMode": "enforced"}
+    text = run_js(f"dlUseText({json.dumps(item)})")
+    assert text.startswith(kinds + " · " + ("enforced" if shared else "no rule"))
+    assert "private" not in text.lower()
+
+
 @pytest.mark.parametrize("base", [MODULE, FRESH], ids=["quickstart", "freshstart"])
 def test_wired_in_both_stacks(base):
     html = (base / "tech-catalog.html").read_text()
