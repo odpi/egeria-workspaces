@@ -6,6 +6,10 @@
  * egeria-shared-ui.js; shared by quickstart and freshstart. Backend: directory_layout_handler.py.
  *
  * No annotation GUID is kept or shown: Egeria may merge and delete annotations (odpi/egeria#9499).
+ *
+ * View ↗ (slice 1b) follows the Portal's convention: the button resolves an element's type to the pane that shows it
+ * (tech-catalog.html `_resolveTypeToNav`, passed in as `resolveNav`) and opens it through `onNavigate`, deep-linked by
+ * GUID. A type no pane shows gets the button disabled, with the reason as its tooltip, never hidden.
  * The part between dl-words:begin and dl-words:end runs under node in tests: keep it free of hooks. */
 
 /* dl-words:begin */
@@ -88,6 +92,79 @@ function dlDatesText(x) {
     ', by ' + (x.producer || 'engine not known') + '.';
 }
 
+// View ↗: where an element opens, or why it can't. `nav` is what _resolveTypeToNav gave (null for none).
+var DL_NO_PANE = { FileFolder: 'No pane shows folders yet', DataFolder: 'No pane shows folders yet',
+  DirectorySchemaType: 'No pane shows directory layouts yet' };
+function dlViewTarget(item, nav, canNavigate) {
+  if (!item || !item.guid) return { enabled: false, reason: 'This element has no GUID to open' };
+  if (!nav) return { enabled: false, reason: DL_NO_PANE[item.typeName] || ('No pane shows a ' + (item.typeName || 'element') + ' yet') };
+  if (!canNavigate) return { enabled: false, reason: 'Opening another pane is not available here' };
+  var target = { guid: item.guid, displayName: item.displayName || item.qualifiedName || item.guid };
+  for (var k in nav) target[k] = nav[k];
+  return { enabled: true, reason: 'Open ' + target.displayName + ' in its own pane', target: target };
+}
+
+// One rule detail's words when it has no value: never blank, never zero.
+function dlAbsentText(detail) {
+  if (!detail || detail.state === 'not-read') return 'couldn’t read';
+  if (detail.state === 'not-recorded') return 'not recorded';
+  return null;
+}
+
+// "Latest check of a folder: …", or "not checked yet": Egeria keeps no record of a rule's own runs.
+function dlLastCheckText(totals) {
+  if (!totals) return 'Latest check of a folder: couldn’t read';
+  if (totals.lastCheck) return 'Latest check of a folder: ' + dlDate(totals.lastCheck);
+  return totals.following ? 'Not checked yet: no folder following this layout has a dated check.'
+    : 'Not checked yet: no folder follows this layout.';
+}
+
+// The totals across folders, each a count that leads to its list (`filter` names the rows it shows; `count` is how
+// many rows that is, and a count of 0 is plain text, not a button). Conform and violations are shown only once a
+// folder has been checked: before that their zeros would not be measured ones.
+function dlTotalsParts(t) {
+  if (!t) return [];
+  var n = function(x, one, many) { return x + ' ' + (x === 1 ? one : many); };
+  var parts = [{ key: 'following', filter: 'all', count: t.following, words: n(t.following, 'folder follows it', 'folders follow it') }];
+  if (!t.following) return parts;
+  if (t.checked) {
+    parts.push({ key: 'conforming', filter: 'conforming', count: t.conforming, words: n(t.conforming, 'conforms', 'conform') });
+    parts.push({ key: 'violations', filter: 'violations', count: t.withViolations,
+      words: n(t.violations, 'violation', 'violations') + ' in all, in ' + n(t.withViolations, 'folder', 'folders') });
+  } else {
+    parts.push({ key: 'noneChecked', filter: null, count: 0, words: 'none checked yet' });
+  }
+  if (t.violationsNotRecorded) parts.push({ key: 'unrecorded', filter: 'unrecorded', count: t.violationsNotRecorded,
+    words: n(t.violationsNotRecorded, 'folder’s', 'folders’') + ' violations not recorded' });
+  if (t.notChecked && t.checked) parts.push({ key: 'notChecked', filter: 'notChecked', count: t.notChecked,
+    words: n(t.notChecked, 'not checked yet', 'not checked yet') });
+  if (t.notPlaced) parts.push({ key: 'notPlaced', filter: 'notPlaced', count: t.notPlaced,
+    words: n(t.notPlaced, 'whose latest result is not known', 'whose latest result is not known') });
+  if (t.notRead) parts.push({ key: 'notRead', filter: 'notRead', count: t.notRead, words: n(t.notRead, 'not read', 'not read') });
+  return parts;
+}
+
+// Which folder rows a totals filter shows.
+function dlFolderInFilter(f, filter) {
+  var fi = (f && f.findings) || {};
+  var checked = fi.status === 'checked', n = fi.violationCount;
+  return { all: true, conforming: checked && n === 0, violations: checked && typeof n === 'number' && n > 0,
+    unrecorded: checked && typeof n !== 'number', notChecked: fi.status === 'not-checked' || fi.status === 'no-layout',
+    notPlaced: fi.status === 'order-not-known' || fi.status === 'unreadable',
+    notRead: !fi.status || fi.status === 'not-read' }[filter || 'all'];
+}
+
+// Violations over time for one folder row: against the check before the latest, where one exists.
+function dlTrendText(findings) {
+  var fi = findings || {}, before = (fi.earlier || [])[0];
+  if (fi.status !== 'checked' || typeof fi.violationCount !== 'number' || !before) return '';
+  if (typeof before.violationCount !== 'number') return 'earlier count not recorded';
+  var d = fi.violationCount - before.violationCount;
+  var how = d < 0 ? 'down from ' : d > 0 ? 'up from ' : 'the same as ';
+  return how + before.violationCount + ' on ' + dlDate(before.date) +
+    ((fi.earlier || []).length > 1 ? ' (' + fi.earlier.length + ' earlier checks)' : '');
+}
+
 function dlFindingsStatusText(status) {
   return { 'not-checked': DL_NOT_CHECKED,
     'unreadable': 'A conformance result exists but does not say which layout it checked, so it is not shown.',
@@ -122,6 +199,17 @@ function _dlTable(headers, widths, rows) {
         return React.createElement('tr', { key: r.key, onClick: r.onClick, style: r.onClick ? { cursor: 'pointer' } : undefined },
           r.cells.map(function(c, i) { return React.createElement('td', { key: i, style: cell }, c); }));
       }))));
+}
+
+// The Portal's View ↗ button (tech-catalog.html's annotation card), or the same button disabled with its reason.
+function _dlViewButton(item, nav) {
+  var v = dlViewTarget(item, nav.resolveNav ? nav.resolveNav(item.typeName, item.superTypeNames || []) : null, !!nav.onNavigate);
+  return React.createElement('button', {
+    title: v.reason, disabled: !v.enabled, 'data-dl-view': item.typeName || '',
+    onClick: function(e) { e.stopPropagation(); if (v.enabled) nav.onNavigate(v.target); },
+    style: { fontSize: 10, padding: '2px 7px', borderRadius: 4, border: '1px solid rgba(96,165,250,.4)',
+             background: 'rgba(96,165,250,.08)', color: v.enabled ? 'var(--accent)' : 'var(--dim)',
+             cursor: v.enabled ? 'pointer' : 'not-allowed', flexShrink: 0, opacity: v.enabled ? 1 : 0.6 } }, 'View ↗');
 }
 
 function _dlFetch(url, creds) {
@@ -182,7 +270,8 @@ function _dlViolationsTable(rows, openRow, setOpenRow) {
 }
 
 // The folder card. `embedded`: inside a folder's details, where "follows no layout" is a single line.
-function FolderLayoutCard({ folderGuid, creds, embedded }) {
+function FolderLayoutCard({ folderGuid, creds, embedded, onNavigate, resolveNav }) {
+  var nav = { onNavigate: onNavigate, resolveNav: resolveNav };
   var _a = React.useState(0), attempt = _a[0], setAttempt = _a[1];
   var _o = React.useState(''), openRow = _o[0], setOpenRow = _o[1];
   var _h = React.useState(false), showHistory = _h[0], setShowHistory = _h[1];
@@ -198,7 +287,12 @@ function FolderLayoutCard({ folderGuid, creds, embedded }) {
   });
   var history = (f.history || []).length + (f.resolved || []).length + (f.earlierLayouts || []).length;
   return React.createElement('div', { className: 'dl-folder-card', style: { minWidth: 0, overflowWrap: 'anywhere' } },
-    !embedded && React.createElement('div', { style: { fontSize: 16, fontWeight: 700 } }, d.folder.displayName),
+    !embedded && React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+      React.createElement('span', { style: { fontSize: 16, fontWeight: 700 } }, d.folder.displayName), _dlViewButton(d.folder, nav)),
+    // On a folder's own details (embedded), View ↗ leads to its layout on the Directory Layouts tab.
+    embedded && layout && layout.guid && React.createElement('div', { style: { display: 'flex', justifyContent: 'flex-end' } },
+      _dlViewButton({ guid: layout.guid, typeName: 'DirectorySchemaType',
+        displayName: layout.displayName || dlShortName(layout.qualifiedName) }, nav)),
     layout
       ? _dlNote('Follows ' + (layout.displayName || dlShortName(layout.qualifiedName)) + ', bound ' +
           // The folder's own Schema layout takes precedence over a rule's.
@@ -245,10 +339,45 @@ function FolderLayoutCard({ folderGuid, creds, embedded }) {
     _dlNote('Only the findings Egeria returns to you are shown.'));
 }
 
-function _DlLayoutDetail({ guid, creds, attempt }) {
+function _dlLine(label, value) {
+  return React.createElement('div', { style: { fontSize: 12, padding: '2px 0', overflowWrap: 'anywhere' } },
+    React.createElement('span', { style: { color: 'var(--dim)' } }, label + ': '), value);
+}
+
+// What Egeria holds about one rule beyond its name and mode (handler `rule_details`).
+function _dlRuleDetails(r, nav) {
+  var d = r.details || {};
+  var absent = function(x) { return React.createElement('span', { style: { color: 'var(--dim)' } }, dlAbsentText(x)); };
+  var fields = d.fields || {}, extra = d.additionalProperties || {};
+  return React.createElement('div', { 'data-dl-rule-details': r.guid, style: { margin: '4px 0 0 0' } },
+    _dlLine('Puts into effect', dlAbsentText(d.implements) ? absent(d.implements)
+      : React.createElement('span', { style: { display: 'inline-flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
+          d.implements.value.map(function(p) {
+            return React.createElement('span', { key: p.guid, style: { display: 'inline-flex', gap: 4, alignItems: 'center' } },
+              p.displayName, _dlViewButton(p, nav));
+          }))),
+    _dlLine('Owner', dlAbsentText(d.owner) ? absent(d.owner)
+      : d.owner.value.owner + (d.owner.value.ownerType ? ' (' + d.owner.value.ownerType + ')' : '')),
+    // ZoneMembership decides who can see the rule; where it applies is the folders linked with GovernedBy.
+    _dlLine('Visible in zones', dlAbsentText(d.zones) ? absent(d.zones) : d.zones.value.join(', ')),
+    _dlLine('What checks it', (d.checkedBy && d.checkedBy.words) || 'not recorded in Egeria'),
+    fields.state === 'recorded'
+      ? (fields.value || []).map(function(f) { return React.createElement(React.Fragment, { key: f.key }, _dlLine(f.label, f.value)); })
+      : _dlLine('Governance fields', absent(fields)),
+    fields.state === 'recorded' && (fields.notRecorded || []).length > 0 &&
+      _dlLine('Not recorded', fields.notRecorded.join(', ')),
+    _dlLine('Additional properties', dlAbsentText(extra) ? absent(extra)
+      : React.createElement('ul', { style: { margin: '2px 0 0 16px', padding: 0 } }, extra.value.map(function(x) {
+          return React.createElement('li', { key: x.key }, React.createElement('code', null, x.key), ': ' + x.value);
+        }))));
+}
+
+function _DlLayoutDetail({ guid, creds, attempt, onNavigate, resolveNav }) {
+  var nav = { onNavigate: onNavigate, resolveNav: resolveNav };
   var s = _useDlJson('/api/tech-catalog/directory-layouts/' + encodeURIComponent(guid), creds, attempt);
   var _f = React.useState(null), folder = _f[0], setFolder = _f[1];
   var _m = React.useState(false), graph = _m[0], setGraph = _m[1];
+  var _t = React.useState('all'), shownFilter = _t[0], setShownFilter = _t[1];
   if (s.loading) return _dlNote('Loading…');
   if (s.error) return _dlNote('Couldn’t read this layout: ' + s.error, '#f87171');
   var d = s.data;
@@ -256,10 +385,23 @@ function _DlLayoutDetail({ guid, creds, attempt }) {
   var st = d.schemaType;
   if (folder) return React.createElement('div', null,
     React.createElement('button', { onClick: function() { setFolder(null); } }, '← ' + (st.displayName || 'Layout')),
-    React.createElement(FolderLayoutCard, { key: folder, folderGuid: folder, creds: creds }));
+    React.createElement(FolderLayoutCard, { key: folder, folderGuid: folder, creds: creds, onNavigate: onNavigate, resolveNav: resolveNav }));
   return React.createElement('div', { style: { minWidth: 0, overflowWrap: 'anywhere' } },
     React.createElement('div', { style: { fontSize: 18, fontWeight: 700 } }, st.displayName || st.qualifiedName),
     st.description && _dlNote(st.description, 'var(--text)'),
+    // Summary first: how the layout is doing, across all folders, before its structure and rule. Egeria keeps no
+    // record of a rule's own runs, so the latest check is a folder's.
+    _dlNote(dlLastCheckText(d.folderTotals), 'var(--text)'),
+    React.createElement('div', { 'data-dl-totals': '', style: { display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 12 } },
+      dlTotalsParts(d.folderTotals).map(function(p) {
+        if (!p.count || !p.filter) return React.createElement('span', { key: p.key, 'data-dl-total-plain': p.key,
+          style: { fontSize: 12, padding: '1px 6px', color: 'var(--dim)' } }, p.words);
+        var on = shownFilter === p.filter;
+        return React.createElement('button', { key: p.key, 'data-dl-total': p.filter, title: 'Show these folders below',
+          onClick: function() { setShownFilter(on ? 'all' : p.filter); },
+          style: { fontSize: 12, padding: '1px 6px', borderRadius: 4, cursor: 'pointer', background: 'transparent',
+                   border: '1px solid ' + (on ? 'var(--accent)' : 'var(--border)'), color: on ? 'var(--accent)' : 'var(--text)' } }, p.words);
+      })),
     React.createElement('div', { style: _DL_HDR }, 'Expected structure'),
     d.mermaidGraph && React.createElement('button', { onClick: function() { setGraph(!graph); } }, graph ? 'Show the tree' : 'Show the graph'),
     graph ? React.createElement(MermaidDiagram, { code: d.mermaidGraph, label: 'Directory layout' })
@@ -269,23 +411,33 @@ function _DlLayoutDetail({ guid, creds, attempt }) {
     d.rules.length === 0 ? _dlNote(DL_NO_RULE) : d.rules.map(function(r) {
       return React.createElement('div', { key: r.guid, style: { marginBottom: 8 } },
         React.createElement('div', { style: { fontSize: 13, fontWeight: 600 } }, r.displayName + ' ', _dlBadge(r.enforcementMode || 'mode not recorded')),
-        r.description && _dlNote(r.description), _dlNote(r.modeWords));
+        r.description && _dlNote(r.description), _dlNote(r.modeWords), _dlRuleDetails(r, nav));
     }),
     React.createElement('div', { style: _DL_HDR }, 'Folders following this layout'),
     d.folders.length === 0 ? _dlNote('No folder follows this layout.')
-      : _dlTable(['Folder', 'Bound', 'Conformance', 'Violations'], ['32%', '24%', '22%', '22%'], d.folders.map(function(f) {
-          var cells = dlRowFindings(f.findings), hint = dlRowHint(f.findings);
+      : !d.folders.some(function(f) { return dlFolderInFilter(f, shownFilter); }) ? _dlNote('No folder in this group.')
+      : _dlTable(['Folder', 'Bound', 'Conformance', 'Violations', ''], ['28%', '20%', '18%', '24%', '10%'],
+          d.folders.filter(function(f) { return dlFolderInFilter(f, shownFilter); }).map(function(f) {
+          var cells = dlRowFindings(f.findings), hint = dlRowHint(f.findings), trend = dlTrendText(f.findings);
+          // The row opens the folder's layout card here; View ↗ opens the folder in its own pane.
           return { key: f.guid, onClick: function() { setFolder(f.guid); }, cells: [
-            React.createElement('span', { style: { color: 'var(--accent)' } }, f.displayName),
+            React.createElement('span', { style: { color: 'var(--accent)', textDecoration: 'underline', cursor: 'pointer' },
+              title: 'Show this folder’s layout card here' }, f.displayName),
             f.via === 'Schema' ? 'directly (Schema)' : 'through the rule (GovernedBy)', cells[0],
-            hint ? React.createElement('span', { title: hint }, cells[1]) : cells[1]] };
+            React.createElement('span', null, hint ? React.createElement('span', { title: hint }, cells[1]) : cells[1],
+              trend && React.createElement('div', { style: { fontSize: 11, color: 'var(--dim)' } }, trend)),
+            _dlViewButton(f, nav)] };
         })));
 }
 
-function DirectoryLayoutsView({ creds }) {
+function DirectoryLayoutsView({ creds, navTarget, onNavigate, resolveNav }) {
   var _w = useResizable(320, null, null, 'DirectoryLayoutsView.sideW'), sideW = _w[0], onDivDown = _w[1];
   var _q = React.useState(''), filter = _q[0], setFilter = _q[1];
   var _sel = React.useState(null), selected = _sel[0], setSelected = _sel[1];
+  // A View ↗ from elsewhere (a folder's layout) opens on that layout.
+  React.useEffect(function() {
+    if (navTarget && navTarget.guid && navTarget.tab === 'directory-layouts') setSelected(navTarget.guid);
+  }, [navTarget]);
   var _a = React.useState(0), attempt = _a[0], setAttempt = _a[1];
   var s = _useDlJson('/api/tech-catalog/directory-layouts', creds, attempt);
   var data = s.data;
@@ -315,16 +467,18 @@ function DirectoryLayoutsView({ creds }) {
         }))),
     React.createElement(ResizeDivider, { onMouseDown: onDivDown }),
     React.createElement('div', { className: 'main', style: { minWidth: 0, overflowY: 'auto', padding: '16px 22px' } },
-      selected ? React.createElement(_DlLayoutDetail, { key: selected, guid: selected, creds: creds, attempt: attempt })
+      selected ? React.createElement(_DlLayoutDetail, { key: selected, guid: selected, creds: creds, attempt: attempt,
+          onNavigate: onNavigate, resolveNav: resolveNav })
         : data && data.state !== 'read' ? _dlNote(data.words, '#fbbf24')
         : _dlNote('Select a directory layout to see it.')));
 }
 
 // On a folder's details (Data Stores).
-function FolderLayoutSection({ item, creds }) {
+function FolderLayoutSection({ item, creds, onNavigate, resolveNav }) {
   var types = [item.typeName].concat(item.superTypeNames || []);
   if (types.indexOf('FileFolder') === -1 && types.indexOf('DataFolder') === -1) return null;
   return React.createElement('div', null,
     React.createElement('div', { style: _DL_HDR }, 'Directory layout'),
-    React.createElement(FolderLayoutCard, { key: item.guid, folderGuid: item.guid, creds: creds, embedded: true }));
+    React.createElement(FolderLayoutCard, { key: item.guid, folderGuid: item.guid, creds: creds, embedded: true,
+      onNavigate: onNavigate, resolveNav: resolveNav }));
 }
