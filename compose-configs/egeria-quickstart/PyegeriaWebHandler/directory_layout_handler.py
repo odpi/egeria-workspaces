@@ -7,7 +7,8 @@ LayoutStandardRule, DirectoryStructureAnnotation, PathViolationAnnotation).
 
 Endpoints:
   GET /api/tech-catalog/directory-layouts          -> the layouts, shared and private, with their rule and folder count
-  GET /api/tech-catalog/directory-layouts/{guid}   -> expected structure, rule, folders following it, mermaid graph
+  GET /api/tech-catalog/directory-layouts/{guid}   -> expected structure, rule and its details, folders following it
+                                                      with their totals, mermaid graph
   GET /api/tech-catalog/folders/{guid}/layout      -> the folder card: binding, latest findings, history
 
 Every answer carries `state`: read | needs-6.4 | not-known | not-read, and `words` when it is not "read", so
@@ -19,6 +20,12 @@ reports, and duplicates are merged and deleted. So findings are dated and ordere
 
 The layout reads are pyegeria's (schema_maker, data_discovery, core.directory_layout). A pyegeria without
 them answers "not-read" in words.
+
+Rule details (slice 1b): a LayoutStandardRule's own property is only its enforcementMode. What else is shown comes
+from Egeria's general reads, never guessed: the governance fields it inherits (as written), its additionalProperties,
+the GovernancePolicy that links to it with GovernanceMechanism, and the Ownership and ZoneMembership classifications.
+Nothing in Egeria records which engine checks a rule, so that is said; "when it last ran" is the latest check of a
+folder following the layout, labelled so. Each detail is `recorded`, `not-recorded` or `not-read`, never blank or 0.
 
 Auth: token only (X-Egeria-Token header). No user_id/user_pwd query params; service credentials come from
 env vars, and only when no token is sent.
@@ -142,8 +149,13 @@ def _is_a(el: dict, type_name: str) -> bool:
 
 
 def _brief(el: dict) -> dict:
-    p, guid = e64.props(el), e64.hdr(el).get("guid", "")
-    return {"guid": guid, "typeName": e64.type_name(el), "displayName": e64.display_name(p, guid),
+    """An element as the screen needs it: names, and its type with supertypes, which the screen's View ↗ resolves to
+    the pane that shows it (tech-catalog.html `_resolveTypeToNav`)."""
+    p, h = e64.props(el), e64.hdr(el)
+    guid = h.get("guid", "")
+    return {"guid": guid, "typeName": e64.type_name(el),
+            "superTypeNames": list((h.get("type") or {}).get("superTypeNames") or []),
+            "displayName": e64.display_name(p, guid),
             "qualifiedName": p.get("qualifiedName") or "", "description": p.get("description") or ""}
 
 
@@ -157,6 +169,107 @@ def rule_view(el: dict) -> dict:
              "enforced": "Enforced: each violation also becomes a request for action."}.get(
         mode, "Enforcement mode not recorded." if not mode else f"Enforcement mode {mode!r} is not one this page knows.")
     return {**_brief(el), "enforcementMode": mode, "modeWords": words}
+
+
+# ── Rule details (pure: tested on the real shapes) ────────────────────────────────────────────────────────────
+
+RECORDED, NOT_RECORDED, NOT_READ = "recorded", "not-recorded", "not-read"
+
+#: The governance fields a LayoutStandardRule inherits (GovernanceDefinition, GovernanceControl, Referenceable), in the
+#: order shown, with their labels. Shown as written; the screen lists the ones not recorded by name.
+GOVERNANCE_FIELDS = (("summary", "Summary"), ("scope", "Scope"), ("usage", "Usage"),
+                     ("domainIdentifier", "Domain"), ("importance", "Importance"),
+                     ("implications", "Implications"), ("outcomes", "Outcomes"), ("results", "Results"),
+                     ("implementationDescription", "Implementation"), ("versionIdentifier", "Version"),
+                     ("category", "Category"), ("url", "URL"))
+CHECKED_BY_WORDS = ("Not recorded in Egeria: nothing on a rule names the engine that checks it. The folder survey "
+                    "checks a folder's layout when it runs on that folder.")
+LAST_CHECK_LABEL = "latest check of a folder"
+
+
+def _as_written(value) -> str:
+    if isinstance(value, list):
+        return ", ".join(str(v) for v in value if v not in (None, ""))
+    if isinstance(value, dict):
+        return ", ".join(f"{k}: {v}" for k, v in value.items())
+    return "" if value is None else str(value).strip()
+
+
+def _classification(el: dict, name: str):
+    """The named classification's properties, wherever the 6.x header keeps it (its own key, a list, or the older
+    top-level `classifications`); None when the element doesn't carry it."""
+    found = []
+    for val in e64.hdr(el).values():
+        found.extend(c for c in (val if isinstance(val, list) else [val]) if isinstance(c, dict))
+    found.extend(c for c in (el.get("classifications") or []) if isinstance(c, dict))
+    for c in found:
+        if (c.get("classificationName") or (c.get("type") or {}).get("typeName")) == name:
+            return c.get("classificationProperties") or c.get("properties") or {}
+    return None
+
+
+def _detail(state: str, value=None, **extra) -> dict:
+    return {"state": state, "value": value, **extra}
+
+
+def rule_details(full: Optional[dict], policies) -> dict:
+    """What Egeria holds about one rule beyond its name and mode. `full` is the rule element from the general read
+    (None when it couldn't be read); `policies` the GovernanceMechanism ends (None when they couldn't be read)."""
+    out: dict = {"checkedBy": _detail(NOT_RECORDED, words=CHECKED_BY_WORDS)}
+    if full is None:
+        for k in ("fields", "additionalProperties", "owner", "zones"):
+            out[k] = _detail(NOT_READ)
+    else:
+        p = e64.props(full)
+        fields = [{"key": k, "label": label, "value": _as_written(p.get(k))} for k, label in GOVERNANCE_FIELDS]
+        out["fields"] = _detail(RECORDED, [f for f in fields if f["value"]],
+                                notRecorded=[f["label"] for f in fields if not f["value"]])
+        extra = p.get("additionalProperties")
+        extra = extra if isinstance(extra, dict) else {}
+        out["additionalProperties"] = _detail(RECORDED if extra else NOT_RECORDED,
+                                              [{"key": str(k), "value": _as_written(v)} for k, v in sorted(extra.items())])
+        own = _classification(full, "Ownership")
+        owner = _as_written((own or {}).get("owner"))
+        out["owner"] = _detail(RECORDED, {"owner": owner, "ownerType": (own or {}).get("ownerTypeName") or ""}) \
+            if owner else _detail(NOT_RECORDED)
+        zones = [z for z in ((_classification(full, "ZoneMembership") or {}).get("zoneMembership") or []) if z]
+        out["zones"] = _detail(RECORDED, list(zones)) if zones else _detail(NOT_RECORDED)
+    if policies is None:
+        out["implements"] = _detail(NOT_READ)
+    else:
+        found = [_brief(e) for e in _by_qn(policies)]
+        out["implements"] = _detail(RECORDED, found) if found else _detail(NOT_RECORDED)
+    return out
+
+
+def folder_totals(folders: list) -> dict:
+    """Across the folders following a layout: how many follow it, conform (latest check found no violation), have
+    violations, and the violations in all; and those not checked yet or not read, so no folder is counted as
+    conforming because nothing was known about it. `lastCheck` is the latest check of any of them."""
+    t = {"following": len(folders), "conforming": 0, "withViolations": 0, "violations": 0, "notChecked": 0,
+         "notRead": 0, "violationsNotRecorded": 0, "lastCheck": None, "lastCheckLabel": LAST_CHECK_LABEL}
+    latest = None
+    for f in folders:
+        fi = f.get("findings") or {}
+        status = fi.get("status")
+        if status == "checked":
+            n = fi.get("violationCount")
+            if not isinstance(n, int):
+                t["violationsNotRecorded"] += 1
+            elif n == 0:
+                t["conforming"] += 1
+            else:
+                t["withViolations"] += 1
+                t["violations"] += n
+            when = e64_time(fi.get("lastConfirmed"))
+            if when is not None and (latest is None or when > latest[0]):
+                latest = (when, fi.get("lastConfirmed"))
+        elif status in ("not-checked", "no-layout"):
+            t["notChecked"] += 1
+        else:
+            t["notRead"] += 1
+    t["lastCheck"] = latest[1] if latest else None
+    return t
 
 
 # ── Findings (pure: tested on the real shapes) ───────────────────────────────────────────────────────────
@@ -330,7 +443,8 @@ def build_findings(layout_qn: Optional[str], conformance: list, violations: list
 
     for r, a, _data in ordered[1:]:
         out["history"].append({"date": r["date"], "producer": r["producer"],
-                               "same": a.get("guid") == latest_item[0].get("guid")})
+                               "same": a.get("guid") == latest_item[0].get("guid"),
+                               "violationCount": conformance_view(a, _data)["violationCount"]})
     for a, data, reps in other:
         out["earlierLayouts"].append({**conformance_view(a, data), **_span(reps)})
 
@@ -491,17 +605,39 @@ async def get_directory_layout(guid: str, url: Optional[str] = Query(None), serv
                 logger.warning(f"Directory layouts: findings of folder {folder['guid']} not read: {e}")
                 return {**folder, "findings": {"status": "not-read"}}
             latest = f["latest"] or {}
+            # Violations over time: the checks before the latest, newest first, each with its count.
+            earlier = [{"date": h["date"], "violationCount": h.get("violationCount")} for h in f.get("history") or []]
             return {**folder, "findings": {"status": f["status"], "score": latest.get("score"),
                                            "violationCount": latest.get("violationCount"),
-                                           "lastConfirmed": latest.get("lastConfirmed")}}
+                                           "lastConfirmed": latest.get("lastConfirmed"), "earlier": earlier}}
 
-        folders = await asyncio.gather(*(with_findings(i, f) for i, f in enumerate(use["folders"])))
+        async def details(rule):
+            async def full():
+                try:
+                    return await reader.element(rule["guid"])
+                except Exception as e:  # noqa: BLE001 -- "couldn't read", never "not recorded"
+                    logger.warning(f"Directory layouts: rule {rule['guid']} not read: {e}")
+                    return None
+
+            async def policies():
+                try:   # GovernanceMechanism: end1 the policy, end2 the mechanism (this rule)
+                    return [e for e in await reader.related(rule["guid"], "GovernanceMechanism", 2)]
+                except Exception as e:  # noqa: BLE001
+                    logger.warning(f"Directory layouts: policies of rule {rule['guid']} not read: {e}")
+                    return None
+
+            got_full, got_policies = await asyncio.gather(full(), policies())
+            return {**rule, "details": rule_details(got_full, got_policies)}
+
+        folders, rules = await asyncio.gather(
+            asyncio.gather(*(with_findings(i, f) for i, f in enumerate(use["folders"]))),
+            asyncio.gather(*(details(r) for r in use["rules"])))
         schema_el = await reader.dl.async_retrieve(
             reader.explorer, "schema-maker/schema-types/{schemaTypeGUID}/retrieve", schemaTypeGUID=guid) \
             if not element.get("mermaidGraph") else element
         return {"state": "read", "guid": guid, "schemaType": layout.get("schemaType") or {},
-                "segments": layout.get("segments") or [], "rules": use["rules"], "private": use["private"],
-                "shared": use["shared"], "folders": folders,
+                "segments": layout.get("segments") or [], "rules": list(rules), "private": use["private"],
+                "shared": use["shared"], "folders": list(folders), "folderTotals": folder_totals(list(folders)),
                 "mermaidGraph": (schema_el or {}).get("mermaidGraph") or ""}
     except HTTPException:
         raise

@@ -66,6 +66,7 @@
   "MediaCollection": { "catalogSection": "data-assets", "catalogTab": "data-stores" },
   "DataFolder": { "catalogSection": "data-assets", "catalogTab": "data-stores" },
   "FileFolder": { "catalogSection": "data-assets", "catalogTab": "data-stores" },
+  "DirectorySchemaType": { "catalogSection": "data-assets", "catalogTab": "directory-layouts" },
   "DataObjectStore": { "catalogSection": "data-assets", "catalogTab": "data-stores" },
   "KeyValueStore": { "catalogSection": "data-assets", "catalogTab": "data-stores" },
   "GraphDatabase": { "catalogSection": "data-assets", "catalogTab": "data-stores" },

@@ -589,7 +589,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
 <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
 <script>window.EGERIA_FOR_LINEAGE = true; window.EGERIA_FOR_LINEAGE_VISIBLE = false;  /* shown per-section by App */</script>
 <script src="/static/egeria-shared-ui.js?v=2026-12-06-mmd"></script>
-<script src="/static/directory-layouts-ui.js?v=2026-12-06d"></script>
+<script src="/static/directory-layouts-ui.js?v=2026-12-08a"></script>
 <script src="/static/data-scope-editor.js?v=2026-11-17b"></script>
 <script>
 'use strict';
@@ -2041,7 +2041,7 @@ function AssetDetail({ item, detailLoading, onNavigate, creds, sectionId }) {
     // Sub-panes: Schema and Lineage (lazy-loaded on first open) — moved above
     // Relationships so the specific, structured views aren't buried below the
     // generic flattened relationship dump.
-    item.guid && React.createElement(FolderLayoutSection, { item: item, creds: creds }),
+    item.guid && React.createElement(FolderLayoutSection, { item: item, creds: creds, onNavigate: onNavigate, resolveNav: _resolveTypeToNav }),
 
     item.hasSchema      && React.createElement(SchemaPane,         { guid: item.guid, creds: creds, onNavigate: onNavigate }),
     item.hasLineage     && React.createElement(LineagePane,        { guid: item.guid }),
@@ -4810,7 +4810,7 @@ function SectionView({ sectionId, creds, navTarget, onNavigate, onNavigateToElem
     ),
     currentTab && currentTab.custom
       ? (currentTab.id === 'directory-layouts'
-          ? React.createElement(DirectoryLayoutsView, { key: 'directory-layouts', creds: creds })
+          ? React.createElement(DirectoryLayoutsView, { key: 'directory-layouts', creds: creds, navTarget: navTarget, onNavigate: onNavigate, resolveNav: _resolveTypeToNav })
           : currentTab.id === 'annotations'
           ? React.createElement(AnnotationsTabView, { key: 'annotations', creds: creds, navTarget: navTarget, onNavigate: onNavigate })
           : currentTab.id === 'survey-types'

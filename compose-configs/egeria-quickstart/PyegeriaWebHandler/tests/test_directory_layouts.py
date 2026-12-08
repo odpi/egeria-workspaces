@@ -198,6 +198,7 @@ class Platform:
         self.elements = {FOLDER_GUID: FOLDER_EL, SCHEMA_GUID: SCHEMA_EL}
         self.folder_layout = BINDING
         self.fail_related = False
+        self.fail_relationships, self.fail_elements = set(), set()
 
 
 @pytest.fixture
@@ -206,12 +207,15 @@ def platform(monkeypatch):
 
     class DL:
         async def async_related(self, client, guid, relationship, start_at_end=1):
-            if p.fail_related:
+            if p.fail_related or relationship in p.fail_relationships:
                 raise RuntimeError("links unreadable")
             return p.related.get((guid, relationship), [])
 
         async def async_retrieve(self, client, path, **guids):
-            return p.elements.get(next(iter(guids.values())))
+            guid = next(iter(guids.values()))
+            if guid in p.fail_elements:
+                raise RuntimeError("element unreadable")
+            return p.elements.get(guid)
 
     class Client:
         def __init__(self, **kwargs):
@@ -324,7 +328,7 @@ def test_detail(platform, api):
     assert d["rules"][0]["modeWords"].startswith("Enforced")
     assert d["folders"][0]["via"] == "GovernedBy"
     assert d["folders"][0]["findings"] == {"status": "not-checked", "score": None, "violationCount": None,
-                                           "lastConfirmed": None}
+                                           "lastConfirmed": None, "earlier": []}
 
 
 def test_detail_unknown_guid_is_404(platform, api):
@@ -543,3 +547,134 @@ def test_wired_in_both_stacks(base):
     assert "React.createElement(DirectoryLayoutsView" in html
     assert "React.createElement(FolderLayoutSection" in html
     assert "app.include_router(directory_layout_router)" in (base / "pyegeria_handler.py").read_text()
+
+
+# ── Slice 1b: View ↗ and the rule's details ─────────────────────────────────────────────────────────────────
+
+POLICY_EL = el("policy-1", "GovernancePolicy", ["GovernanceDefinition", "Referenceable"], displayName="Keep runs tidy")
+
+
+def rich_rule():
+    r = copy.deepcopy(RULE_EL)
+    r["properties"].update({"summary": "Each run folder holds its inputs and outputs.", "scope": "trial share",
+                            "importance": "high", "outcomes": ["tidy runs", "findable outputs"],
+                            "additionalProperties": {"ticketQueue": "layouts", "reviewEvery": "90 days"}})
+    r["elementHeader"]["ownership"] = {"classificationName": "Ownership",
+                                       "classificationProperties": {"owner": "Erin Overview", "ownerTypeName": "ActorProfile"}}
+    r["elementHeader"]["zoneMembership"] = {"classificationName": "ZoneMembership",
+                                            "classificationProperties": {"zoneMembership": ["trial", "research"]}}
+    return r
+
+
+def test_rule_details_present(platform, api):
+    platform.elements[RULE_GUID] = rich_rule()
+    platform.related[(RULE_GUID, "GovernanceMechanism")] = [POLICY_EL]
+    d = api.get(f"{LIST}/{SCHEMA_GUID}").json()["rules"][0]["details"]
+    assert d["implements"]["state"] == "recorded"
+    assert [(p["displayName"], p["typeName"], p["superTypeNames"][0]) for p in d["implements"]["value"]] == \
+        [("Keep runs tidy", "GovernancePolicy", "GovernanceDefinition")]          # enough for View ↗ to resolve
+    assert d["owner"] == {"state": "recorded", "value": {"owner": "Erin Overview", "ownerType": "ActorProfile"}}
+    assert d["zones"] == {"state": "recorded", "value": ["trial", "research"]}
+    shown = {f["label"]: f["value"] for f in d["fields"]["value"]}
+    assert shown == {"Summary": "Each run folder holds its inputs and outputs.", "Scope": "trial share",
+                     "Importance": "high", "Outcomes": "tidy runs, findable outputs"}   # as written
+    assert "Usage" in d["fields"]["notRecorded"] and "Scope" not in d["fields"]["notRecorded"]
+    assert d["additionalProperties"]["value"] == [{"key": "reviewEvery", "value": "90 days"},
+                                                  {"key": "ticketQueue", "value": "layouts"}]
+    assert d["checkedBy"]["state"] == "not-recorded" and "Not recorded in Egeria" in d["checkedBy"]["words"]
+
+
+def test_rule_details_missing_say_not_recorded(platform, api):
+    platform.elements[RULE_GUID] = RULE_EL                           # only its name and mode
+    d = api.get(f"{LIST}/{SCHEMA_GUID}").json()["rules"][0]["details"]
+    for key in ("implements", "owner", "zones", "additionalProperties"):
+        assert d[key]["state"] == "not-recorded", key
+    assert d["fields"]["value"] == [] and len(d["fields"]["notRecorded"]) == len(dlh.GOVERNANCE_FIELDS)
+
+
+def test_rule_details_unreadable_say_not_read(platform, api):
+    platform.fail_elements.add(RULE_GUID)
+    platform.fail_relationships.add("GovernanceMechanism")
+    d = api.get(f"{LIST}/{SCHEMA_GUID}").json()["rules"][0]["details"]
+    for key in ("implements", "owner", "zones", "fields", "additionalProperties"):
+        assert d[key]["state"] == "not-read", key                  # couldn't read, never "not recorded"
+    assert d["checkedBy"]["state"] == "not-recorded"
+
+
+def test_not_checked_yet_totals_and_words(platform, api):
+    t = api.get(f"{LIST}/{SCHEMA_GUID}").json()["folderTotals"]
+    assert (t["following"], t["conforming"], t["withViolations"], t["notChecked"], t["lastCheck"]) == (1, 0, 0, 1, None)
+    assert run_js(f"dlLastCheckText({json.dumps(t)})") == \
+        "Not checked yet: no folder following this layout has a dated check."
+    assert run_js("dlLastCheckText({following: 0, lastCheck: null})") == "Not checked yet: no folder follows this layout."
+    assert run_js("dlLastCheckText(null)") == "Latest check of a folder: couldn’t read"
+
+
+def test_folder_totals_count_each_folder_once_and_never_guess():
+    rows = [{"findings": {"status": "checked", "violationCount": 0, "lastConfirmed": "2026-12-06T20:00:00+00:00"}},
+            {"findings": {"status": "checked", "violationCount": 3, "lastConfirmed": "2026-12-08T09:00:00+00:00"}},
+            {"findings": {"status": "checked", "violationCount": 2, "lastConfirmed": "2026-12-07T09:00:00+00:00"}},
+            {"findings": {"status": "checked", "violationCount": None, "lastConfirmed": None}},
+            {"findings": {"status": "not-checked"}}, {"findings": {"status": "not-read"}}]
+    t = dlh.folder_totals(rows)
+    assert (t["following"], t["conforming"], t["withViolations"], t["violations"], t["violationsNotRecorded"],
+            t["notChecked"], t["notRead"]) == (6, 1, 2, 5, 1, 1, 1)
+    assert t["lastCheck"] == "2026-12-08T09:00:00+00:00" and t["lastCheckLabel"] == "latest check of a folder"
+    words = [p["words"] for p in run_js(f"dlTotalsParts({json.dumps(t)})")]
+    assert words == ["6 folders follow it", "1 conforms", "5 violations in all, in 2 folders",
+                     "1 folder’s violations not recorded", "1 not checked yet", "1 not read"]
+    shows = run_js(f"[{json.dumps(rows)}.filter(function(f) {{ return dlFolderInFilter(f, 'violations'); }}).length,"
+                   f" {json.dumps(rows)}.filter(function(f) {{ return dlFolderInFilter(f, 'notRead'); }}).length]")
+    assert shows == [2, 1], "each count leads to its rows"
+
+
+def test_violations_over_time_against_the_check_before():
+    f = {"status": "checked", "violationCount": 2,
+         "earlier": [{"date": "2026-12-07T20:00:00+00:00", "violationCount": 5}, {"date": "2026-12-06T20:00:00+00:00",
+                                                                                   "violationCount": 7}]}
+    assert run_js(f"dlTrendText({json.dumps(f)})") == "down from 5 on 2026-12-07 20:00 UTC (2 earlier checks)"
+    assert run_js("dlTrendText({status:'checked', violationCount:3, earlier:[]})") == ""
+    assert run_js("dlTrendText({status:'checked', violationCount:3, earlier:[{date:null, violationCount:null}]})") == \
+        "earlier count not recorded"
+
+
+def test_history_carries_each_checks_count():
+    older = changed(CONF, "older", violationCount=5)
+    f = dlh.build_findings(LAYOUT_QN, [CONF, older], [], {CONF["guid"]: [R2], "older": [R1]})
+    assert [h["violationCount"] for h in f["history"]] == [5]
+
+
+@pytest.mark.parametrize("item,nav,can,enabled,reason", [
+    ({"guid": "f1", "typeName": "FileFolder", "displayName": "run-7"}, {"section": "data-assets", "tab": "data-stores"},
+     True, True, "Open run-7 in its own pane"),
+    ({"guid": "f1", "typeName": "FileFolder"}, None, True, False, "No pane shows folders yet"),
+    ({"guid": "l1", "typeName": "DirectorySchemaType"}, None, True, False, "No pane shows directory layouts yet"),
+    ({"guid": "f1", "typeName": "FileFolder"}, {"section": "data-assets", "tab": "data-stores"}, False, False,
+     "Opening another pane is not available here"),
+], ids=["folder opens in Data Stores", "no pane for folders", "no pane for layouts", "no navigation here"])
+def test_view_targets(item, nav, can, enabled, reason):
+    v = run_js(f"dlViewTarget({json.dumps(item)}, {json.dumps(nav)}, {json.dumps(can)})")
+    assert (v["enabled"], v["reason"]) == (enabled, reason)
+    if enabled:
+        assert v["target"] == {"guid": "f1", "displayName": "run-7", "section": "data-assets", "tab": "data-stores"}
+
+
+def test_folder_rows_carry_their_type_for_view(platform, api):
+    row = api.get(f"{LIST}/{SCHEMA_GUID}").json()["folders"][0]
+    assert row["typeName"] == "FileFolder" and row["superTypeNames"] == []
+    card = api.get(CARD).json()
+    assert card["folder"]["typeName"] == "FileFolder" and card["layout"]["guid"] == SCHEMA_GUID
+
+
+@pytest.mark.parametrize("base", [MODULE, FRESH], ids=["quickstart", "freshstart"])
+def test_view_wired_in_both_stacks(base):
+    nav = json.loads((base / "static" / "type-nav-map.json").read_text())
+    assert nav["DirectorySchemaType"] == {"catalogSection": "data-assets", "catalogTab": "directory-layouts"}
+    assert nav["FileFolder"]["catalogTab"] == nav["DataFolder"]["catalogTab"] == "data-stores"
+    html = (base / "tech-catalog.html").read_text()
+    assert ("React.createElement(DirectoryLayoutsView, { key: 'directory-layouts', creds: creds, navTarget: navTarget, "
+            "onNavigate: onNavigate, resolveNav: _resolveTypeToNav })") in html
+    assert ("React.createElement(FolderLayoutSection, { item: item, creds: creds, onNavigate: onNavigate, "
+            "resolveNav: _resolveTypeToNav })") in html
+    for f in ("directory_layout_handler.py", "static/directory-layouts-ui.js"):
+        assert (base / f).read_text() == (MODULE / f).read_text(), f
