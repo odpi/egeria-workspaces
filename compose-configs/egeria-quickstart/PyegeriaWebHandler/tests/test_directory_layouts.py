@@ -603,7 +603,11 @@ def test_rule_details_unreadable_say_not_read(platform, api):
 
 def test_not_checked_yet_totals_and_words(platform, api):
     t = api.get(f"{LIST}/{SCHEMA_GUID}").json()["folderTotals"]
-    assert (t["following"], t["conforming"], t["withViolations"], t["notChecked"], t["lastCheck"]) == (1, 0, 0, 1, None)
+    assert (t["following"], t["checked"], t["notChecked"], t["lastCheck"]) == (1, 0, 1, None)
+    # Nothing checked: no unmeasured zeros, and nothing to click that would show an empty list.
+    parts = run_js(f"dlTotalsParts({json.dumps(t)})")
+    assert [p["words"] for p in parts] == ["1 folder follows it", "none checked yet"]
+    assert not any(p["key"] in ("conforming", "violations") for p in parts)
     assert run_js(f"dlLastCheckText({json.dumps(t)})") == \
         "Not checked yet: no folder following this layout has a dated check."
     assert run_js("dlLastCheckText({following: 0, lastCheck: null})") == "Not checked yet: no folder follows this layout."
@@ -615,17 +619,41 @@ def test_folder_totals_count_each_folder_once_and_never_guess():
             {"findings": {"status": "checked", "violationCount": 3, "lastConfirmed": "2026-12-08T09:00:00+00:00"}},
             {"findings": {"status": "checked", "violationCount": 2, "lastConfirmed": "2026-12-07T09:00:00+00:00"}},
             {"findings": {"status": "checked", "violationCount": None, "lastConfirmed": None}},
-            {"findings": {"status": "not-checked"}}, {"findings": {"status": "not-read"}}]
+            {"findings": {"status": "not-checked"}}, {"findings": {"status": "not-read"}},
+            {"findings": {"status": "order-not-known"}}, {"findings": {"status": "unreadable"}}]
     t = dlh.folder_totals(rows)
-    assert (t["following"], t["conforming"], t["withViolations"], t["violations"], t["violationsNotRecorded"],
-            t["notChecked"], t["notRead"]) == (6, 1, 2, 5, 1, 1, 1)
+    assert (t["following"], t["checked"], t["conforming"], t["withViolations"], t["violations"],
+            t["violationsNotRecorded"], t["notChecked"], t["notPlaced"], t["notRead"]) == (8, 4, 1, 2, 5, 1, 1, 2, 1)
     assert t["lastCheck"] == "2026-12-08T09:00:00+00:00" and t["lastCheckLabel"] == "latest check of a folder"
     words = [p["words"] for p in run_js(f"dlTotalsParts({json.dumps(t)})")]
-    assert words == ["6 folders follow it", "1 conforms", "5 violations in all, in 2 folders",
-                     "1 folder’s violations not recorded", "1 not checked yet", "1 not read"]
-    shows = run_js(f"[{json.dumps(rows)}.filter(function(f) {{ return dlFolderInFilter(f, 'violations'); }}).length,"
-                   f" {json.dumps(rows)}.filter(function(f) {{ return dlFolderInFilter(f, 'notRead'); }}).length]")
-    assert shows == [2, 1], "each count leads to its rows"
+    assert words == ["8 folders follow it", "1 conforms", "5 violations in all, in 2 folders",
+                     "1 folder’s violations not recorded", "1 not checked yet", "2 whose latest result is not known",
+                     "1 not read"]
+    parts = run_js(f"dlTotalsParts({json.dumps(t)})")
+    for p in parts:   # each count leads to exactly its rows
+        shown = run_js(f"{json.dumps(rows)}.filter(function(f) {{ return dlFolderInFilter(f, '{p['filter']}'); }}).length")
+        assert shown == p["count"], p["key"]
+
+
+def test_a_zero_count_is_plain_text_not_a_filter():
+    t = dlh.folder_totals([{"findings": {"status": "checked", "violationCount": 2, "lastConfirmed": None}}])
+    zero = [p for p in run_js(f"dlTotalsParts({json.dumps(t)})") if p["count"] == 0]
+    assert [p["key"] for p in zero] == ["conforming"]
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert "if (!p.count || !p.filter) return React.createElement('span'" in src
+    assert "_dlNote('No folder in this group.')" in src
+
+
+def test_summary_comes_before_the_structure_and_the_rule():
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    page = src[src.index("function _DlLayoutDetail("):src.index("function DirectoryLayoutsView(")]
+    assert page.index("dlLastCheckText(d.folderTotals)") < page.index("'Expected structure'") < page.index("'Rule'")
+    assert page.index("dlTotalsParts(d.folderTotals)") < page.index("'Expected structure'")
+
+
+def test_zones_are_labelled_as_visibility_not_scope():
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert "_dlLine('Visible in zones'" in src and "_dlLine('Zones'" not in src
 
 
 def test_violations_over_time_against_the_check_before():
@@ -638,10 +666,17 @@ def test_violations_over_time_against_the_check_before():
         "earlier count not recorded"
 
 
-def test_history_carries_each_checks_count():
+def test_an_earlier_checks_count_is_not_recorded():
+    """Egeria updates one conformance annotation per folder and layout on every survey, so a count read now is
+    today's: an earlier check's count is not recorded rather than shown as the same as now."""
+    same = dlh.build_findings(LAYOUT_QN, [CONF], [], {CONF["guid"]: [R1, R2]})
+    assert [(h["same"], h["violationCount"]) for h in same["history"]] == [(True, None)]
     older = changed(CONF, "older", violationCount=5)
     f = dlh.build_findings(LAYOUT_QN, [CONF, older], [], {CONF["guid"]: [R2], "older": [R1]})
-    assert [h["violationCount"] for h in f["history"]] == [5]
+    assert [h["violationCount"] for h in f["history"]] == [None]
+    row = {"status": "checked", "violationCount": same["latest"]["violationCount"],
+           "earlier": [{"date": h["date"], "violationCount": h["violationCount"]} for h in same["history"]]}
+    assert run_js(f"dlTrendText({json.dumps(row)})") == "earlier count not recorded"
 
 
 @pytest.mark.parametrize("item,nav,can,enabled,reason", [

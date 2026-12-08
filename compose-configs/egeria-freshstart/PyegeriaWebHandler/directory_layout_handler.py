@@ -226,8 +226,8 @@ def rule_details(full: Optional[dict], policies) -> dict:
                                 notRecorded=[f["label"] for f in fields if not f["value"]])
         extra = p.get("additionalProperties")
         extra = extra if isinstance(extra, dict) else {}
-        out["additionalProperties"] = _detail(RECORDED if extra else NOT_RECORDED,
-                                              [{"key": str(k), "value": _as_written(v)} for k, v in sorted(extra.items())])
+        listed = [{"key": str(k), "value": _as_written(v)} for k, v in sorted(extra.items())]
+        out["additionalProperties"] = _detail(RECORDED if extra else NOT_RECORDED, listed)
         own = _classification(full, "Ownership")
         owner = _as_written((own or {}).get("owner"))
         out["owner"] = _detail(RECORDED, {"owner": owner, "ownerType": (own or {}).get("ownerTypeName") or ""}) \
@@ -243,16 +243,19 @@ def rule_details(full: Optional[dict], policies) -> dict:
 
 
 def folder_totals(folders: list) -> dict:
-    """Across the folders following a layout: how many follow it, conform (latest check found no violation), have
-    violations, and the violations in all; and those not checked yet or not read, so no folder is counted as
-    conforming because nothing was known about it. `lastCheck` is the latest check of any of them."""
-    t = {"following": len(folders), "conforming": 0, "withViolations": 0, "violations": 0, "notChecked": 0,
-         "notRead": 0, "violationsNotRecorded": 0, "lastCheck": None, "lastCheckLabel": LAST_CHECK_LABEL}
+    """Across the folders following a layout: how many follow it, were checked, conform (latest check found no
+    violation), have violations, and the violations in all; and those not checked yet, not read, or whose results
+    were read but couldn't be placed (no dated report, or a result that doesn't say its layout), so no folder is
+    counted as conforming because nothing was known about it. `lastCheck` is the latest check of any of them."""
+    t = {"following": len(folders), "checked": 0, "conforming": 0, "withViolations": 0, "violations": 0,
+         "notChecked": 0, "notRead": 0, "notPlaced": 0, "violationsNotRecorded": 0, "lastCheck": None,
+         "lastCheckLabel": LAST_CHECK_LABEL}
     latest = None
     for f in folders:
         fi = f.get("findings") or {}
         status = fi.get("status")
         if status == "checked":
+            t["checked"] += 1
             n = fi.get("violationCount")
             if not isinstance(n, int):
                 t["violationsNotRecorded"] += 1
@@ -266,6 +269,8 @@ def folder_totals(folders: list) -> dict:
                 latest = (when, fi.get("lastConfirmed"))
         elif status in ("not-checked", "no-layout"):
             t["notChecked"] += 1
+        elif status in ("order-not-known", "unreadable"):
+            t["notPlaced"] += 1
         else:
             t["notRead"] += 1
     t["lastCheck"] = latest[1] if latest else None
@@ -441,10 +446,12 @@ def build_findings(layout_qn: Optional[str], conformance: list, violations: list
             out["notes"].append("Which requests for action are current isn't known: no dated survey report "
                                 "could be read.")
 
+    # An earlier check's count is not recorded: Egeria keeps one conformance annotation per folder and layout and
+    # updates it on every survey (AnnotationStore.addAnnotation reuses it), so a count read now is today's, not the
+    # count at that report. Until the annotation is read as it was at the report's date, the count is None.
     for r, a, _data in ordered[1:]:
         out["history"].append({"date": r["date"], "producer": r["producer"],
-                               "same": a.get("guid") == latest_item[0].get("guid"),
-                               "violationCount": conformance_view(a, _data)["violationCount"]})
+                               "same": a.get("guid") == latest_item[0].get("guid"), "violationCount": None})
     for a, data, reps in other:
         out["earlierLayouts"].append({**conformance_view(a, data), **_span(reps)})
 
@@ -605,7 +612,7 @@ async def get_directory_layout(guid: str, url: Optional[str] = Query(None), serv
                 logger.warning(f"Directory layouts: findings of folder {folder['guid']} not read: {e}")
                 return {**folder, "findings": {"status": "not-read"}}
             latest = f["latest"] or {}
-            # Violations over time: the checks before the latest, newest first, each with its count.
+            # Violations over time: the checks before the latest, newest first (their counts are not recorded).
             earlier = [{"date": h["date"], "violationCount": h.get("violationCount")} for h in f.get("history") or []]
             return {**folder, "findings": {"status": f["status"], "score": latest.get("score"),
                                            "violationCount": latest.get("violationCount"),

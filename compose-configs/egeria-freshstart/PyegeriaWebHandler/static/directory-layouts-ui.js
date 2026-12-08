@@ -119,19 +119,28 @@ function dlLastCheckText(totals) {
     : 'Not checked yet: no folder follows this layout.';
 }
 
-// The totals across folders, each a count that leads to its list (`filter` names the rows it shows).
+// The totals across folders, each a count that leads to its list (`filter` names the rows it shows; `count` is how
+// many rows that is, and a count of 0 is plain text, not a button). Conform and violations are shown only once a
+// folder has been checked: before that their zeros would not be measured ones.
 function dlTotalsParts(t) {
   if (!t) return [];
   var n = function(x, one, many) { return x + ' ' + (x === 1 ? one : many); };
-  var parts = [{ key: 'following', filter: 'all', words: n(t.following, 'folder follows it', 'folders follow it') }];
+  var parts = [{ key: 'following', filter: 'all', count: t.following, words: n(t.following, 'folder follows it', 'folders follow it') }];
   if (!t.following) return parts;
-  parts.push({ key: 'conforming', filter: 'conforming', words: n(t.conforming, 'conforms', 'conform') });
-  parts.push({ key: 'violations', filter: 'violations', words: n(t.violations, 'violation', 'violations') + ' in all, in ' +
-    n(t.withViolations, 'folder', 'folders') });
-  if (t.violationsNotRecorded) parts.push({ key: 'unrecorded', filter: 'unrecorded',
+  if (t.checked) {
+    parts.push({ key: 'conforming', filter: 'conforming', count: t.conforming, words: n(t.conforming, 'conforms', 'conform') });
+    parts.push({ key: 'violations', filter: 'violations', count: t.withViolations,
+      words: n(t.violations, 'violation', 'violations') + ' in all, in ' + n(t.withViolations, 'folder', 'folders') });
+  } else {
+    parts.push({ key: 'noneChecked', filter: null, count: 0, words: 'none checked yet' });
+  }
+  if (t.violationsNotRecorded) parts.push({ key: 'unrecorded', filter: 'unrecorded', count: t.violationsNotRecorded,
     words: n(t.violationsNotRecorded, 'folder’s', 'folders’') + ' violations not recorded' });
-  if (t.notChecked) parts.push({ key: 'notChecked', filter: 'notChecked', words: n(t.notChecked, 'not checked yet', 'not checked yet') });
-  if (t.notRead) parts.push({ key: 'notRead', filter: 'notRead', words: n(t.notRead, 'not read', 'not read') });
+  if (t.notChecked && t.checked) parts.push({ key: 'notChecked', filter: 'notChecked', count: t.notChecked,
+    words: n(t.notChecked, 'not checked yet', 'not checked yet') });
+  if (t.notPlaced) parts.push({ key: 'notPlaced', filter: 'notPlaced', count: t.notPlaced,
+    words: n(t.notPlaced, 'whose latest result is not known', 'whose latest result is not known') });
+  if (t.notRead) parts.push({ key: 'notRead', filter: 'notRead', count: t.notRead, words: n(t.notRead, 'not read', 'not read') });
   return parts;
 }
 
@@ -141,7 +150,8 @@ function dlFolderInFilter(f, filter) {
   var checked = fi.status === 'checked', n = fi.violationCount;
   return { all: true, conforming: checked && n === 0, violations: checked && typeof n === 'number' && n > 0,
     unrecorded: checked && typeof n !== 'number', notChecked: fi.status === 'not-checked' || fi.status === 'no-layout',
-    notRead: !checked && fi.status !== 'not-checked' && fi.status !== 'no-layout' }[filter || 'all'];
+    notPlaced: fi.status === 'order-not-known' || fi.status === 'unreadable',
+    notRead: !fi.status || fi.status === 'not-read' }[filter || 'all'];
 }
 
 // Violations over time for one folder row: against the check before the latest, where one exists.
@@ -348,7 +358,8 @@ function _dlRuleDetails(r, nav) {
           }))),
     _dlLine('Owner', dlAbsentText(d.owner) ? absent(d.owner)
       : d.owner.value.owner + (d.owner.value.ownerType ? ' (' + d.owner.value.ownerType + ')' : '')),
-    _dlLine('Zones', dlAbsentText(d.zones) ? absent(d.zones) : d.zones.value.join(', ')),
+    // ZoneMembership decides who can see the rule; where it applies is the folders linked with GovernedBy.
+    _dlLine('Visible in zones', dlAbsentText(d.zones) ? absent(d.zones) : d.zones.value.join(', ')),
     _dlLine('What checks it', (d.checkedBy && d.checkedBy.words) || 'not recorded in Egeria'),
     fields.state === 'recorded'
       ? (fields.value || []).map(function(f) { return React.createElement(React.Fragment, { key: f.key }, _dlLine(f.label, f.value)); })
@@ -378,6 +389,19 @@ function _DlLayoutDetail({ guid, creds, attempt, onNavigate, resolveNav }) {
   return React.createElement('div', { style: { minWidth: 0, overflowWrap: 'anywhere' } },
     React.createElement('div', { style: { fontSize: 18, fontWeight: 700 } }, st.displayName || st.qualifiedName),
     st.description && _dlNote(st.description, 'var(--text)'),
+    // Summary first: how the layout is doing, across all folders, before its structure and rule. Egeria keeps no
+    // record of a rule's own runs, so the latest check is a folder's.
+    _dlNote(dlLastCheckText(d.folderTotals), 'var(--text)'),
+    React.createElement('div', { 'data-dl-totals': '', style: { display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 12 } },
+      dlTotalsParts(d.folderTotals).map(function(p) {
+        if (!p.count || !p.filter) return React.createElement('span', { key: p.key, 'data-dl-total-plain': p.key,
+          style: { fontSize: 12, padding: '1px 6px', color: 'var(--dim)' } }, p.words);
+        var on = shownFilter === p.filter;
+        return React.createElement('button', { key: p.key, 'data-dl-total': p.filter, title: 'Show these folders below',
+          onClick: function() { setShownFilter(on ? 'all' : p.filter); },
+          style: { fontSize: 12, padding: '1px 6px', borderRadius: 4, cursor: 'pointer', background: 'transparent',
+                   border: '1px solid ' + (on ? 'var(--accent)' : 'var(--border)'), color: on ? 'var(--accent)' : 'var(--text)' } }, p.words);
+      })),
     React.createElement('div', { style: _DL_HDR }, 'Expected structure'),
     d.mermaidGraph && React.createElement('button', { onClick: function() { setGraph(!graph); } }, graph ? 'Show the tree' : 'Show the graph'),
     graph ? React.createElement(MermaidDiagram, { code: d.mermaidGraph, label: 'Directory layout' })
@@ -389,18 +413,9 @@ function _DlLayoutDetail({ guid, creds, attempt, onNavigate, resolveNav }) {
         React.createElement('div', { style: { fontSize: 13, fontWeight: 600 } }, r.displayName + ' ', _dlBadge(r.enforcementMode || 'mode not recorded')),
         r.description && _dlNote(r.description), _dlNote(r.modeWords), _dlRuleDetails(r, nav));
     }),
-    // Across all folders: Egeria keeps no record of a rule's own runs, so the latest check is a folder's.
-    _dlNote(dlLastCheckText(d.folderTotals), 'var(--text)'),
-    React.createElement('div', { 'data-dl-totals': '', style: { display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 12 } },
-      dlTotalsParts(d.folderTotals).map(function(p) {
-        var on = shownFilter === p.filter;
-        return React.createElement('button', { key: p.key, 'data-dl-total': p.filter, title: 'Show these folders below',
-          onClick: function() { setShownFilter(on ? 'all' : p.filter); },
-          style: { fontSize: 12, padding: '1px 6px', borderRadius: 4, cursor: 'pointer', background: 'transparent',
-                   border: '1px solid ' + (on ? 'var(--accent)' : 'var(--border)'), color: on ? 'var(--accent)' : 'var(--text)' } }, p.words);
-      })),
     React.createElement('div', { style: _DL_HDR }, 'Folders following this layout'),
     d.folders.length === 0 ? _dlNote('No folder follows this layout.')
+      : !d.folders.some(function(f) { return dlFolderInFilter(f, shownFilter); }) ? _dlNote('No folder in this group.')
       : _dlTable(['Folder', 'Bound', 'Conformance', 'Violations', ''], ['28%', '20%', '18%', '24%', '10%'],
           d.folders.filter(function(f) { return dlFolderInFilter(f, shownFilter); }).map(function(f) {
           var cells = dlRowFindings(f.findings), hint = dlRowHint(f.findings), trend = dlTrendText(f.findings);
