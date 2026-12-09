@@ -23,9 +23,9 @@ Workbooks that show what the layout recognizer in the [`trellis-layout`](https:/
   `regen_keep_gen.py`, sits beside the notebook, and `tests/` holds only its tests. An optional cell, off by default, runs the same overlay on a
   path list you name in `LAYOUT_STORE_PATHLIST`; it reads real paths. Runs locally with Python and PyYAML only; the Egeria and lineage steps
   are not wired up yet.
-- [07 Copies and versions](07%20copies-and-versions.ipynb): generate one dataset, ten copies of it and one look-alike, recognize each folder that
-  holds `dataset.yaml` as a dataset with an overlay the notebook writes on `generic-relevance` (a non-default configuration, and it says so),
-  group the datasets with identical file names using the recognizer's candidate-copies report, then split each group by file size into
-  equivalent and divergent copies (a notebook step); score that against the generator's truth, with the versions as the known miss. The
-  generator, `copies_gen.py`, sits beside the notebook, and `tests/` holds only its tests. Runs locally with Python and PyYAML only; the
-  Egeria steps are marked "Phase 3 — not run".
+- [07 Copies and versions](07%20copies-and-versions.ipynb): which of these folders are the same, which have drifted, and which are something
+  else? Generate one dataset, ten copies of it and one look-alike, recognize each folder that holds `dataset.yaml` as a dataset with an overlay
+  the notebook writes on `generic-relevance` (a non-default configuration, and it says so), group the datasets with identical file names using
+  the recognizer's candidate-copies report, then split each group by file size into equivalent and divergent copies (a notebook step); the
+  versions are the known miss. The generator, `copies_gen.py`, sits beside the notebook, and `tests/` holds only its tests. Runs locally with
+  Python and PyYAML only; the Egeria and content-hash steps are not wired up yet.
