@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright Contributors to the Egeria project.
 """Phase 2 notebook 05, B0: the seeded BIDS-shaped generator (samples/bids_gen.py). Synthetic only.
 Determinism, the clean tree, and one test per mutation class that injects ONLY that class. (Detection by the bids-dataset profile is B2.)"""
 import hashlib
@@ -70,8 +72,9 @@ def test_paths_tsv_lists_every_file_with_its_size_sorted(tmp_path):
 def test_paths_tsv_is_what_listpaths_gives(tmp_path):
     files, truth = g.generate(2, 2, 2)
     g.write_outputs(files, truth, tmp_path / "o")
-    lp = Path(__file__).resolve().parent.parent / "recognizer" / "listpaths.py"
-    subprocess.run([sys.executable, str(lp), str(tmp_path / "o" / "dataset"), str(tmp_path / "lp.tsv")], check=True, capture_output=True)
+    pytest.importorskip("pyegeria.layout")                                  # the path lister is pyegeria's (pyegeria.layout.paths)
+    subprocess.run([sys.executable, "-m", "pyegeria.layout.paths", str(tmp_path / "o" / "dataset"), str(tmp_path / "lp.tsv")], check=True,
+                   capture_output=True)
     assert (tmp_path / "lp.tsv").read_text() == (tmp_path / "o" / "paths.tsv").read_text()
 
 

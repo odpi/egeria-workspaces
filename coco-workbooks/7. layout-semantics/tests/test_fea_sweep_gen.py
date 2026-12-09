@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright Contributors to the Egeria project.
 """Phase 2 notebook 04a, A0: the seeded CalculiX-shaped sweep generator (samples/fea_sweep_gen.py). Synthetic only.
 Determinism, the clean tree, and one test per mutation class that injects ONLY that class. (Detection by the fea-sweep profile is A1/A2.)"""
 import hashlib
