@@ -231,6 +231,12 @@ any platform.
 > group on that partition then rebalances every five seconds and receives no events until the broker is restarted.
 > This is fixed in Kafka 4.1.2 and later.
 
+Always give the project name `-p egeria-shared-infra` when you run `docker compose` by hand on `shared-infra.yaml`
+(`ensure-shared-infra.sh` does). The services have fixed container names such as `egeria-shared-openlineage-proxy-backend`,
+and without `-p` Compose names the project after the directory (`shared-infra`), sees none of the running containers as its
+own, and fails with a name conflict ("container name ... is already in use") when it tries to create them. This applies to
+the OpenLineage proxy (service `proxy`) as to every other service in the file; `-p` must come before the subcommand.
+
 You can also manage the shared stack directly from this directory:
 
 ```bash
