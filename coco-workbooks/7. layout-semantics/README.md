@@ -8,9 +8,11 @@ Workbooks that show what the layout recognizer in the [`trellis-layout`](https:/
 
 - [05 Conformance and drift](05%20conformance-and-drift.ipynb): does a study still follow its agreed layout, and what changed since the last
   survey? Generate a synthetic BIDS-shaped tree, check it against the `bids-dataset` profile, inject deviations, survey again (95% conformant;
-  13 findings), report drift (13 new since last survey), then the real ds000117 file list, reported and not scored. Runs locally with Python and
-  PyYAML only; the Resource Explorer, Portal and Egeria steps are not wired up yet. `layout_show.py`, beside the notebooks, draws its trees and
-  tables.
+  13 findings), report drift (13 new since last survey), then the real ds000117 file list, reported and not scored. That part runs locally with
+  Python and PyYAML. A second, **trial** part records a hand-written layout (`bids-study-template.txt`) in an Egeria 6.4 platform, has Egeria
+  survey the two studies, and compares the findings (`layout_egeria.py`). It needs the network, uses pyegeria code that is not released yet, and
+  writes elements named `trial-nb05-...`; without an Egeria password those cells do nothing. The Resource Explorer step is not wired up yet.
+  `layout_show.py`, beside the notebooks, draws the trees and tables.
 - [04a Simulation-case layout](04a%20simulation-case-layout.ipynb): which cases of a parametric FEA sweep exist, which ran, which are not part of
   the planned grid, and where are the results? Generate a synthetic CalculiX-shaped sweep, recognize it with `generic-relevance` alone
   ("497 assets") and with the `fea-sweep` profile ("1 sweep, 60 cases, 61% hidden output"), build a parameter table from the case names, check
