@@ -68,8 +68,11 @@ fi
 # container names on egeria_network, so it does not pass through the host: on Docker Desktop that route is the
 # Mac-to-VM network link, which failed under about 1,700 connections (Airflow was ~99% of them). HTTPS to Egeria
 # (9443) stays on host.docker.internal, because the certificate names only localhost and host.docker.internal.
-# If shared-infra runs on another machine, set SHARED_POSTGRES_HOST, SHARED_KAFKA_INTERNAL and
-# OPENLINEAGE_PROXY_URL to the published-port route (see shared-infra/.env.example).
+# The Egeria platform follows the same rule: its repository database and Kafka endpoints are
+# repositoryDatabaseURL and kafkaEndpoint in runtime-volumes/*-platform-data/*.application.properties (and the
+# chart's copies, which the chart drift test keeps identical). If shared-infra runs on another machine, set
+# SHARED_POSTGRES_HOST, SHARED_KAFKA_INTERNAL and OPENLINEAGE_PROXY_URL to the published-port route (see
+# shared-infra/.env.example) and change those two properties.
 #
 # Host address that published ports bind to. The compose files default to
 # 127.0.0.1 so a bare `docker compose up` does not expose Egeria, Kafka and
