@@ -26,6 +26,11 @@ An install where shared-infra is on another machine, and container names do not 
 `SHARED_POSTGRES_HOST`, `SHARED_KAFKA_INTERNAL` and `OPENLINEAGE_PROXY_URL` to the published-port route (see
 `shared-infra/.env.example`) and changes those two platform properties the same way.
 
+Run `docker compose` on `shared-infra/shared-infra.yaml` with `-p egeria-shared-infra`, for example
+`docker compose -p egeria-shared-infra -f shared-infra.yaml up -d proxy`. Without it Compose names the project after the
+directory, does not recognise the running containers as its own, and fails with a container-name conflict (the OpenLineage
+proxy's `egeria-shared-openlineage-proxy-backend` is the usual one). See `shared-infra/README.md`.
+
 As always, your feedback and participation are welcome. 
 
 
