@@ -1,6 +1,6 @@
 """Phase 2 notebook 04a, A3: coco-workbooks/7. layout-semantics/04a simulation-case-layout.ipynb runs top to bottom from a checkout, with the
 network blocked, in well under 2 minutes; its outputs are cleared; it holds no absolute or local path; it imports only the standard library,
-PyYAML and the trellis-layout package; the Phase 3/4 cells are marked and do nothing."""
+PyYAML, the display helper beside it and the trellis-layout package; the not-wired-up cells are marked and do nothing."""
 import json
 import re
 import subprocess
@@ -47,17 +47,17 @@ def test_no_absolute_or_local_path():
 def test_imports_only_the_standard_library_pyyaml_and_this_code():
     src = "\n".join("".join(c["source"]) for c in cells() if c["cell_type"] == "code")
     mods = set(re.findall(r"^\s*(?:from|import)\s+([A-Za-z_][\w]*)", src, re.M))
-    assert mods <= {"json", "sys", "tempfile", "pathlib", "collections", "shutil", "trellis_layout"}, mods
+    assert mods <= {"json", "sys", "tempfile", "pathlib", "collections", "shutil", "layout_show", "trellis_layout"}, mods
 
 
-def test_phase34_cells_are_marked_and_do_nothing():
+def test_not_wired_up_cells_are_marked_and_do_nothing():
     code = ["".join(c["source"]) for c in cells() if c["cell_type"] == "code"]
-    p34 = [c for c in code if c.startswith("# Phase 3/4 — not run")]
-    assert len(p34) == 4
-    for c in p34:
-        assert "PHASE34" in c and "requests" not in c and "pyegeria" not in c
-    assert any("lineage" in c for c in p34)
-    assert any("## Phase 3/4 — not run" in "".join(c["source"]) for c in cells() if c["cell_type"] == "markdown")
+    later = [c for c in code if c.startswith("# Not wired up yet")]
+    assert len(later) == 4
+    for c in later:
+        assert "WIRED_UP = False" in c and "requests" not in c and "pyegeria" not in c
+    assert any("lineage" in c for c in later)
+    assert any("## What comes next" in "".join(c["source"]) for c in cells() if c["cell_type"] == "markdown")
 
 
 def test_it_runs_top_to_bottom_without_network_in_under_two_minutes():

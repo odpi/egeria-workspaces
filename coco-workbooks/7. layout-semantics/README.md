@@ -11,10 +11,11 @@ Workbooks that show what the layout recognizer in the [`trellis-layout`](https:/
   13 findings), report drift (13 new since last survey), then the real ds000117 file list, reported and not scored. Runs locally with Python and
   PyYAML only; the Resource Explorer, Portal and Egeria steps are not wired up yet. `layout_show.py`, beside the notebooks, draws its trees and
   tables.
-- [04a Simulation-case layout](04a%20simulation-case-layout.ipynb): generate a synthetic CalculiX-shaped parametric FEA sweep, recognize it with
-  `generic-relevance` alone ("497 assets") and with the `fea-sweep` profile ("1 sweep, 60 cases, 61% hidden output"), build a parameter table from
-  the case names, check conformance against a declared grid, inject deviations, and report drift after cases are added. Runs locally with Python
-  and PyYAML only; the Resource Explorer, Portal, Egeria and lineage steps are marked "Phase 3/4 — not run".
+- [04a Simulation-case layout](04a%20simulation-case-layout.ipynb): which cases of a parametric FEA sweep exist, which ran, which are not part of
+  the planned grid, and where are the results? Generate a synthetic CalculiX-shaped sweep, recognize it with `generic-relevance` alone
+  ("497 assets") and with the `fea-sweep` profile ("1 sweep, 60 cases, 61% hidden output"), build a parameter table from the case names, check
+  conformance against a declared grid, inject deviations, and report drift after cases are added. Runs locally with Python and PyYAML only; the
+  Resource Explorer, Portal, Egeria and lineage steps are not wired up yet.
 - [06 Regenerate or keep](06%20regenerate-or-keep.ipynb): generate a synthetic analysis project, and say by names which files must be kept (raw data,
   code), which can be regenerated (derived data, models, checkpoints, caches, logs) and which names cannot settle (results), with an overlay the
   notebook writes on `generic-relevance` (a non-default configuration, and it says so); score that against the generator's truth, including two

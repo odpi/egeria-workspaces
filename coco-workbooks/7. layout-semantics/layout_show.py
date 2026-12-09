@@ -79,8 +79,13 @@ def show_tree(root, depth=3, annotate=None):
             here = parts + [first]
             label = f"{first}/" if len(names) == 1 else f"{first} … {names[-1]} ({len(names)})/"
             if len(here) >= depth:
-                inside = node[first]
-                label += f"  {_files(_count(inside))}" + (", the same pattern in each" if len(names) > 1 else "")
+                counts = [_count(node[n]) for n in names]
+                if len(names) == 1:
+                    label += f"  {_files(counts[0])}"
+                elif min(counts) == max(counts):
+                    label += f"  {_files(counts[0])} each"
+                else:
+                    label += f"  {min(counts)} to {max(counts)} files each"
                 lines.append((indent + label, note_for(here)))
             else:
                 lines.append((indent + label, note_for(here)))
