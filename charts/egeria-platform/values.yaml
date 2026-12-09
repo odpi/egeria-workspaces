@@ -18,7 +18,7 @@ posture: demo
 image:
   repository: docker.io/odpi/egeria-platform
   tag: "6.4-SNAPSHOT"
-  digest: sha256:b6bf5bd03fe83fbe580f4a48b222e339f0b41e35a8c777509840f49929b6dda9
+  digest: sha256:6e397eadf6eb23a058122f99190907beb9ffc2332860efe26ac45614cc4af286
   pullPolicy: IfNotPresent
 
 # One platform, one replica. The chart refuses more, with words.
