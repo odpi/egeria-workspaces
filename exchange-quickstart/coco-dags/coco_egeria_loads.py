@@ -74,7 +74,8 @@ log = logging.getLogger(__name__)
 STAGING_CONN_ID = "subscription_staging"
 EGERIA_CONN_ID = "egeria"
 SITE_LOCATIONS_FILE = Path(__file__).parent / "coco-egeria-loads" / "site-locations.csv"
-# Where the staging database lives, as the Airflow containers see it - used only to name the assets.
+# The canonical name used for lineage identity: it names the assets, and is not the host the connections use
+# (they reach Postgres by container name). Do not change it: existing lineage and catalogue entries carry it.
 POSTGRES_AUTHORITY = "host.docker.internal:5442"
 POKE_INTERVAL = timedelta(minutes=5)
 SENSOR_TIMEOUT = timedelta(hours=12)

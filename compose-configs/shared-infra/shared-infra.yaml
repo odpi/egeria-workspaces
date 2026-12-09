@@ -27,6 +27,7 @@ services:
         max-file: "3"
     environment:
       - OPENLINEAGE_PROXY_CONFIG=/usr/src/app/proxy.yml
+      - SHARED_KAFKA_INTERNAL=${SHARED_KAFKA_INTERNAL:-egeria-shared-kafka:9192}
     volumes:
       - ../egeria-quickstart/usr/src/app/build/libs:/usr/src/app/build/libs
       - ../egeria-quickstart/proxy.yml:/usr/src/app/proxy.yml
