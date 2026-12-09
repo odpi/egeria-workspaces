@@ -8,7 +8,7 @@
  *        markdown renderer + glossary tree + Egeria Feedback widgets +
  *        relationship- and classification-purpose metadata, hooks, badges
  *        and grouping helpers.
- * Depends on host globals: React, window.mermaid; CSS: .mermaid-wrap;
+ * Depends on host globals: React, window.EgeriaDiagrams (static/egeria-diagrams.js); CSS: .mermaid-wrap;
  * CSS vars: --accent --border --panel --muted --dim --md-code-bg.
  * Feedback widgets use bare fetch() against /api/egeria-feedback/* (cookie auth).
  * Extracted verbatim from type-explorer.html (canonical) — keep in sync there.
@@ -268,61 +268,31 @@ function diagramExpandButton(getSvg, title, opts) {
   return b;
 }
 
-// Mermaid reads a node's @{ shape: …, label: "…" } block as YAML and then as markdown, and Egeria writes
-// names into that label as raw text. A directory layout's name pattern such as run_{n:\d+} is then an unknown
-// YAML escape and the whole diagram fails; markdown would also drop the backslash of \. , the * of *.log and
-// the underscores of __init__.py, and <id> would vanish as a tag. Escape the label so it draws as sent.
-// Only what is rendered changes; "copy" and the shown source stay as Egeria sent them.
-function escapeMermaidShapeLabels(code) {
-  // A literal backslash is four in the source: two after YAML, one after markdown.
-  var slashes = function(s) { return s.replace(/\\/g, '\\\\\\\\'); };
-  return String(code).replace(/(@\{[^"\n]*\blabel:\s*")([\s\S]*?)("\s*\})/g, function(_, open, text, close) {
-    var m = /^([\s\S]*?\*\*)([\s\S]*)(\*\*)$/.exec(text);   // *Type* then the element's **name**
-    if (!m) return open + slashes(text) + close;
-    var name = m[2].replace(/[\\*_]|<(?!br\s*\/?>)/g, function(c) {
-      return c === '\\' ? '\\\\\\\\' : c === '<' ? '&lt;' : '\\\\' + c;
-    });
-    return open + slashes(m[1]) + name + m[3] + close;
-  });
-}
+// Egeria's diagrams are drawn by EgeriaDiagrams (static/egeria-diagrams.js): Pele, with Kroki as the backup.
 
 function MermaidDiagram({ code, label }) {
   const ref = React.useRef(null);
   const [errMsg, setErrMsg] = React.useState('');
   const [copyState, setCopyState] = React.useState('');  // '' | 'ok' | 'fail'
 
+  var [note, setNote] = React.useState('');
   React.useEffect(function() {
     if (!code) return;
+    var cancelled = false;
     setErrMsg('');
+    setNote('');
     if (ref.current) ref.current.innerHTML = '';
-
-    function doRender() {
-      try { window.mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'strict' }); } catch(_) {}
-      var id = 'mmd' + Math.random().toString(36).slice(2);
-      window.mermaid.render(id, escapeMermaidShapeLabels(code))
-        .then(function(result) {
-          if (ref.current) ref.current.innerHTML = result.svg || '';
-        })
-        .catch(function(err) {
-          console.warn('Mermaid render failed:', err);
-          setErrMsg(String(err));
-        });
-    }
-
-    if (window.mermaid && window.mermaid.render) {
-      doRender();
-    } else {
-      var attempts = 0;
-      var timer = setInterval(function() {
-        if (window.mermaid && window.mermaid.render) {
-          clearInterval(timer); doRender();
-        } else if (++attempts > 40) {
-          clearInterval(timer);
-          setErrMsg('Mermaid library not loaded — CDN may be unreachable');
-        }
-      }, 150);
-      return function() { clearInterval(timer); };
-    }
+    if (!window.EgeriaDiagrams) { setErrMsg('static/egeria-diagrams.js is not loaded'); return; }
+    window.EgeriaDiagrams.render(code, { theme: 'default' }).then(function(result) {
+      if (cancelled) return;
+      if (ref.current) ref.current.innerHTML = result.svg || '';
+      setNote(result.note || '');
+    }).catch(function(err) {
+      if (cancelled) return;
+      console.warn('Diagram render failed:', err);
+      setErrMsg(String(err && err.message || err));
+    });
+    return function() { cancelled = true; };
   }, [code]);
 
   var copyBtn = code && React.createElement('button', {
@@ -359,7 +329,8 @@ function MermaidDiagram({ code, label }) {
           React.createElement('div', { style: { fontSize: 11, color: '#f87171', padding: '4px 0 6px' } }, '⚠ ' + errMsg),
           React.createElement('pre', { style: { fontSize: 11, color: 'var(--muted)', background: 'rgba(255,255,255,.04)', padding: '8px 12px', borderRadius: 4, overflowX: 'auto', whiteSpace: 'pre-wrap', margin: 0, border: '1px solid var(--border)' } }, code)
         )
-      : React.createElement('div', { ref: ref, className: 'mermaid-wrap' })
+      : React.createElement('div', { ref: ref, className: 'mermaid-wrap' }),
+    note && React.createElement('div', { style: { fontSize: 11, color: 'var(--muted)', padding: '2px 0' } }, note)
   );
 }
 

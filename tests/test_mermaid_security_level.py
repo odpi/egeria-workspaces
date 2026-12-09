@@ -35,14 +35,9 @@ ROOT = Path(__file__).resolve().parents[1]
 Q = "compose-configs/egeria-quickstart/"
 F = "compose-configs/egeria-freshstart/"
 
-# file -> number of mermaid.initialize calls it makes
+# file -> number of mermaid.initialize calls it makes. The Portal pages (PyegeriaWebHandler) are no longer here: they draw
+# with Pele and Kroki through static/egeria-diagrams.js and never call mermaid.js (tests/test_portal_diagrams.py).
 EXPECTED = {
-    Q + "PyegeriaWebHandler/static/egeria-shared-ui.js": 1,
-    F + "PyegeriaWebHandler/static/egeria-shared-ui.js": 1,
-    Q + "PyegeriaWebHandler/lineage-explorer.html": 1,
-    F + "PyegeriaWebHandler/lineage-explorer.html": 1,
-    Q + "PyegeriaWebHandler/local-dashboards.html": 1,
-    Q + "PyegeriaWebHandler/governance-metrics.html": 1,
     Q + "markdown-header.html": 1,
     "portal-docs/viewer.html": 1,
     "exchange-quickstart/distribution-hub/index.html": 1,

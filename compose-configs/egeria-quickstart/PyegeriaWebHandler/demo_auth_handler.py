@@ -617,8 +617,15 @@ def admin_get_config(user: User = Depends(require_admin), db: Session = Depends(
 
 @router.post("/api/demo/config", summary="Update a runtime config value (admin only)")
 def admin_set_config(req: ConfigUpdateRequest, user: User = Depends(require_admin)):
+    if req.key == "diagram_renderer" and req.value.strip().lower() not in ("pele", "kroki"):
+        raise HTTPException(status_code=400, detail="diagram_renderer must be 'pele' or 'kroki'.")
     set_config(req.key, req.value)
     return {"key": req.key, "value": req.value}
+
+
+def admin_config_value(key: str) -> str:
+    """One value of the admin config store, "" when unset (read by diagrams_handler for the diagram renderer)."""
+    return get_config(key, "")
 
 
 # ── Admin — users ──────────────────────────────────────────────────────────────

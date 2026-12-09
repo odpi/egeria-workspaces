@@ -294,6 +294,8 @@ from valid_values_handler import router as valid_values_router
 app.include_router(valid_values_router)
 from mermaid_handler import router as mermaid_router
 app.include_router(mermaid_router)
+from diagrams_handler import router as diagrams_router
+app.include_router(diagrams_router)
 from rest_api_handler import router as rest_api_router
 app.include_router(rest_api_router)
 from solution_architect_handler import router as solution_architect_router

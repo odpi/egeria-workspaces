@@ -489,10 +489,9 @@ def escaped_mermaid(code):
     node = shutil.which("node")
     if not node:
         pytest.skip("node is not installed")
-    src = (MODULE / "static" / "egeria-shared-ui.js").read_text()
-    start = src.index("function escapeMermaidShapeLabels(")
-    fn = src[start:src.index("function MermaidDiagram(")]
-    out = subprocess.run([node, "-e", fn + f"console.log(JSON.stringify(escapeMermaidShapeLabels({json.dumps(code)})))"],
+    # the escaping lives in static/egeria-diagrams.js, which Kroki's mermaid.js reads through (Pele reads the raw source)
+    mod = json.dumps(str(MODULE / "static" / "egeria-diagrams.js"))
+    out = subprocess.run([node, "-e", f"console.log(JSON.stringify(require({mod}).escapeShapeLabels({json.dumps(code)})))"],
                          capture_output=True, text=True, check=True)
     return json.loads(out.stdout)
 
@@ -520,9 +519,9 @@ def test_mermaid_text_outside_node_labels_is_untouched():
     assert escaped_mermaid(graph) == graph
 
 
-def test_mermaid_diagram_renders_the_escaped_text():
-    src = (MODULE / "static" / "egeria-shared-ui.js").read_text()
-    assert "window.mermaid.render(id, escapeMermaidShapeLabels(code))" in src
+def test_the_kroki_backup_receives_the_escaped_text():
+    src = (MODULE / "static" / "egeria-diagrams.js").read_text()
+    assert "deps.kroki(escapeShapeLabels(source))" in src
 
 
 @pytest.mark.parametrize("shared,direct,folders,kinds", [
