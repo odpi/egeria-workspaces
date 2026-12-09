@@ -1,4 +1,4 @@
 #FROM quay.io/odpi/egeria-platform:latest
-FROM docker.io/odpi/egeria-platform:6.4-SNAPSHOT@sha256:6e397eadf6eb23a058122f99190907beb9ffc2332860efe26ac45614cc4af286
+FROM docker.io/odpi/egeria-platform:6.4-SNAPSHOT@sha256:7c6991f957fbdc200450f9303aa7981841828726907e01676fa18275ff850230
 # Quickstart now relies on runtime-mounted /deployments content and default image behavior.
 
