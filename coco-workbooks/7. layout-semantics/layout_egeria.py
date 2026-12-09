@@ -136,7 +136,8 @@ class Egeria:
             return None
         return found if isinstance(found, str) and _GUID.fullmatch(found) else None
 
-    def related(self, guid, relationship, start_at_end=1):
+    def related(self, guid, relationship, start_at_end):
+        """The elements related to `guid`, where `start_at_end` says which end of the relationship `guid` is at (1 or 2)."""
         from pyegeria.core.async_runner import run_sync
         from pyegeria.core.directory_layout import async_related
         return run_sync(async_related(self.explorer, guid, relationship, start_at_end=start_at_end))
@@ -233,7 +234,8 @@ def _reports(egeria, folder_guid):
         properties = annotation.get("properties") or {}
         if properties.get("annotationType") != CONFORMANCE or LAYOUT_QN not in (properties.get("jsonProperties") or ""):
             continue
-        for report in egeria.related(annotation["guid"], "ReportedAnnotation"):
+        # ReportedAnnotation has the survey report at end 1 and the annotation at end 2: we start from the annotation.
+        for report in egeria.related(annotation["guid"], "ReportedAnnotation", start_at_end=2):
             out[report["elementHeader"]["guid"]] = annotation
     return out
 

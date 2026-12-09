@@ -171,7 +171,10 @@ class Fake:
         return [{"guid": "annotation", "properties": {"annotationType": le.CONFORMANCE, "conformanceScore": 100,
                                                       "jsonProperties": json.dumps(data)}}] if self.reports else []
 
-    def related(self, guid, relationship):
+    def related(self, guid, relationship, start_at_end):
+        # As Egeria does: ReportedAnnotation is (end 1 survey report, end 2 annotation), so from the wrong end there is nothing.
+        if (relationship, start_at_end, guid) != ("ReportedAnnotation", 2, "annotation"):
+            return []
         return [{"elementHeader": {"guid": report}} for report in self.reports]
 
     def get_path_violations(self, survey_report_guid, page_size):
