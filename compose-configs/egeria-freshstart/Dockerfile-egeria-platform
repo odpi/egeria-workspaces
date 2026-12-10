@@ -3,7 +3,7 @@
 # the tag here and --refresh-platform follows it. (Before 6.3 the :latest digest predated
 # DCATContentPack (#849), so fs-metadata-store failed to start and the
 # container looped (TR-36); a pin avoids that.)
-FROM docker.io/odpi/egeria-platform:6.4-SNAPSHOT@sha256:7c6991f957fbdc200450f9303aa7981841828726907e01676fa18275ff850230
+FROM docker.io/odpi/egeria-platform:6.4-SNAPSHOT@sha256:7379b60fd97f38031232ba7e195186fc987f25ef80a341c7c2cc215abc9cfd1c
 
 # Freshstart secrets are runtime-mounted from runtime-volumes/freshstart-platform-data/secrets.
 
