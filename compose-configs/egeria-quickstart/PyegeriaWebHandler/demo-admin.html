@@ -300,6 +300,13 @@
 
   <!-- Config panel -->
   <div class="panel" id="panel-config">
+    <div class="section-title">Diagram renderer</div>
+    <p style="font-size:0.83rem;color:var(--muted);margin:0 0 0.6rem">How the Portal draws its Mermaid diagrams, for everyone. <b>Pele</b> (the default) draws in the browser and asks Kroki, the self-hosted diagram service, for any diagram it cannot draw. <b>Kroki</b> always asks Kroki.</p>
+    <div style="display:flex;gap:0.6rem;align-items:center;margin-bottom:1.2rem">
+      <select id="diagramRendererSel"><option value="pele">Pele (default), Kroki as the backup</option><option value="kroki">Kroki always</option></select>
+      <button class="btn-xs" onclick="saveDiagramRenderer()">Save</button>
+      <span id="diagramRendererNote" style="font-size:0.8rem;color:var(--muted)"></span>
+    </div>
     <div class="section-title">Runtime Configuration</div>
     <table class="config-table" id="configTable">
       <tbody id="configBody"><tr><td colspan="3" class="empty">Loading…</td></tr></tbody>
@@ -815,10 +822,30 @@
     }).catch(function() { document.getElementById('eventsBody').innerHTML = '<tr><td colspan="6" class="empty">Failed to load events</td></tr>'; });
   }
 
+  function loadDiagramRenderer() {
+    fetch('/api/platform/diagram-renderer').then(function(r) { return r.json(); }).then(function(d) {
+      var sel = document.getElementById('diagramRendererSel');
+      if (sel && d.renderer) sel.value = d.renderer;
+      var note = document.getElementById('diagramRendererNote');
+      if (note) note.textContent = d.source === 'admin' ? '' : 'Not set here yet; using the ' + (d.source === 'env' ? 'PORTAL_DIAGRAM_RENDERER environment variable' : 'default') + '.';
+    }).catch(function() {});
+  }
+
+  function saveDiagramRenderer() {
+    var val = document.getElementById('diagramRendererSel').value;
+    fetch('/api/demo/config', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: 'diagram_renderer', value: val })
+    }).then(function(r) { return r.json().then(function(b) { if (!r.ok) throw new Error(b.detail || 'Failed'); return b; }); })
+      .then(function() { showGlobalMsg('success', 'Diagram renderer set to ' + val + '. Pages pick it up when they next load.'); loadDiagramRenderer(); })
+      .catch(function(e) { showGlobalMsg('error', 'Failed to save the diagram renderer: ' + e.message); });
+  }
+
   function loadConfig() {
+    loadDiagramRenderer();
     fetch('/api/demo/config').then(r => r.json()).then(function(cfg) {
       if (typeof cfg !== 'object') { document.getElementById('configBody').innerHTML = '<tr><td colspan="3" class="empty">Error loading config</td></tr>'; return; }
-      document.getElementById('configBody').innerHTML = Object.entries(cfg).map(function(kv) {
+      document.getElementById('configBody').innerHTML = Object.entries(cfg).filter(function(kv) { return kv[0] !== 'diagram_renderer'; }).map(function(kv) {
         return '<tr><td>'+esc(kv[0])+'</td><td><input id="cfg_'+esc(kv[0])+'" value="'+esc(kv[1]||'')+'"></td><td><button class="btn-xs" onclick="saveConfig(\''+esc(kv[0])+'\')">Save</button></td></tr>';
       }).join('');
     }).catch(function() { document.getElementById('configBody').innerHTML = '<tr><td colspan="3" class="empty">Failed to load config</td></tr>'; });

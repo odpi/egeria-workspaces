@@ -318,6 +318,10 @@ services:
       # Rate limits are per real client IP (PO-83): X-Forwarded-For is read only from these proxies (hostnames, IPs or
       # CIDRs), so set it to whatever sits directly in front of this container. Default: this stack's Apache.
       PORTAL_TRUSTED_PROXIES: "${PORTAL_TRUSTED_PROXIES:-quickstart-web-server}"
+      # How the Portal draws Mermaid diagrams: pele (default; Kroki is the backup) or kroki (always). The Portal Admin
+      # setting overrides this where there is an admin page (demo, freshstart); plain local quickstart uses only this.
+      PORTAL_DIAGRAM_RENDERER: "${PORTAL_DIAGRAM_RENDERER:-pele}"
+      EGERIA_KROKI_URL: "http://egeria-shared-kroki:8000"
       # ── Demo mode — set DEMO_MODE=true to enable public access with auth ──────
       DEMO_MODE: "false"
       DEMO_DB_PATH: "/app/demo-data/demo.db"
