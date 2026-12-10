@@ -2464,7 +2464,8 @@ function AssetTabView({ endpoint, sectionId, creds, navTarget, onNavigate }) {
       ? listMatches(q, [_assetLabel(item), item.qualifiedName, item.pathName, item.typeName, item.deployedImplementationType])
       : (item.displayName || item.qualifiedName || '').toLowerCase().includes(q.trim().toLowerCase()));
     var matchT = paged || typeFilter === 'all' || item.deployedImplementationType === typeFilter || item.typeName === typeFilter;
-    var matchC = classifFilter.length === 0 || classifFilter.every(function(key) {
+    // ContentRelevance class keys combine with OR (an item has one class); every other key with AND.
+    var matchC = classifFilter.length === 0 || FileState.matchesAnyRelevance(item.classifications, classifFilter) && FileState.splitKeys(classifFilter).other.every(function(key) {
       var clsList = item.classifications || [];
       if (key.indexOf('ZoneMembership:') === 0) {
         var zone = key.slice('ZoneMembership:'.length);
@@ -2474,8 +2475,6 @@ function AssetTabView({ endpoint, sectionId, creds, navTarget, onNavigate }) {
           ? zm.properties.zoneMembershipList.split(', ').filter(Boolean) : [];
         return zones.indexOf(zone) !== -1;
       }
-      var fk = FileState.matchesFilterKey(clsList, key);   // a ContentRelevance class option
-      if (fk !== null) return fk;
       return clsList.some(function(c) { return c.typeName === key; });
     });
     var matchCreated = true;

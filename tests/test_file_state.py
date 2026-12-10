@@ -95,7 +95,7 @@ def test_the_attention_line_over_the_fixture_files():
 def test_wired_into_the_catalog_in_both_trees(tree):
     html = (CC / tree / "PyegeriaWebHandler" / "tech-catalog.html").read_text()
     assert "/static/file-state.js" in html
-    assert "FileState.capBadges(" in html and "FileState.filterOptions(items)" in html and "FileState.matchesFilterKey(" in html
+    assert "FileState.capBadges(" in html and "FileState.filterOptions(items)" in html and "FileState.matchesAnyRelevance(" in html
     assert "data-file-state-attention" in html and "data-file-state" in html
     # ContentRelevance is shown once: out of the generic Classifications block on the asset card, and out of the row's others
     assert "c.typeName !== 'ContentRelevance'" in html and "cls.typeName !== 'ContentRelevance'" in html
@@ -112,3 +112,20 @@ def test_real_rows_carry_other_classifications_and_the_file_state_still_comes_fi
     capped = _js("(a)=>F.capBadges(a[0], [], a[1])", [[{"key": b["key"], "label": b["label"]} for b in badges], others * 2])
     assert capped["shown"][0]["label"] == "derived" and len(capped["shown"]) == 3
     assert capped["more"] == len(others) * 2 - 2 and capped["moreTitle"].startswith("Also: ")
+
+
+@needs_node
+def test_the_real_csv_row_shows_plus_one():
+    """The unclassified CSV carries 4 other classifications: three badges and "+1", with no file state to put first."""
+    c = _classifications("unclassified_csv.json")
+    others = [{"key": x["typeName"], "label": x["typeName"]} for x in c]
+    assert len(others) == 4
+    capped = _js("(a)=>F.capBadges([], [], a)", others)
+    assert len(capped["shown"]) == 3 and capped["more"] == 1
+
+
+@pytest.mark.parametrize("tree", ["egeria-quickstart", "egeria-freshstart"])
+def test_relevance_keys_combine_with_or_in_the_page_filter(tree):
+    html = (CC / tree / "PyegeriaWebHandler" / "tech-catalog.html").read_text()
+    assert "FileState.matchesAnyRelevance(item.classifications, classifFilter)" in html
+    assert "FileState.splitKeys(classifFilter).other.every(" in html

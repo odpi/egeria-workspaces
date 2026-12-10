@@ -94,3 +94,22 @@ test('nothing needing attention gives a zero total, so no line is drawn', () => 
   assert.strictEqual(F.attention([{ classifications: cls('generated') }, { classifications: [] }]).total, 0);
   assert.strictEqual(F.attention([]).total, 0);
 });
+
+test('two relevance keys list BOTH classes (OR); an item has one class, so AND would always be empty', () => {
+  const keys = ['ContentRelevance:scratch', 'ContentRelevance:archive'];
+  assert.strictEqual(F.matchesAnyRelevance(cls('scratch'), keys), true);
+  assert.strictEqual(F.matchesAnyRelevance(cls('archive'), keys), true);
+  assert.strictEqual(F.matchesAnyRelevance(cls('generated'), keys), false);
+  assert.strictEqual(F.matchesAnyRelevance([], keys), false, 'an unclassified item matches no class');
+});
+
+test('no relevance key selected means no relevance restriction; other keys are split off for AND', () => {
+  assert.strictEqual(F.matchesAnyRelevance([], ['Confidentiality']), true);
+  assert.deepStrictEqual(F.splitKeys(['Confidentiality', 'ContentRelevance:scratch', 'ZoneMembership:z']),
+    { relevance: ['ContentRelevance:scratch'], other: ['Confidentiality', 'ZoneMembership:z'] });
+});
+
+test('the confidence parses as a number (Egeria sends 70) or a string ("70")', () => {
+  assert.strictEqual(F.fileStateLine(cls('generated', { confidence: 70 })).text, 'generated (70% sure)');
+  assert.strictEqual(F.fileStateLine(cls('generated', { confidence: '70' })).text, 'generated (70% sure)');
+});

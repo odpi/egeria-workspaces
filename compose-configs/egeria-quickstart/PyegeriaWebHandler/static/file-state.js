@@ -77,6 +77,21 @@
     return !!r && r.relevanceClass === key.slice(CLASS_NAME.length + 1);
   }
 
+  // The selected filter keys, split: the ContentRelevance class keys (an item has ONE class, so these combine with OR:
+  // "scratch" and "archive" lists both) and every other key (these combine with AND, as before).
+  function splitKeys(keys) {
+    var rel = [], other = [];
+    (keys || []).forEach(function (k) { (String(k).indexOf(CLASS_NAME + ':') === 0 ? rel : other).push(k); });
+    return { relevance: rel, other: other };
+  }
+
+  // True when the item's class is any of the selected relevance keys (true when none is selected).
+  function matchesAnyRelevance(classifications, keys) {
+    var rel = splitKeys(keys).relevance;
+    if (!rel.length) return true;
+    return rel.some(function (k) { return matchesFilterKey(classifications, k) === true; });
+  }
+
   // The attention line: how many of the loaded items are scratch, intermediate or archive.
   function attention(items) {
     var counts = {}, total = 0;
@@ -90,6 +105,6 @@
   }
 
   return { relevanceOf: relevanceOf, fileStateBadges: fileStateBadges, capBadges: capBadges, fileStateLine: fileStateLine,
-           filterOptions: filterOptions, matchesFilterKey: matchesFilterKey, attention: attention, filterKey: filterKey,
+           filterOptions: filterOptions, matchesFilterKey: matchesFilterKey, splitKeys: splitKeys, matchesAnyRelevance: matchesAnyRelevance, attention: attention, filterKey: filterKey,
            ATTENTION: ATTENTION, MAX_BADGES: MAX_BADGES };
 });
