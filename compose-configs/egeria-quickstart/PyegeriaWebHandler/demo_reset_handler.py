@@ -87,6 +87,8 @@ def _ensure_console_sink() -> None:
         sys.stderr,
         level="INFO",
         filter=lambda record: record["name"] == __name__,
+        diagnose=False,
+        backtrace=False,
         format="{time:YYYY-MM-DD HH:mm:ss} | {level: <7} | demo-reset | {message}",
     )
 

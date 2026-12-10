@@ -281,6 +281,9 @@ services:
       - 8.8.8.8
       - 1.1.1.1
     environment:
+      # A traceback in any log must never print variable values (a password may be in scope): loguru reads these.
+      LOGURU_DIAGNOSE: "false"
+      LOGURU_BACKTRACE: "false"
       EGERIA_PLATFORM_URL: https://host.docker.internal:9443
       EGERIA_VIEW_SERVER: qs-view-server
       EGERIA_VIEW_SERVER_URL: https://host.docker.internal:9443
