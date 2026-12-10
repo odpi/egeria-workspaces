@@ -1,4 +1,4 @@
-"""Shared slowapi limiter instance — imported by pyegeria_handler, demo_auth_handler and tech_catalog_handler.
+"""Shared slowapi limiter instance — imported by pyegeria_handler, demo_auth_handler, tech_catalog_handler and diagrams_handler.
 
 PO-83: limits are counted per REAL client IP. Behind the stack's Apache the TCP peer is Apache's own container
 address (uvicorn trusts X-Forwarded-For only from 127.0.0.1 by default), so keying on the peer would put every
@@ -21,6 +21,7 @@ from slowapi import Limiter
 #: The limits PO-83 restored (c0039ccc's were lost in 085f9446). Per client IP.
 LOGIN_LIMIT = "10/minute"          # sign-in and credential exchange: password guessing
 ACCOUNT_EMAIL_LIMIT = "5/hour"     # register, password reset, verification mail: account and mail abuse
+DIAGRAM_LIMIT = "60/minute"        # the Kroki backup draw: each call runs mermaid.js in a headless browser
 
 #: Comma-separated hostnames, IPs or CIDRs. Default: the two stacks' Apache containers (compose container_name).
 #: Hostnames are resolved (cached for _RESOLVE_TTL: container addresses change on a restart); one that does not
