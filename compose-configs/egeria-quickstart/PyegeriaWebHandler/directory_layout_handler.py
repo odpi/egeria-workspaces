@@ -36,9 +36,10 @@ import asyncio
 import json
 import os
 import re
+import time
 from typing import Any, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 from loguru import logger
 
 import egeria_6_4_support as e64
@@ -96,15 +97,40 @@ class _Reader:
         self.dl = parts["dl"]
         self.explorer, self.schema, self.discovery = explorer, schema, discovery
         self.limit = asyncio.Semaphore(_CONCURRENCY)
+        # Where a request's time goes (Server-Timing): calls made, and the time they took summed, so with
+        # _CONCURRENCY reads in flight the sum can exceed the request's own duration.
+        self.stats = {"related": [0, 0.0], "element": [0, 0.0], "other": [0, 0.0]}
+
+    async def _timed(self, kind: str, call):
+        async with self.limit:
+            t0 = time.perf_counter()
+            try:
+                return await call()
+            finally:
+                st = self.stats[kind]
+                st[0] += 1
+                st[1] += time.perf_counter() - t0
 
     async def related(self, guid: str, relationship: str, end: int = 0) -> list:
-        async with self.limit:
-            return await self.dl.async_related(self.explorer, guid, relationship, start_at_end=end)
+        return await self._timed("related", lambda: self.dl.async_related(self.explorer, guid, relationship, start_at_end=end))
 
     async def element(self, guid: str) -> Optional[dict]:
-        async with self.limit:
-            return await self.dl.async_retrieve(self.explorer, "classification-explorer/elements/{elementGUID}",
-                                                elementGUID=guid)
+        return await self._timed("element", lambda: self.dl.async_retrieve(
+            self.explorer, "classification-explorer/elements/{elementGUID}", elementGUID=guid))
+
+
+def server_timing(response: Response, route: str, started: float, opened: float, reader: Optional["_Reader"]) -> None:
+    """Server-Timing: the request's total and `open` (clients, token, version and type checks), then each kind of
+    Egeria read as `<kind>;dur=<summed ms>;desc="<n> calls"`. Also logged, so a run can be read without a browser."""
+    now = time.perf_counter()
+    parts = [f"open;dur={(opened - started) * 1000:.0f}", f"total;dur={(now - started) * 1000:.0f}"]
+    if reader is not None:
+        for kind, (n, secs) in reader.stats.items():
+            if n:
+                parts.append(f'{kind};dur={secs * 1000:.0f};desc="{n} calls"')
+    value = ", ".join(parts)
+    response.headers["Server-Timing"] = value
+    logger.info(f"Directory layouts timing {route}: {value}")
 
 
 def _absent(state: str, words: str, **extra) -> dict:
@@ -552,9 +578,11 @@ async def _layout_use(reader: _Reader, schema_guid: str) -> dict:
 # ── Routes ───────────────────────────────────────────────────────────────────────────────────────────────
 
 @router.get("/api/tech-catalog/directory-layouts", responses=EGERIA_ERROR_RESPONSES)
-async def list_directory_layouts(url: Optional[str] = Query(None), server: Optional[str] = Query(None)):
+async def list_directory_layouts(response: Response, url: Optional[str] = Query(None), server: Optional[str] = Query(None)):
     try:
+        started = time.perf_counter()
         reader, absence, known = await _open(url, server)
+        opened = time.perf_counter()
         if absence:
             return {**absence, "items": None}
 
@@ -581,6 +609,7 @@ async def list_directory_layouts(url: Optional[str] = Query(None), server: Optio
                     "folderCount": len(use["folders"])}
 
         items = await asyncio.gather(*(row(st) for st in found))
+        server_timing(response, "list", started, opened, reader)
         return {"state": "read", "capped": capped,
                 "items": sorted(items, key=lambda i: (i["displayName"] or "").lower())}
     except HTTPException:
@@ -590,9 +619,11 @@ async def list_directory_layouts(url: Optional[str] = Query(None), server: Optio
 
 
 @router.get("/api/tech-catalog/directory-layouts/{guid}", responses=EGERIA_ERROR_RESPONSES)
-async def get_directory_layout(guid: str, url: Optional[str] = Query(None), server: Optional[str] = Query(None)):
+async def get_directory_layout(guid: str, response: Response, url: Optional[str] = Query(None), server: Optional[str] = Query(None)):
     try:
+        started = time.perf_counter()
         reader, absence, _ = await _open(url, server)
+        opened = time.perf_counter()
         if absence:
             return absence
         element = await reader.element(guid)
@@ -642,6 +673,7 @@ async def get_directory_layout(guid: str, url: Optional[str] = Query(None), serv
         schema_el = await reader.dl.async_retrieve(
             reader.explorer, "schema-maker/schema-types/{schemaTypeGUID}/retrieve", schemaTypeGUID=guid) \
             if not element.get("mermaidGraph") else element
+        server_timing(response, "detail", started, opened, reader)
         return {"state": "read", "guid": guid, "schemaType": layout.get("schemaType") or {},
                 "segments": layout.get("segments") or [], "rules": list(rules), "private": use["private"],
                 "shared": use["shared"], "folders": list(folders), "folderTotals": folder_totals(list(folders)),

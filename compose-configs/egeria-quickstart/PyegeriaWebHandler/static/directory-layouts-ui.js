@@ -442,6 +442,13 @@ function DirectoryLayoutsView({ creds, navTarget, onNavigate, resolveNav }) {
   var s = _useDlJson('/api/tech-catalog/directory-layouts', creds, attempt);
   var data = s.data;
   var items = data && data.state === 'read' ? data.items : [];
+  // The open layout is published for the Promise/Memento toggle (?guid=) and for "Back" after a View.
+  var openName = (items.filter(function(i) { return i.guid === selected; })[0] || {}).displayName || '';
+  React.useEffect(function() {
+    window.__egeriaNavExtra = selected ? { guid: selected } : {};
+    window.__egeriaNavView = selected ? { guid: selected, label: openName } : {};
+    return function() { window.__egeriaNavExtra = {}; window.__egeriaNavView = {}; };
+  }, [selected || '', openName]);
   var q = filter.trim().toLowerCase();
   var shown = items.filter(function(i) { return !q || (i.displayName || '').toLowerCase().indexOf(q) !== -1; });
   var listMsg = s.loading ? _dlNote('Loading…')

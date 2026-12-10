@@ -18,3 +18,4 @@ egeria_6_4_support.py
 static/directory-layouts-ui.js
 static/egeria-diagrams.js
 diagrams_handler.py
+static/catalog-back.js

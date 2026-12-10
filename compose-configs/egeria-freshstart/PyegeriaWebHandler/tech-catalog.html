@@ -590,6 +590,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
 <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
 <script>window.EGERIA_FOR_LINEAGE = true; window.EGERIA_FOR_LINEAGE_VISIBLE = false;  /* shown per-section by App */</script>
 <script src="/static/egeria-shared-ui.js?v=2026-12-09-pele"></script>
+<script src="/static/catalog-back.js?v=2026-12-10"></script>
 <script src="/static/directory-layouts-ui.js?v=2026-12-08a"></script>
 <script>
 'use strict';
@@ -2179,7 +2180,7 @@ function AssetTabView({ endpoint, sectionId, creds, navTarget, onNavigate }) {
   var _loading    = useState(true),  loading    = _loading[0],    setLoading    = _loading[1];
   var _error      = useState(''),    error      = _error[0],      setError      = _error[1];
   var _selected   = useState(null),  selected   = _selected[0],   setSelected   = _selected[1];
-  usePublishSelectedGuid(selected && selected.guid);
+  usePublishSelectedGuid(selected && selected.guid, selected && (selected.displayName || selected.name));
   var _detail     = useState(null),  detail     = _detail[0],     setDetail     = _detail[1];
   var _detailLoad = useState(false), detailLoad = _detailLoad[0], setDetailLoad = _detailLoad[1];
   var _detailErr  = useState(null),  detailErr  = _detailErr[0],  setDetailErr  = _detailErr[1];
@@ -2697,7 +2698,7 @@ function AnnotationsTabView({ creds, navTarget, onNavigate }) {
   var _atFilter = useState(''),         atFilter  = _atFilter[0], setAtFilter  = _atFilter[1];
   var _atVals  = useState({}),          annotTypeVals = _atVals[0], setAtVals  = _atVals[1];
   var _sel     = useState(null),        sel       = _sel[0],      setSel       = _sel[1];
-  usePublishSelectedGuid(sel && sel.guid);
+  usePublishSelectedGuid(sel && sel.guid, sel && (sel.displayName || sel.summary || sel.name));
   var _asOf    = useState(null),        asOf      = _asOf[0],     setAsOf      = _asOf[1];
   var _sort    = useState({ col: 1, dir: 'asc' }), sort = _sort[0], setSort  = _sort[1];
   var _coll    = useState(new Set()),   coll      = _coll[0],     setColl      = _coll[1];
@@ -3441,7 +3442,7 @@ function GovernanceProcessesView({ creds, navTarget, onNavigate }) {
   var _loading    = useState(true),  loading    = _loading[0],    setLoading    = _loading[1];
   var _error      = useState(''),    error      = _error[0],      setError      = _error[1];
   var _selected   = useState(null),  selected   = _selected[0],   setSelected   = _selected[1];
-  usePublishSelectedGuid(selected && selected.guid);
+  usePublishSelectedGuid(selected && selected.guid, selected && (selected.displayName || selected.name));
   var _detail     = useState(null),  detail     = _detail[0],     setDetail     = _detail[1];
   var _detailLoad = useState(false), detailLoad = _detailLoad[0], setDetailLoad = _detailLoad[1];
   var _q          = useState(''),    q          = _q[0],          setQ          = _q[1];
@@ -3684,6 +3685,11 @@ function SectionView({ sectionId, creds, navTarget, onNavigate, searchQuery }) {
   }, [navTarget]);
 
   var currentTab = tabs.find(function(t) { return t.id === activeTab; }) || tabs[0];
+  // The open tab, for "Back" (static/catalog-back.js).
+  useEffect(function() {
+    window.__egeriaNavTab = currentTab ? currentTab.id : '';
+    return function() { window.__egeriaNavTab = ''; };
+  }, [currentTab ? currentTab.id : '']);
   return React.createElement('div', { style: { display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' } },
     // Sub-tab bar
     tabs.length > 1 && React.createElement('div', { style: { display: 'flex', borderBottom: '1px solid var(--border)', background: 'var(--panel)', padding: '0 8px', flexShrink: 0 } },
@@ -3878,11 +3884,13 @@ function Splash({ onSelect, authUser, activePersona, creds, demoMode, srvManaged
 // into the URL as ?guid=, and the Catalog's existing deep-link path (element-nav ->
 // section + tab + navTarget) reselects it. Views that ignore navTarget still come back
 // to the right tab. Cleared when the view unmounts.
-function usePublishSelectedGuid(guid) {
+function usePublishSelectedGuid(guid, label) {
   useEffect(function() {
     window.__egeriaNavExtra = guid ? { guid: guid } : {};
-    return function() { window.__egeriaNavExtra = {}; };
-  }, [guid || '']);
+    // What "Back" returns to if the user follows a View from here (static/catalog-back.js).
+    window.__egeriaNavView = guid ? { guid: guid, label: label || '' } : {};
+    return function() { window.__egeriaNavExtra = {}; window.__egeriaNavView = {}; };
+  }, [guid || '', label || '']);
 }
 
 // ── App ───────────────────────────────────────────────────────────────────────
@@ -3935,6 +3943,34 @@ function App() {
     try { var s = localStorage.getItem('egeria-persona'); return s ? JSON.parse(s) : null; } catch(e) { return null; }
   }), activePersona = _activePersona[0], setActivePersona = _activePersona[1];
 
+  // "Back" after a View: the places the user came from (static/catalog-back.js), mirrored into the browser's history
+  // so its Back button does the same. A ?guid= deep link never goes through handleNavigate, so it pushes nothing.
+  var _backStack = useState([]), backStack = _backStack[0], setBackStackState = _backStack[1];
+  var backRef = useRef([]);
+  function setBackStack(next) { backRef.current = next; setBackStackState(next); }
+  function restoreOrigin(o) {
+    setUnresolvedNav(null);
+    setNavTarget(CatalogBack.restoreTarget(o));
+    setSection(o.section);
+  }
+  function goBack() {
+    var depth = backRef.current.length;
+    if (history.state && history.state.egeriaCatalogDepth === depth) { history.back(); return; }   // popstate restores
+    var r = CatalogBack.popTo(backRef.current, depth - 1);
+    if (r.restore) { setBackStack(r.stack); restoreOrigin(r.restore); }
+  }
+  useEffect(function() {
+    function onPop(ev) {
+      var d = (ev.state && ev.state.egeriaCatalogDepth) || 0;
+      var r = CatalogBack.popTo(backRef.current, d);
+      if (r.restore) { setBackStack(r.stack); restoreOrigin(r.restore); }
+    }
+    window.addEventListener('popstate', onPop);
+    return function() { window.removeEventListener('popstate', onPop); };
+  }, []);
+  // The user chose a section themselves (Home, the section buttons, a Splash tile): nothing to go back to.
+  function chooseSection(id) { if (backRef.current.length) setBackStack([]); setSection(id); }
+
   function handleNavigate(nav) {
     // Internal: { guid, section, tab, displayName } — switches Tech Catalog's own section.
     // Cross-app: { guid, external, hash, kind, displayName } — opens Egeria Explorer
@@ -3945,6 +3981,10 @@ function App() {
       window.open(url, '_blank');
       return;
     }
+    var view = window.__egeriaNavView || {};
+    var next = CatalogBack.pushOrigin(backRef.current,
+      CatalogBack.originOf(section, { tab: window.__egeriaNavTab, guid: view.guid, label: view.label }), nav);
+    if (next !== backRef.current) { setBackStack(next); history.pushState({ egeriaCatalogDepth: next.length }, ''); }
     setNavTarget(nav);
     setSection(nav.section);
   }
@@ -4049,20 +4089,30 @@ function App() {
     React.createElement('div', { style: { display: 'flex', flexDirection: 'column', height: '100vh' } },
     // Shared app bar (static/app-bar.js + AppHeader in egeria-shared-ui.js)
     React.createElement(AppHeader, { icon: '🐱', title: 'The Catalog',
-      onTitleClick: function() { setSection(''); },
+      onTitleClick: function() { chooseSection(''); },
       identity: appBarIdentity({ activePersona: activePersona, authUser: authUser, srvManaged: srvManaged }) },
-      section && React.createElement('button', { onClick: function() { setSection(''); },
+      section && React.createElement('button', { onClick: function() { chooseSection(''); },
         style: { fontSize: 11, padding: '3px 10px', borderRadius: 4, border: '1px solid var(--border)', background: 'transparent', color: 'var(--muted)', cursor: 'pointer' } }, 'Home'),
       section && SECTIONS.map(function(s) {
-        return React.createElement('button', { key: s.id, onClick: function() { setSection(s.id); },
+        return React.createElement('button', { key: s.id, onClick: function() { chooseSection(s.id); },
           style: { fontSize: 11, padding: '3px 10px', borderRadius: 4, border: s.id === section ? '1px solid var(--accent)' : '1px solid var(--border)',
                    background: s.id === section ? 'rgba(96,165,250,0.1)' : 'transparent',
                    color: s.id === section ? 'var(--accent)' : 'var(--muted)', cursor: 'pointer' } }, s.label);
       })
     ),
+    section && backStack.length > 0 && (function() {
+      var o = backStack[backStack.length - 1];
+      var tabs = SECTION_TABS[o.section] || [];
+      var tab = tabs.filter(function(t) { return t.id === o.tab; })[0];
+      var sec = SECTIONS.filter(function(x) { return x.id === o.section; })[0];
+      var label = CatalogBack.backLabel(o, tab && tab.label, sec && sec.label);
+      return React.createElement('div', { key: 'catalog-back', style: { padding: '6px 16px', borderBottom: '1px solid var(--border)', background: 'var(--panel)', flexShrink: 0 } },
+        React.createElement('button', { onClick: goBack, title: 'Back to where you were (also the browser\u2019s Back button)',
+          style: { fontSize: 12, padding: '3px 10px', borderRadius: 4, border: '1px solid var(--border)', background: 'transparent', color: 'var(--accent)', cursor: 'pointer' } }, label));
+    })(),
     section
       ? React.createElement(SectionView, { sectionId: section, creds: creds, navTarget: navTarget, onNavigate: handleNavigate, searchQuery: searchQ })
-      : React.createElement(Splash, { onSelect: function(id, q) { if (q) setSearchQ(q); setSection(id); }, authUser: authUser, activePersona: activePersona, creds: creds, demoMode: demoMode, srvManaged: srvManaged, saveCreds: setCreds }),
+      : React.createElement(Splash, { onSelect: function(id, q) { if (q) setSearchQ(q); chooseSection(id); }, authUser: authUser, activePersona: activePersona, creds: creds, demoMode: demoMode, srvManaged: srvManaged, saveCreds: setCreds }),
     React.createElement(FeedbackButton, { section: section, persona: null, demoMode: demoMode, srvManaged: srvManaged, pagePrefix: 'tech-catalog/' }),
     peekStack.length > 0 && React.createElement(ElementDetailModal, { key: 'peek', stack: peekStack, creds: creds, onNavigate: handleNavigate, onBack: backPeek, onClose: closePeek })
   ))));
