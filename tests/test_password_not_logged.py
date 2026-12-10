@@ -150,6 +150,14 @@ logger.complete()
 """
 
 
+def _child_file(tmp_path: Path) -> Path:
+    """The child as a real file: loguru's diagnose annotates values from the failing line's source, which a `python -c`
+    frame may not have on every Python version, so a -c child could pass (or fail) for the wrong reason."""
+    path = tmp_path / "child.py"
+    path.write_text(CHILD, encoding="utf-8")
+    return path
+
+
 @by_tree
 def test_a_child_that_logs_a_password_in_scope_does_not_write_it_to_its_own_file_log(tree_modules, monkeypatch, tmp_path):
     """The dr_egeria child has pyegeria's file sink, which sets no diagnose. The child's environment must turn it off."""
@@ -160,7 +168,7 @@ def test_a_child_that_logs_a_password_in_scope_does_not_write_it_to_its_own_file
     for userid in ("someuser", None):                       # the declared-user path and the no-user path
         _, _, env = bb.run_command(doc, userid)
         log = tmp_path / f"child-{userid}.log"
-        subprocess.run([sys.executable, "-c", CHILD, str(log), PW], env=env, check=True, capture_output=True)
+        subprocess.run([sys.executable, str(_child_file(tmp_path)), str(log), PW], env=env, check=True, capture_output=True)
         text = log.read_text()
         assert "sign in failed" in text and "TypeError" in text
         assert PW not in text
@@ -170,7 +178,7 @@ def test_without_the_environment_the_child_would_have_leaked(tmp_path):
     """The guard is meaningful: the same child with the loguru default (diagnose on) does write it."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("LOGURU_")}
     log = tmp_path / "child.log"
-    subprocess.run([sys.executable, "-c", CHILD, str(log), PW], env=env, check=True, capture_output=True)
+    subprocess.run([sys.executable, str(_child_file(tmp_path)), str(log), PW], env=env, check=True, capture_output=True)
     assert PW in log.read_text()
 
 
