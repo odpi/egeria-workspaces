@@ -1,0 +1,31 @@
+{
+  "_fixture": "stand-in until Laz-host's export: README.md supporting (rule 60-supporting-files per the note)",
+  "elementHeader": {
+    "class": "ElementHeader",
+    "status": "ACTIVE",
+    "type": {
+      "typeName": "DataFile"
+    },
+    "origin": {},
+    "guid": "fixture-README.md",
+    "anchor": {},
+    "otherClassifications": [
+      {
+        "class": "ElementClassification",
+        "status": "ACTIVE",
+        "type": {
+          "typeName": "ContentRelevance"
+        },
+        "classificationOrigin": "ASSIGNED",
+        "classificationName": "ContentRelevance",
+        "classificationProperties": {
+          "class": "ContentRelevanceProperties",
+          "typeName": "ContentRelevance",
+          "relevanceClass": "supporting",
+          "basis": "contentRelevanceRule: 60-supporting-files",
+          "confidence": "60"
+        }
+      }
+    ]
+  }
+}

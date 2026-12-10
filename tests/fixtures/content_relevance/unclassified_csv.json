@@ -1,0 +1,14 @@
+{
+  "_fixture": "a CSV the writer's rules did not match: no ContentRelevance at all",
+  "elementHeader": {
+    "class": "ElementHeader",
+    "status": "ACTIVE",
+    "type": {
+      "typeName": "CSVFile"
+    },
+    "origin": {},
+    "guid": "fixture-PROJ-CT-001.csv",
+    "anchor": {},
+    "otherClassifications": []
+  }
+}

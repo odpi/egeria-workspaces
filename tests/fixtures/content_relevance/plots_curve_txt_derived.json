@@ -1,0 +1,31 @@
+{
+  "_fixture": "stand-in until Laz-host's export: plots/curve.txt derived",
+  "elementHeader": {
+    "class": "ElementHeader",
+    "status": "ACTIVE",
+    "type": {
+      "typeName": "DataFile"
+    },
+    "origin": {},
+    "guid": "fixture-curve.txt",
+    "anchor": {},
+    "otherClassifications": [
+      {
+        "class": "ElementClassification",
+        "status": "ACTIVE",
+        "type": {
+          "typeName": "ContentRelevance"
+        },
+        "classificationOrigin": "ASSIGNED",
+        "classificationName": "ContentRelevance",
+        "classificationProperties": {
+          "class": "ContentRelevanceProperties",
+          "typeName": "ContentRelevance",
+          "relevanceClass": "derived",
+          "basis": "contentRelevanceRule: derived",
+          "confidence": "0"
+        }
+      }
+    ]
+  }
+}

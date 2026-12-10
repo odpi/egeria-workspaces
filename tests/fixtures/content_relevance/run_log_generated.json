@@ -1,0 +1,31 @@
+{
+  "_fixture": "real: run.log, laz 2026-12-10",
+  "elementHeader": {
+    "class": "ElementHeader",
+    "status": "ACTIVE",
+    "type": {
+      "typeName": "LogFile"
+    },
+    "origin": {},
+    "guid": "fixture-run.log",
+    "anchor": {},
+    "otherClassifications": [
+      {
+        "class": "ElementClassification",
+        "status": "ACTIVE",
+        "type": {
+          "typeName": "ContentRelevance"
+        },
+        "classificationOrigin": "ASSIGNED",
+        "classificationName": "ContentRelevance",
+        "classificationProperties": {
+          "class": "ContentRelevanceProperties",
+          "typeName": "ContentRelevance",
+          "relevanceClass": "generated",
+          "basis": "contentRelevanceRule: 40-generated-files",
+          "confidence": "70"
+        }
+      }
+    ]
+  }
+}
