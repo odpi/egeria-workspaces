@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Overview's karma leaderboard says when it could not be read**, instead of "Loading…" for good (PO-86, [#917](https://github.com/odpi/egeria-workspaces/pull/917)).
 
 ### Security
+- **The Portal's Kroki diagram route is rate-limited**, quickstart and freshstart: `POST /api/diagrams/mermaid` takes 60 draws a minute per client (`DIAGRAM_LIMIT`, keyed on the real client address as the PO-83 limits are). Any signed-in user could send it source, and each draw is a headless-browser render on the host. Pele draws in the browser and is not affected; only the Kroki backup counts, or every diagram where the renderer is set to Kroki.
 - **The freshstart Portal has a server-side sign-in gate** (PO-78, [#912](https://github.com/odpi/egeria-workspaces/pull/912)). Before it, a read route answered a caller with no session as the Portal's service user.
 - **`/api/egeria-token` needs a signed-in user when no password is sent** (PO-68, [#907](https://github.com/odpi/egeria-workspaces/pull/907)). On freshstart, an empty request used to mint a token for the service user.
 - **Neither stack publishes its MCP token** (PO-79, PO-82, [#914](https://github.com/odpi/egeria-workspaces/pull/914)). `MCP_ACCESS_TOKEN` is generated into `.env` and kept; the value that used to be published is refused; on freshstart, unset means MCP is off.
