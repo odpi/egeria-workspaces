@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the Egeria project.
 """Notebook 07 (copies and versions, D-LP-3): it runs top to bottom from a checkout, with the network blocked, in well under 2 minutes; its
-outputs are cleared; it holds no absolute or local path; it imports only the standard library, the generator beside it and the trellis-layout
-package, plus the display helper; NON-DEFAULT CONFIGURATION is printed before the result; the counts are one original, ten copies and one
+outputs are cleared; it holds no absolute or local path; it imports only the standard library, the generator beside it and pyegeria's layout
+recognizer, plus the display helper; NON-DEFAULT CONFIGURATION is printed before the result; the counts are one original, ten copies and one
 look-alike; the not-wired-up cells are marked and do nothing; it reads no environment variable."""
 import json
 import re
@@ -13,16 +13,17 @@ from pathlib import Path
 
 import pytest
 
-trellis_layout = pytest.importorskip("trellis_layout")   # the notebook installs the pinned trellis-layout package; without it these tests skip
+layout = pytest.importorskip("pyegeria.layout")   # the notebook installs the pinned pyegeria release; without it these tests skip
 
 HERE = Path(__file__).resolve().parents[1]
 NB = HERE / "07 copies-and-versions.ipynb"
 NB04A = HERE / "04a simulation-case-layout.ipynb"
-PACKAGE_PARENT = str(Path(trellis_layout.__file__).resolve().parents[1])   # handed to the isolated runner, installed or not
+PACKAGE_PARENT = str(Path(layout.__file__).resolve().parents[2])   # where pyegeria is installed: handed to the isolated runner
 RUNNER = r'''
 import json, os, socket, sys
 nb, pkg = sys.argv[1], sys.argv[2]
 sys.path.insert(0, pkg)
+import pyegeria.layout   # imported before the network is blocked: pyegeria imports ssl, whose socket subclass needs the real socket
 os.chdir(os.path.dirname(nb))
 def no_net(*a, **k):
     raise OSError("network blocked")
@@ -37,8 +38,8 @@ for c in json.load(open(nb, encoding="utf-8"))["cells"]:
 
 def package_banner():
     """The recognizer's own NON-DEFAULT CONFIGURATION line, taken from the package (never copied here)."""
-    from trellis_layout.recognizer import configuration
-    from trellis_layout.recognizer.layout_profile import SHIPPED_DIR, load_profile
+    from pyegeria.layout import configuration
+    from pyegeria.layout.profiles import SHIPPED_DIR, load_profile
     conf = dict(configuration.provenance(load_profile("generic-relevance", SHIPPED_DIR)), default_configuration=False)
     return next(line for line in configuration.report_section(conf) if "NON-DEFAULT CONFIGURATION" in line).replace("**", "")
 
@@ -80,10 +81,10 @@ def test_no_absolute_or_local_path():
         assert not re.search(pat, text), pat
 
 
-def test_imports_only_the_standard_library_the_generator_and_trellis_layout():
+def test_imports_only_the_standard_library_the_generator_and_pyegeria():
     src = "\n".join("".join(c["source"]) for c in cells() if c["cell_type"] == "code")
     mods = set(re.findall(r"^\s*(?:from|import)\s+([A-Za-z_][\w]*)", src, re.M))
-    assert mods <= {"json", "sys", "tempfile", "pathlib", "collections", "shutil", "copies_gen", "layout_show", "trellis_layout"}, mods
+    assert mods <= {"json", "sys", "tempfile", "pathlib", "collections", "shutil", "copies_gen", "layout_show", "pyegeria"}, mods
 
 
 def test_no_environment_variable_and_no_optional_cell():
@@ -95,7 +96,7 @@ def test_the_install_cell_is_the_same_pin_as_04a():
     pin = [c for c in cells() if c["cell_type"] == "code" and "".join(c["source"]).startswith("%pip")]
     pin04a = [c for c in cells(NB04A) if c["cell_type"] == "code" and "".join(c["source"]).startswith("%pip")]
     assert len(pin) == 1 and pin[0]["source"] == pin04a[0]["source"]
-    assert "trellis-layout-v0.1.0" in "".join(pin[0]["source"])
+    assert "pyegeria==6.3.11" in "".join(pin[0]["source"])
 
 
 def test_the_counts_are_ten_copies_and_one_look_alike():

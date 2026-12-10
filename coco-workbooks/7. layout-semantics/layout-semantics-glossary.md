@@ -35,7 +35,7 @@ the next.  The same model then checks **conformance**: whether a tree follows a 
 The same words came back with different meanings as the work went on.  *Run* meant a case to one reader and an
 execution to another; *spent*, *held out* and *fit* were used as if everyone knew the method behind them; *not checked*
 was easy to confuse with *unexpected*.  This glossary fixes the meaning that the briefs, design notes and the
-`layout-profiles` README use.  The simulation terms follow the Architect's glossary of simulation studies, and where that
+layout recognizer's guide (pyegeria `docs/layout-recognition.md`) use.  The simulation terms follow the Architect's glossary of simulation studies, and where that
 glossary maps a term to an Egeria type the mapping is given in the term's description.  No new Egeria type is proposed
 here.
 
@@ -405,7 +405,7 @@ Layout Profile
 A versioned document that says how a kind of tree is laid out: which folders are components, what role each file plays, what is hidden, and, optionally, which names and structure are expected.
 
 ### Description
-A layout profile is a small YAML document with a stable profile id, a semantic version, a status, the roles it knows, the relevance of each role, an ordered list of rules and, optionally, conformance items (path grammar, name grammar, required items and closed sets). Any rule change bumps the version. The loader rejects an unknown key, an unknown role or relevance, a duplicate rule id and a rule without evidence. The profiles of this project live in `layout-profiles/profiles/`, for example `generic-relevance`, `code-repo-conventions`, `docs-site`, `workspace-repo`, `bids-dataset` and `fea-sweep`. A layout profile is not an Egeria type. In Egeria its naming rules could be held as NamingStandardRule elements (`namePatterns`) grouped in a NamingStandardRuleSet; its path and structure rules have no Egeria element today, which the Architect's Egeria-fit review lists as a candidate feature to raise, not a decided one.
+A layout profile is a small YAML document with a stable profile id, a semantic version, a status, the roles it knows, the relevance of each role, an ordered list of rules and, optionally, conformance items (path grammar, name grammar, required items and closed sets). Any rule change bumps the version. The loader rejects an unknown key, an unknown role or relevance, a duplicate rule id and a rule without evidence. The shipped profiles live in pyegeria, in `pyegeria/layout/profiles/` (`pyegeria.layout.profiles.SHIPPED_DIR`), for example `generic-relevance`, `code-repo-conventions`, `docs-site`, `workspace-repo`, `bids-dataset` and `fea-sweep`. A layout profile is not an Egeria type. In Egeria its naming rules could be held as NamingStandardRule elements (`namePatterns`) grouped in a NamingStandardRuleSet; its path and structure rules have no Egeria element today, which the Architect's Egeria-fit review lists as a candidate feature to raise, not a decided one.
 
 ### Glossary Name
 Glossary::LayoutSemanticsGlossary

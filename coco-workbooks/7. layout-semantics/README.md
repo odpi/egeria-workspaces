@@ -3,14 +3,14 @@
 
 # 7. Layout semantics
 
-Workbooks that show what the layout recognizer in the [`trellis-layout`](https://github.com/dwolfson/trellis/tree/trellis-layout-v0.1.0/packages/trellis-layout) package (pinned to the tag `trellis-layout-v0.1.0`) can say about a folder tree, by names
+Workbooks that show what the layout recognizer in pyegeria, [`pyegeria.layout`](https://github.com/odpi/egeria-python/blob/main/docs/layout-recognition.md) (pinned to pyegeria 6.3.11) can say about a folder tree, by names
 (and a few named manifest fields) only.
 
 - [05 Conformance and drift](05%20conformance-and-drift.ipynb): does a study still follow its agreed layout, and what changed since the last
   survey? Generate a synthetic BIDS-shaped tree, check it against the `bids-dataset` profile, inject deviations, survey again (95% conformant;
   13 findings), report drift (13 new since last survey), then the real ds000117 file list, reported and not scored. That part runs locally with
   Python and PyYAML. A second, **trial** part records a hand-written layout (`bids-study-template.txt`) in an Egeria 6.4 platform, has Egeria
-  survey the two studies, and compares the findings (`layout_egeria.py`). It needs the network, uses pyegeria code that is not released yet, and
+  survey the two studies, and compares the findings (`layout_egeria.py`). It needs the network, uses pyegeria 6.3.11, and
   writes elements named `trial-nb05-...`; without an Egeria password those cells do nothing. The Resource Explorer step is not wired up yet.
   `layout_show.py`, beside the notebooks, draws the trees and tables.
 - [04a Simulation-case layout](04a%20simulation-case-layout.ipynb): which cases of a parametric FEA sweep exist, which ran, which are not part of

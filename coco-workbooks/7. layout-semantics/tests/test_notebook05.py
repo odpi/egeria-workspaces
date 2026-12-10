@@ -3,7 +3,7 @@
 """Notebook 05, Part 2: the three-way comparison on results recorded from Egeria folder surveys, the hand-written template against the
 generated study, running the Egeria steps twice against a stand-in, and the committed notebook's form.
 
-The tests that need pyegeria's directory-layout code, or the trellis-layout package, skip without it."""
+The tests that need pyegeria's directory-layout code or its layout recognizer skip without it."""
 import json
 import re
 import sys
@@ -90,13 +90,12 @@ def test_egeria_not_run_is_not_egeria_found_nothing():
 
 def test_template_accepts_the_study_and_finds_exactly_the_injected_name_faults():
     layout = pytest.importorskip("pyegeria.layout")
-    trellis_layout = pytest.importorskip("trellis_layout")
-    from trellis_layout.samples import bids_gen
+    from samples import bids_gen
 
     template = (HERE / "bids-study-template.txt").read_text()
     clean, _ = bids_gen.generate(1, 6, 2, [])
     assert layout.check_layout(template, sorted(clean))["violationCount"] == 0
-    spec = Path(trellis_layout.__file__).parent / "samples" / "specs" / "drift-a.yaml"
+    spec = HERE / "samples" / "specs" / "drift-a.yaml"
     drifted, truth = bids_gen.generate(1, 6, 2, bids_gen.load_spec(spec))
     found = le.layout_keys(layout.check_layout(template, sorted(drifted))["findings"])
     assert {path for _, path in found} == {t["path"] for t in truth if t["kind"] != "content-type"}
@@ -220,4 +219,5 @@ def test_notebook_is_committed_clean_and_holds_no_secret_or_local_path():
     text = "\n".join("".join(c["source"]) for c in cells) + (HERE / "layout_egeria.py").read_text()
     assert not re.search(r"/Users/|user_pass\s*=\s*['\"]|PASSWORD['\"]\s*,\s*['\"]", text)
     assert "Not wired up yet" not in text
-    assert re.search(r"github\.com/odpi/egeria-python@[0-9a-f]{40}", text) and "Trial only" in text
+    assert '%pip install -q "pyegeria==6.3.11"' in text, "the release pin at the top"
+    assert not re.search(r"github\.com/odpi/egeria-python@[0-9a-f]{40}", text) and "Trial only" not in text, "no trial install left"

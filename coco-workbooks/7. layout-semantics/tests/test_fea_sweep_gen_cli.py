@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright Contributors to the Egeria project.
 """Phase 2 notebook 04a: the command line and the output writing of samples/fea_sweep_gen.py (a local-model draft, reviewed)."""
 import json
 import subprocess
