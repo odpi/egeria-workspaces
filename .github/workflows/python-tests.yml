@@ -82,6 +82,11 @@ jobs:
         pytest tests/test_portal_diagrams.py
         pytest tests/test_egeria_diagrams_js.py
 
+    - name: Back from View in The Catalog, and a changed static file needs a new ?v= stamp
+      run: |
+        pytest tests/test_catalog_back.py
+        pytest tests/test_static_stamps.py
+
     - name: Run Quickstart Handler tests
       run: |
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_fastapi_handler_health.py compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_mcp_server_basic.py
