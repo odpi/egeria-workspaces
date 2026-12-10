@@ -91,6 +91,10 @@ jobs:
       run: |
         pytest tests/test_file_state.py
 
+    - name: A password never reaches argv, a log line or an open log route
+      run: |
+        pytest tests/test_password_not_logged.py
+
     - name: Run Quickstart Handler tests
       run: |
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_fastapi_handler_health.py compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_mcp_server_basic.py
