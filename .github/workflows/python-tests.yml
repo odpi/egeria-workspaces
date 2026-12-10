@@ -87,6 +87,10 @@ jobs:
         pytest tests/test_catalog_back.py
         pytest tests/test_static_stamps.py
 
+    - name: File-state badges (ContentRelevance) in The Catalog, on real element fixtures
+      run: |
+        pytest tests/test_file_state.py
+
     - name: Run Quickstart Handler tests
       run: |
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_fastapi_handler_health.py compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_mcp_server_basic.py
