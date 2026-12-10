@@ -255,6 +255,13 @@ def platform(monkeypatch):
     return p
 
 
+@pytest.fixture(autouse=True)
+def _empty_use_cache():
+    dlh._use_cache.clear()
+    yield
+    dlh._use_cache.clear()
+
+
 @pytest.fixture
 def api():
     app = FastAPI()
@@ -271,6 +278,132 @@ def test_list_shared_layout(platform, api):
     row = d["items"][0]
     assert d["state"] == "read"
     assert (row["shared"], row["private"], row["enforcementMode"], row["folderCount"]) == (True, False, "enforced", 1)
+
+
+def test_list_with_counts_false_answers_at_once_and_says_counting_not_zero(platform, api):
+    platform.related_calls = 0
+    d = api.get(LIST + "?counts=false").json()
+    row = d["items"][0]
+    assert d["state"] == "read" and row["displayName"]
+    assert row["useRead"] is None and row["folderCount"] is None and row["ruleCount"] is None
+    assert row["shared"] is None and row["private"] is None
+
+
+def test_the_use_route_fills_in_one_layouts_counts(platform, api):
+    row = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    assert (row["state"], row["useRead"], row["shared"], row["folderCount"]) == ("read", True, True, 1)
+    assert row["guid"] == SCHEMA_GUID
+
+
+def test_the_use_route_when_links_cannot_be_read_is_not_read_never_zero(platform, api):
+    platform.fail_related = True
+    row = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    assert row["useRead"] is False and row["folderCount"] is None
+
+
+def test_the_use_route_says_so_before_6_4(platform, api):
+    platform.version = (False, "6.3")
+    assert api.get(f"{LIST}/{SCHEMA_GUID}/use").json()["state"] == "needs-6.4"
+
+
+def test_use_is_remembered_briefly_and_fresh_reads_again(platform, api, monkeypatch):
+    reads = []
+    real = dlh._layout_use
+
+    async def counting(reader, guid):
+        reads.append(guid)
+        return await real(reader, guid)
+    monkeypatch.setattr(dlh, "_layout_use", counting)
+    api.get(LIST); api.get(f"{LIST}/{SCHEMA_GUID}"); api.get(f"{LIST}/{SCHEMA_GUID}/use")
+    assert len(reads) == 1, "the list, the layout page and its use share one read"
+    api.get(LIST + "?fresh=true")
+    assert len(reads) == 2
+    monkeypatch.setattr(dlh, "_USE_TTL_SECONDS", 0.0)
+    api.get(LIST)
+    assert len(reads) == 3, "after the time is up it is read again"
+
+
+def test_the_forlineage_toggle_never_shares_remembered_counts(monkeypatch):
+    """A viewer who switches Promise/Memento off must not see what the toggle-on read found for 60 s, or the reverse."""
+    from egeria_auth import lineage_scope
+    seen = []
+
+    async def layout_use(reader, guid):
+        on = dlh.lineage_key() == "|fl"
+        seen.append(on)
+        return {"rules": [], "private": True, "shared": False,
+                "folders": [{"guid": "f1"}, {"guid": "lineage-folder"}] if on else [{"guid": "f1"}]}
+    monkeypatch.setattr(dlh, "_layout_use", layout_use)
+
+    async def counts(on):
+        with lineage_scope(on):
+            use, _, remembered = await dlh._cached_use(None, ("viewer" + dlh.lineage_key(), None, None, "g"), "g")
+        return len(use["folders"]), remembered
+    import asyncio
+    assert asyncio.run(counts(True)) == (2, False)
+    assert asyncio.run(counts(False)) == (1, False), "toggle off reads again, not the toggle-on answer"
+    assert asyncio.run(counts(True)) == (2, True) and asyncio.run(counts(False)) == (1, True)
+    assert seen == [True, False]
+
+
+def test_the_viewer_key_carries_the_lineage_key():
+    import asyncio
+    from egeria_auth import lineage_scope
+
+    class Req:
+        headers = {"X-Egeria-Token": "t"}
+    with lineage_scope(True):
+        on = dlh._viewer(Req())
+    with lineage_scope(False):
+        off = dlh._viewer(Req())
+    assert on != off and on.endswith("|fl")
+
+
+def test_the_use_route_before_6_4_still_ends_in_not_read(platform, api):
+    platform.version = (False, "6.3")
+    row = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    assert row["state"] == "needs-6.4" and row["useRead"] is False and row["folderCount"] is None
+
+
+def test_remembered_counts_say_when_they_were_read(platform, api):
+    first = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    second = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    assert first["useRemembered"] is False and second["useRemembered"] is True
+    assert second["useReadAt"] == first["useReadAt"] and first["useReadAt"] > 1e9
+
+
+def test_remembered_counts_show_as_of_in_the_row():
+    text = run_js("dlUseText({useRead: true, shared: true, private: false, ruleCount: 1, enforcementMode: 'enforced', "
+                  "folderCount: 2, useRemembered: true, useReadAt: 1796864400})")
+    assert "as of " in text and "remembered" in text
+    assert "as of" not in run_js("dlUseText({useRead: true, shared: true, private: false, ruleCount: 1, "
+                                 "enforcementMode: 'enforced', folderCount: 2, useRemembered: false, useReadAt: 1})")
+
+
+def test_use_is_remembered_per_viewer(platform, api, monkeypatch):
+    reads = []
+    real = dlh._layout_use
+
+    async def counting(reader, guid):
+        reads.append(guid)
+        return await real(reader, guid)
+    monkeypatch.setattr(dlh, "_layout_use", counting)
+    api.get(LIST, headers={"X-Egeria-Token": "a"}); api.get(LIST, headers={"X-Egeria-Token": "b"})
+    api.get(LIST, headers={"X-Egeria-Token": "a"})
+    assert len(reads) == 2, "what Egeria returns depends on who asks, so two viewers never share"
+
+
+def test_the_timing_header_says_where_the_time_went(platform, api):
+    h = api.get(LIST).headers["Server-Timing"]
+    assert "open;dur=" in h and "total;dur=" in h and "related;dur=" in h and "calls" in h
+
+
+def test_the_timing_header_accounts_for_the_find_and_the_open_steps(platform, api):
+    """Counts-off list: the find reads and each step of `open` are listed, so no large part of `total` is unexplained."""
+    h = api.get(LIST + "?counts=false").headers["Server-Timing"]
+    for bucket in ("open-clients;dur=", "open-version;dur=", "open-types;dur=", "find;dur="):
+        assert bucket in h, h
+    assert 'find;dur=' in h and "calls" in h
 
 
 def test_list_private_layout(platform, api):
@@ -369,7 +502,8 @@ def test_annotation_merged_away_while_reading_is_dropped(platform, api):
 def test_routes_take_no_user_or_password():
     for route in dlh.router.routes:
         names = {q.name for q in route.dependant.query_params}
-        assert names == {"url", "server"}
+        assert {"user_id", "user_pwd", "password"}.isdisjoint(names)
+        assert names <= {"url", "server", "counts", "fresh"}
 
 
 def test_real_pyegeria_main_has_the_reads_when_installed():
@@ -406,6 +540,16 @@ def test_headline_and_pattern_words():
     assert run_js(f"dlHeadline({json.dumps(latest)}, 'L', 'R')") == \
         "66% conform (6 of 9 checked), 3 violations, against L under R (enforced)"
     assert run_js(r"dlPatternMeaning('run_{n:\\d+}')") == r"A name of this form, where n = any text matching \d+"
+
+
+def test_a_layout_still_being_counted_never_says_zero_folders():
+    text = run_js("dlUseText({useRead: null, folderCount: null, ruleCount: null, shared: null, private: null})")
+    assert "counting" in text and "0" not in text and "no rule" not in text and "Not used" not in text
+
+
+def test_the_list_asks_for_the_rows_first_and_fills_the_counts_in_after():
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert "directory-layouts?counts=false" in src and "/use'" in src
 
 
 def test_unread_use_is_not_no_rule():
@@ -712,3 +856,34 @@ def test_view_wired_in_both_stacks(base):
             "resolveNav: _resolveTypeToNav })") in html
     for f in ("directory_layout_handler.py", "static/directory-layouts-ui.js"):
         assert (base / f).read_text() == (MODULE / f).read_text(), f
+
+
+def test_the_layout_page_says_when_its_rules_and_folders_were_remembered_and_fresh_reads_again(platform, api, monkeypatch):
+    reads = []
+    real = dlh._layout_use
+
+    async def counting(reader, guid):
+        reads.append(guid)
+        return await real(reader, guid)
+    monkeypatch.setattr(dlh, "_layout_use", counting)
+    first = api.get(f"{LIST}/{SCHEMA_GUID}").json()
+    second = api.get(f"{LIST}/{SCHEMA_GUID}").json()
+    assert first["useRemembered"] is False and second["useRemembered"] is True
+    assert second["useReadAt"] == first["useReadAt"]
+    third = api.get(f"{LIST}/{SCHEMA_GUID}?fresh=true").json()
+    assert third["useRemembered"] is False and len(reads) == 2 and third["useReadAt"] >= first["useReadAt"]
+
+
+def test_the_layout_page_memory_is_per_viewer_and_lineage_key(platform, api):
+    api.get(f"{LIST}/{SCHEMA_GUID}", headers={"X-Egeria-Token": "a"})
+    again = api.get(f"{LIST}/{SCHEMA_GUID}", headers={"X-Egeria-Token": "b"}).json()
+    assert again["useRemembered"] is False, "another viewer never gets the first one's memory"
+    assert "lineage_key" in (HANDLER_SRC := (MODULE / "directory_layout_handler.py").read_text())
+    assert "_viewer(request)" in HANDLER_SRC[HANDLER_SRC.index("async def get_directory_layout("):]
+
+
+def test_the_layout_page_shows_as_of_and_a_refresh_button():
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert "data-dl-refresh" in src and "'?fresh=true'" in src and "dlRememberedText(d)" in src
+    assert "as of" in run_js("dlRememberedText({useRemembered: true, useReadAt: 1796864400})")
+    assert run_js("dlRememberedText({useRemembered: false, useReadAt: 1796864400})") == ""
