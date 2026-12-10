@@ -41,7 +41,8 @@ function dlUseText(item) {
   var mode = !item.ruleCount ? 'no rule' : (item.enforcementMode || 'enforcement mode not recorded') +
     (item.ruleCount > 1 ? ' (' + item.ruleCount + ' rules)' : '');
   var n = item.folderCount;
-  return kinds.join(' · ') + ' · ' + mode + ' · ' + n + (n === 1 ? ' folder' : ' folders');
+  var asOf = item.useRemembered && item.useReadAt ? ' · as of ' + new Date(item.useReadAt * 1000).toTimeString().slice(0, 5) + ' (remembered)' : '';
+  return kinds.join(' · ') + ' · ' + mode + ' · ' + n + (n === 1 ? ' folder' : ' folders') + asOf;
 }
 
 function dlCardinality(seg) {

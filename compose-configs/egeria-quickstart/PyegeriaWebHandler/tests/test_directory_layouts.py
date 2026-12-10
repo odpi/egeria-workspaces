@@ -323,6 +323,63 @@ def test_use_is_remembered_briefly_and_fresh_reads_again(platform, api, monkeypa
     assert len(reads) == 3, "after the time is up it is read again"
 
 
+def test_the_forlineage_toggle_never_shares_remembered_counts(monkeypatch):
+    """A viewer who switches Promise/Memento off must not see what the toggle-on read found for 60 s, or the reverse."""
+    from egeria_auth import lineage_scope
+    seen = []
+
+    async def layout_use(reader, guid):
+        on = dlh.lineage_key() == "|fl"
+        seen.append(on)
+        return {"rules": [], "private": True, "shared": False,
+                "folders": [{"guid": "f1"}, {"guid": "lineage-folder"}] if on else [{"guid": "f1"}]}
+    monkeypatch.setattr(dlh, "_layout_use", layout_use)
+
+    async def counts(on):
+        with lineage_scope(on):
+            use, _, remembered = await dlh._cached_use(None, ("viewer" + dlh.lineage_key(), None, None, "g"), "g")
+        return len(use["folders"]), remembered
+    import asyncio
+    assert asyncio.run(counts(True)) == (2, False)
+    assert asyncio.run(counts(False)) == (1, False), "toggle off reads again, not the toggle-on answer"
+    assert asyncio.run(counts(True)) == (2, True) and asyncio.run(counts(False)) == (1, True)
+    assert seen == [True, False]
+
+
+def test_the_viewer_key_carries_the_lineage_key():
+    import asyncio
+    from egeria_auth import lineage_scope
+
+    class Req:
+        headers = {"X-Egeria-Token": "t"}
+    with lineage_scope(True):
+        on = dlh._viewer(Req())
+    with lineage_scope(False):
+        off = dlh._viewer(Req())
+    assert on != off and on.endswith("|fl")
+
+
+def test_the_use_route_before_6_4_still_ends_in_not_read(platform, api):
+    platform.version = (False, "6.3")
+    row = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    assert row["state"] == "needs-6.4" and row["useRead"] is False and row["folderCount"] is None
+
+
+def test_remembered_counts_say_when_they_were_read(platform, api):
+    first = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    second = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    assert first["useRemembered"] is False and second["useRemembered"] is True
+    assert second["useReadAt"] == first["useReadAt"] and first["useReadAt"] > 1e9
+
+
+def test_remembered_counts_show_as_of_in_the_row():
+    text = run_js("dlUseText({useRead: true, shared: true, private: false, ruleCount: 1, enforcementMode: 'enforced', "
+                  "folderCount: 2, useRemembered: true, useReadAt: 1796864400})")
+    assert "as of " in text and "remembered" in text
+    assert "as of" not in run_js("dlUseText({useRead: true, shared: true, private: false, ruleCount: 1, "
+                                 "enforcementMode: 'enforced', folderCount: 2, useRemembered: false, useReadAt: 1})")
+
+
 def test_use_is_remembered_per_viewer(platform, api, monkeypatch):
     reads = []
     real = dlh._layout_use

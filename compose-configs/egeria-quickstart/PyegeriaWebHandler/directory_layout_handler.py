@@ -44,7 +44,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from loguru import logger
 
 import egeria_6_4_support as e64
-from egeria_auth import async_apply_token, service_password
+from egeria_auth import async_apply_token, lineage_key, service_password
 from egeria_error_mapping import EGERIA_ERROR_RESPONSES, raise_egeria_http_error
 
 router = APIRouter(tags=["tech-catalog"])
@@ -55,7 +55,8 @@ _MAX_FOLDERS_WITH_FINDINGS = 50
 _CONCURRENCY = 5
 # How a layout is used (rules, folders) is the slow part of a request: several dependent reads per layout. It is kept
 # for a short while per viewer, so the list, a layout's own page and a refresh a moment later do not read it all again.
-# The viewer is part of the key because what Egeria returns depends on who is asking (zone security).
+# The viewer is part of the key because what Egeria returns depends on who is asking (zone security), and so is
+# lineage_key(): with the Promise/Memento toggle on, Egeria also returns the elements it hides by default.
 _USE_TTL_SECONDS = 60.0
 _use_cache: dict = {}
 
@@ -583,30 +584,34 @@ async def _layout_use(reader: _Reader, schema_guid: str) -> dict:
 
 def _viewer(request: Request) -> str:
     token = request.headers.get("X-Egeria-Token") or ""
-    return hashlib.sha256(token.encode()).hexdigest()[:16] if token else "service"
+    return (hashlib.sha256(token.encode()).hexdigest()[:16] if token else "service") + lineage_key()
 
 
-async def _cached_use(reader: _Reader, key: tuple, guid: str, fresh: bool = False) -> dict:
-    """_layout_use, remembered for _USE_TTL_SECONDS per (viewer, platform, layout). `fresh` reads again."""
+async def _cached_use(reader: _Reader, key: tuple, guid: str, fresh: bool = False) -> tuple:
+    """(use, read_at, remembered): _layout_use, kept for _USE_TTL_SECONDS per (viewer incl. lineage_key(), platform,
+    layout). `read_at` is when Egeria was read (epoch seconds); `remembered` is True when that was an earlier request.
+    `fresh` reads again."""
     now = time.monotonic()
     hit = _use_cache.get(key)
     if hit and not fresh and now - hit[0] < _USE_TTL_SECONDS:
-        return hit[1]
+        return hit[1], hit[2], True
     use = await _layout_use(reader, guid)
     for k in [k for k, v in _use_cache.items() if now - v[0] >= _USE_TTL_SECONDS]:   # keep the cache small
         del _use_cache[k]
-    _use_cache[key] = (now, use)
-    return use
+    read_at = time.time()
+    _use_cache[key] = (now, use, read_at)
+    return use, read_at, False
 
 
-def _use_fields(use: Optional[dict]) -> dict:
-    """The list row's use fields. None (the links could not be read) is `useRead: False` and unknown counts, never 0."""
+def _use_fields(use: Optional[dict], read_at: Optional[float] = None, remembered: bool = False) -> dict:
+    """The list row's use fields. None (the links could not be read) is `useRead: False` and unknown counts, never 0.
+    `useReadAt` (epoch seconds) and `useRemembered` say when the counts were read and whether an earlier request did."""
     if use is None:
         return {"useRead": False, "private": None, "shared": None, "ruleCount": None, "enforcementMode": None,
                 "folderCount": None}
     return {"useRead": True, "private": use["private"], "shared": use["shared"], "ruleCount": len(use["rules"]),
             "enforcementMode": use["rules"][0]["enforcementMode"] if use["rules"] else None,
-            "folderCount": len(use["folders"])}
+            "folderCount": len(use["folders"]), "useReadAt": read_at, "useRemembered": remembered}
 
 
 # A row whose use is still being read: `useRead` is null, so the page says "counting", not "0 folders".
@@ -643,11 +648,12 @@ async def list_directory_layouts(request: Request, response: Response, url: Opti
             if not counts:
                 return {**item, **_USE_LOADING}
             try:
-                use = await _cached_use(reader, (_viewer(request), url, server, st["guid"]), st["guid"], fresh)
+                use, read_at, remembered = await _cached_use(
+                    reader, (_viewer(request), url, server, st["guid"]), st["guid"], fresh)
             except Exception as e:  # noqa: BLE001 -- one layout's links failing is "not read", never "0 folders"
                 logger.warning(f"Directory layouts: links of {st.get('guid')} not read: {e}")
                 return {**item, **_use_fields(None)}
-            return {**item, **_use_fields(use)}
+            return {**item, **_use_fields(use, read_at, remembered)}
 
         items = await asyncio.gather(*(row(st) for st in found))
         server_timing(response, "list", started, opened, reader)
@@ -667,15 +673,15 @@ async def get_directory_layout_use(guid: str, request: Request, response: Respon
         started = time.perf_counter()
         reader, absence, _ = await _open(url, server)
         opened = time.perf_counter()
-        if absence:
-            return {"guid": guid, **absence}
+        if absence:   # the row still ends in "not read" (useRead false), never stays "counting"
+            return {"guid": guid, **absence, **_use_fields(None)}
         try:
-            use = await _cached_use(reader, (_viewer(request), url, server, guid), guid, fresh)
+            use, read_at, remembered = await _cached_use(reader, (_viewer(request), url, server, guid), guid, fresh)
         except Exception as e:  # noqa: BLE001 -- "not read", never "0 folders"
             logger.warning(f"Directory layouts: links of {guid} not read: {e}")
-            use = None
+            use, read_at, remembered = None, None, False
         server_timing(response, "use", started, opened, reader)
-        return {"guid": guid, "state": "read", **_use_fields(use)}
+        return {"guid": guid, "state": "read", **_use_fields(use, read_at, remembered)}
     except HTTPException:
         raise
     except Exception as exc:  # noqa: BLE001
@@ -695,7 +701,7 @@ async def get_directory_layout(guid: str, request: Request, response: Response, 
             raise HTTPException(status_code=404, detail=f"No directory layout {guid!r} is visible to you. It may "
                                                         "not exist, or zone security may hide it.")
         layout = await reader.schema._async_get_directory_layout(guid)
-        use = await _cached_use(reader, (_viewer(request), url, server, guid), guid)
+        use, _read_at, _remembered = await _cached_use(reader, (_viewer(request), url, server, guid), guid)
         layout_qn = (layout.get("schemaType") or {}).get("qualifiedName")
 
         async def with_findings(index, folder):
