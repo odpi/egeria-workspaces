@@ -31,6 +31,7 @@ function dlDate(s) {
 
 // How a layout is used, for the list. Unread links are "not read", never "no rule" or "0 folders".
 function dlUseText(item) {
+  if (item.useRead === null) return 'How it is used: counting…';   // still being read: never "0 folders"
   if (!item.useRead) return 'How it is used: not read';
   var kinds = [];
   if (item.shared) kinds.push('Shared through a rule');
@@ -439,9 +440,28 @@ function DirectoryLayoutsView({ creds, navTarget, onNavigate, resolveNav }) {
     if (navTarget && navTarget.guid && navTarget.tab === 'directory-layouts') setSelected(navTarget.guid);
   }, [navTarget]);
   var _a = React.useState(0), attempt = _a[0], setAttempt = _a[1];
-  var s = _useDlJson('/api/tech-catalog/directory-layouts', creds, attempt);
+  // The list comes back at once with each layout's use still to be read; the counts are filled in one layout at a
+  // time (two at once). A layout whose use is still being read says "counting…", never "0 folders".
+  var s = _useDlJson('/api/tech-catalog/directory-layouts?counts=false' + (attempt ? '&fresh=true' : ''), creds, attempt);
   var data = s.data;
-  var items = data && data.state === 'read' ? data.items : [];
+  var _u = React.useState({}), uses = _u[0], setUses = _u[1];
+  var listed = data && data.state === 'read' ? data.items : [];
+  React.useEffect(function() {
+    setUses({});
+    if (!listed.length) return;
+    var cancelled = false, next = 0;
+    function one() {
+      if (cancelled || next >= listed.length) return Promise.resolve();
+      var g = listed[next++].guid;
+      return _dlFetch('/api/tech-catalog/directory-layouts/' + encodeURIComponent(g) + '/use' + (attempt ? '?fresh=true' : ''), creds)
+        .catch(function() { return { useRead: false }; })           // could not be read: "not read", not a count
+        .then(function(u) { if (!cancelled) setUses(function(m) { var n = Object.assign({}, m); n[g] = u; return n; }); })
+        .then(one);
+    }
+    one(); one();
+    return function() { cancelled = true; };
+  }, [data, creds, attempt]);
+  var items = listed.map(function(i) { return uses[i.guid] ? Object.assign({}, i, uses[i.guid]) : i; });
   // The open layout is published for the Promise/Memento toggle (?guid=) and for "Back" after a View.
   var openName = (items.filter(function(i) { return i.guid === selected; })[0] || {}).displayName || '';
   React.useEffect(function() {

@@ -255,6 +255,13 @@ def platform(monkeypatch):
     return p
 
 
+@pytest.fixture(autouse=True)
+def _empty_use_cache():
+    dlh._use_cache.clear()
+    yield
+    dlh._use_cache.clear()
+
+
 @pytest.fixture
 def api():
     app = FastAPI()
@@ -271,6 +278,67 @@ def test_list_shared_layout(platform, api):
     row = d["items"][0]
     assert d["state"] == "read"
     assert (row["shared"], row["private"], row["enforcementMode"], row["folderCount"]) == (True, False, "enforced", 1)
+
+
+def test_list_with_counts_false_answers_at_once_and_says_counting_not_zero(platform, api):
+    platform.related_calls = 0
+    d = api.get(LIST + "?counts=false").json()
+    row = d["items"][0]
+    assert d["state"] == "read" and row["displayName"]
+    assert row["useRead"] is None and row["folderCount"] is None and row["ruleCount"] is None
+    assert row["shared"] is None and row["private"] is None
+
+
+def test_the_use_route_fills_in_one_layouts_counts(platform, api):
+    row = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    assert (row["state"], row["useRead"], row["shared"], row["folderCount"]) == ("read", True, True, 1)
+    assert row["guid"] == SCHEMA_GUID
+
+
+def test_the_use_route_when_links_cannot_be_read_is_not_read_never_zero(platform, api):
+    platform.fail_related = True
+    row = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    assert row["useRead"] is False and row["folderCount"] is None
+
+
+def test_the_use_route_says_so_before_6_4(platform, api):
+    platform.version = (False, "6.3")
+    assert api.get(f"{LIST}/{SCHEMA_GUID}/use").json()["state"] == "needs-6.4"
+
+
+def test_use_is_remembered_briefly_and_fresh_reads_again(platform, api, monkeypatch):
+    reads = []
+    real = dlh._layout_use
+
+    async def counting(reader, guid):
+        reads.append(guid)
+        return await real(reader, guid)
+    monkeypatch.setattr(dlh, "_layout_use", counting)
+    api.get(LIST); api.get(f"{LIST}/{SCHEMA_GUID}"); api.get(f"{LIST}/{SCHEMA_GUID}/use")
+    assert len(reads) == 1, "the list, the layout page and its use share one read"
+    api.get(LIST + "?fresh=true")
+    assert len(reads) == 2
+    monkeypatch.setattr(dlh, "_USE_TTL_SECONDS", 0.0)
+    api.get(LIST)
+    assert len(reads) == 3, "after the time is up it is read again"
+
+
+def test_use_is_remembered_per_viewer(platform, api, monkeypatch):
+    reads = []
+    real = dlh._layout_use
+
+    async def counting(reader, guid):
+        reads.append(guid)
+        return await real(reader, guid)
+    monkeypatch.setattr(dlh, "_layout_use", counting)
+    api.get(LIST, headers={"X-Egeria-Token": "a"}); api.get(LIST, headers={"X-Egeria-Token": "b"})
+    api.get(LIST, headers={"X-Egeria-Token": "a"})
+    assert len(reads) == 2, "what Egeria returns depends on who asks, so two viewers never share"
+
+
+def test_the_timing_header_says_where_the_time_went(platform, api):
+    h = api.get(LIST).headers["Server-Timing"]
+    assert "open;dur=" in h and "total;dur=" in h and "related;dur=" in h and "calls" in h
 
 
 def test_list_private_layout(platform, api):
@@ -369,7 +437,8 @@ def test_annotation_merged_away_while_reading_is_dropped(platform, api):
 def test_routes_take_no_user_or_password():
     for route in dlh.router.routes:
         names = {q.name for q in route.dependant.query_params}
-        assert names == {"url", "server"}
+        assert {"user_id", "user_pwd", "password"}.isdisjoint(names)
+        assert names <= {"url", "server", "counts", "fresh"}
 
 
 def test_real_pyegeria_main_has_the_reads_when_installed():
@@ -406,6 +475,16 @@ def test_headline_and_pattern_words():
     assert run_js(f"dlHeadline({json.dumps(latest)}, 'L', 'R')") == \
         "66% conform (6 of 9 checked), 3 violations, against L under R (enforced)"
     assert run_js(r"dlPatternMeaning('run_{n:\\d+}')") == r"A name of this form, where n = any text matching \d+"
+
+
+def test_a_layout_still_being_counted_never_says_zero_folders():
+    text = run_js("dlUseText({useRead: null, folderCount: null, ruleCount: null, shared: null, private: null})")
+    assert "counting" in text and "0" not in text and "no rule" not in text and "Not used" not in text
+
+
+def test_the_list_asks_for_the_rows_first_and_fills_the_counts_in_after():
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert "directory-layouts?counts=false" in src and "/use'" in src
 
 
 def test_unread_use_is_not_no_rule():

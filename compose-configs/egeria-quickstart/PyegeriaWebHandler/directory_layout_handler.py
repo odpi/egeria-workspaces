@@ -33,13 +33,14 @@ env vars, and only when no token is sent.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import os
 import re
 import time
 from typing import Any, Optional
 
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from loguru import logger
 
 import egeria_6_4_support as e64
@@ -52,6 +53,11 @@ _PAGE_SIZE = 100
 _MAX_PAGES = 10
 _MAX_FOLDERS_WITH_FINDINGS = 50
 _CONCURRENCY = 5
+# How a layout is used (rules, folders) is the slow part of a request: several dependent reads per layout. It is kept
+# for a short while per viewer, so the list, a layout's own page and a refresh a moment later do not read it all again.
+# The viewer is part of the key because what Egeria returns depends on who is asking (zone security).
+_USE_TTL_SECONDS = 60.0
+_use_cache: dict = {}
 
 CONFORMANCE = "Directory Layout Conformance"
 PROPOSED = "Proposed Directory Layout"
@@ -575,10 +581,47 @@ async def _layout_use(reader: _Reader, schema_guid: str) -> dict:
             "folders": sorted(folders.values(), key=lambda f: (f["displayName"] or "").lower())}
 
 
+def _viewer(request: Request) -> str:
+    token = request.headers.get("X-Egeria-Token") or ""
+    return hashlib.sha256(token.encode()).hexdigest()[:16] if token else "service"
+
+
+async def _cached_use(reader: _Reader, key: tuple, guid: str, fresh: bool = False) -> dict:
+    """_layout_use, remembered for _USE_TTL_SECONDS per (viewer, platform, layout). `fresh` reads again."""
+    now = time.monotonic()
+    hit = _use_cache.get(key)
+    if hit and not fresh and now - hit[0] < _USE_TTL_SECONDS:
+        return hit[1]
+    use = await _layout_use(reader, guid)
+    for k in [k for k, v in _use_cache.items() if now - v[0] >= _USE_TTL_SECONDS]:   # keep the cache small
+        del _use_cache[k]
+    _use_cache[key] = (now, use)
+    return use
+
+
+def _use_fields(use: Optional[dict]) -> dict:
+    """The list row's use fields. None (the links could not be read) is `useRead: False` and unknown counts, never 0."""
+    if use is None:
+        return {"useRead": False, "private": None, "shared": None, "ruleCount": None, "enforcementMode": None,
+                "folderCount": None}
+    return {"useRead": True, "private": use["private"], "shared": use["shared"], "ruleCount": len(use["rules"]),
+            "enforcementMode": use["rules"][0]["enforcementMode"] if use["rules"] else None,
+            "folderCount": len(use["folders"])}
+
+
+# A row whose use is still being read: `useRead` is null, so the page says "counting", not "0 folders".
+_USE_LOADING = {"useRead": None, "private": None, "shared": None, "ruleCount": None, "enforcementMode": None,
+                "folderCount": None}
+
+
 # ── Routes ───────────────────────────────────────────────────────────────────────────────────────────────
 
 @router.get("/api/tech-catalog/directory-layouts", responses=EGERIA_ERROR_RESPONSES)
-async def list_directory_layouts(response: Response, url: Optional[str] = Query(None), server: Optional[str] = Query(None)):
+async def list_directory_layouts(request: Request, response: Response, url: Optional[str] = Query(None),
+                                 server: Optional[str] = Query(None), counts: bool = Query(True),
+                                 fresh: bool = Query(False)):
+    """With counts=false the rows come back at once with `useRead: null` (use not read yet); each layout's counts
+    then come from /directory-layouts/{guid}/use. fresh=true skips the short-lived memory of how layouts are used."""
     try:
         started = time.perf_counter()
         reader, absence, known = await _open(url, server)
@@ -597,16 +640,14 @@ async def list_directory_layouts(response: Response, url: Optional[str] = Query(
             item = {"guid": st.get("guid"), "qualifiedName": st.get("qualifiedName") or "",
                     "displayName": st.get("displayName") or st.get("qualifiedName") or st.get("guid"),
                     "description": st.get("description") or ""}
+            if not counts:
+                return {**item, **_USE_LOADING}
             try:
-                use = await _layout_use(reader, st["guid"])
+                use = await _cached_use(reader, (_viewer(request), url, server, st["guid"]), st["guid"], fresh)
             except Exception as e:  # noqa: BLE001 -- one layout's links failing is "not read", never "0 folders"
                 logger.warning(f"Directory layouts: links of {st.get('guid')} not read: {e}")
-                return {**item, "useRead": False, "private": None, "shared": None, "ruleCount": None,
-                        "enforcementMode": None, "folderCount": None}
-            return {**item, "useRead": True, "private": use["private"], "shared": use["shared"],
-                    "ruleCount": len(use["rules"]),
-                    "enforcementMode": use["rules"][0]["enforcementMode"] if use["rules"] else None,
-                    "folderCount": len(use["folders"])}
+                return {**item, **_use_fields(None)}
+            return {**item, **_use_fields(use)}
 
         items = await asyncio.gather(*(row(st) for st in found))
         server_timing(response, "list", started, opened, reader)
@@ -618,8 +659,31 @@ async def list_directory_layouts(response: Response, url: Optional[str] = Query(
         raise_egeria_http_error(exc, "list_directory_layouts")
 
 
+@router.get("/api/tech-catalog/directory-layouts/{guid}/use", responses=EGERIA_ERROR_RESPONSES)
+async def get_directory_layout_use(guid: str, request: Request, response: Response, url: Optional[str] = Query(None),
+                                   server: Optional[str] = Query(None), fresh: bool = Query(False)):
+    """One layout's use fields (what the list row shows), for filling in a list read with counts=false."""
+    try:
+        started = time.perf_counter()
+        reader, absence, _ = await _open(url, server)
+        opened = time.perf_counter()
+        if absence:
+            return {"guid": guid, **absence}
+        try:
+            use = await _cached_use(reader, (_viewer(request), url, server, guid), guid, fresh)
+        except Exception as e:  # noqa: BLE001 -- "not read", never "0 folders"
+            logger.warning(f"Directory layouts: links of {guid} not read: {e}")
+            use = None
+        server_timing(response, "use", started, opened, reader)
+        return {"guid": guid, "state": "read", **_use_fields(use)}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise_egeria_http_error(exc, "get_directory_layout_use")
+
+
 @router.get("/api/tech-catalog/directory-layouts/{guid}", responses=EGERIA_ERROR_RESPONSES)
-async def get_directory_layout(guid: str, response: Response, url: Optional[str] = Query(None), server: Optional[str] = Query(None)):
+async def get_directory_layout(guid: str, request: Request, response: Response, url: Optional[str] = Query(None), server: Optional[str] = Query(None)):
     try:
         started = time.perf_counter()
         reader, absence, _ = await _open(url, server)
@@ -631,7 +695,7 @@ async def get_directory_layout(guid: str, response: Response, url: Optional[str]
             raise HTTPException(status_code=404, detail=f"No directory layout {guid!r} is visible to you. It may "
                                                         "not exist, or zone security may hide it.")
         layout = await reader.schema._async_get_directory_layout(guid)
-        use = await _layout_use(reader, guid)
+        use = await _cached_use(reader, (_viewer(request), url, server, guid), guid)
         layout_qn = (layout.get("schemaType") or {}).get("qualifiedName")
 
         async def with_findings(index, folder):
