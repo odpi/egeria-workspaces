@@ -153,27 +153,31 @@ def test_a_file_without_a_landing_area_folder_is_refused_with_the_cause(wb2, clo
     assert client.started == []
 
 
-# ---- set_up_clinical_trial reuses a project that exists ----------------------------------------------------------------------------------
+# ---- set_up_clinical_trial always runs (Egeria's set-up finds each element before it creates it) ------------------------------------------
 SETUP_ARGS = ("parent", "owner", "manager", "pm", "de", "id", "ds", "PROJ-X", "Project X", "about X")
+SET_UP = "ClinicalTrials@CocoPharmaceuticals::set-up-clinical-trial"
 
 
 def test_a_new_project_is_set_up(wb2, clock):
     client = FakeEgeria()
-    assert wb2["set_up_clinical_trial"](client, *SETUP_ARGS) == "action-ClinicalTrials@CocoPharmaceuticals::set-up-clinical-trial"
-    assert client.lookups == ["Project::PROJ-X::Project X"]
-    assert [s[:2] for s in client.started] == [("type", "ClinicalTrials@CocoPharmaceuticals::set-up-clinical-trial")]
+    assert wb2["set_up_clinical_trial"](client, *SETUP_ARGS) == "action-" + SET_UP
+    assert [s[:2] for s in client.started] == [("type", SET_UP)]
 
 
-def test_a_project_that_exists_is_reused_and_not_set_up_again(wb2, clock, capsys):
+def test_a_project_that_exists_without_its_processes_is_set_up_again_and_then_its_processes_are_found(wb2, clock):
+    """The half-done case: the project exists, its processes don't. Set-up runs again (it creates only what is missing),
+    and the helpers then wait for the processes it creates."""
+    client = FakeEgeria({"Project::PROJ-X::Project X": ["proj-guid"],
+                         "ClinicalTrials::PROJ-X::set-up-data-lake": [NOT_FOUND, NOT_FOUND, "proc-guid"]})
+    assert wb2["set_up_clinical_trial"](client, *SETUP_ARGS) == "action-" + SET_UP
+    assert wb2["set_up_data_lake"](client, "PROJ-X", "Project X", "project-x", "project_x") == "populate_project_x_sandbox"
+    assert [s[1] for s in client.started] == [SET_UP, "ClinicalTrials::PROJ-X::set-up-data-lake"]
+
+
+def test_set_up_does_not_look_for_the_project_first(wb2, clock):
     client = FakeEgeria({"Project::PROJ-X::Project X": ["proj-guid"]})
-    assert wb2["set_up_clinical_trial"](client, *SETUP_ARGS) is None
-    assert client.started == []
-    assert "already exists: reusing it" in capsys.readouterr().out
-
-
-def test_the_cell_that_shows_the_set_up_action_handles_a_reused_project():
-    source = _cell("governance_action=tessas_client.get_asset_by_guid(guid=set_up_action_guid)")
-    assert "if set_up_action_guid:" in source
+    wb2["set_up_clinical_trial"](client, *SETUP_ARGS)
+    assert client.lookups == []
 
 
 def test_the_notebook_has_no_outputs():
