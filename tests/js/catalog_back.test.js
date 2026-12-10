@@ -52,3 +52,13 @@ test('Forward (a depth beyond the stack) restores nothing', () => {
   assert.strictEqual(B.popTo(s, 5).restore, null);
   assert.strictEqual(B.popTo([], 0).restore, null);
 });
+
+test('every history entry the Catalog pushes restores a real place, even after other sections were chosen', () => {
+  const a = B.originOf('data-assets', { tab: 'directory-layouts', guid: 'L1', label: 'Layout' });
+  const b = B.originOf('glossary', { guid: 'T1', label: 'Term' });
+  const stack = B.pushOrigin(B.pushOrigin([], a, nav()), b, nav({ section: 'processes', guid: 'P1' }));
+  for (let d = 0; d < stack.length; d++) {
+    const r = B.popTo(stack, d);
+    assert.ok(r.restore && r.restore.section, `history depth ${d} restores a place`);
+  }
+});

@@ -848,3 +848,34 @@ def test_view_wired_in_both_stacks(base):
             "resolveNav: _resolveTypeToNav })") in html
     for f in ("directory_layout_handler.py", "static/directory-layouts-ui.js"):
         assert (base / f).read_text() == (MODULE / f).read_text(), f
+
+
+def test_the_layout_page_says_when_its_rules_and_folders_were_remembered_and_fresh_reads_again(platform, api, monkeypatch):
+    reads = []
+    real = dlh._layout_use
+
+    async def counting(reader, guid):
+        reads.append(guid)
+        return await real(reader, guid)
+    monkeypatch.setattr(dlh, "_layout_use", counting)
+    first = api.get(f"{LIST}/{SCHEMA_GUID}").json()
+    second = api.get(f"{LIST}/{SCHEMA_GUID}").json()
+    assert first["useRemembered"] is False and second["useRemembered"] is True
+    assert second["useReadAt"] == first["useReadAt"]
+    third = api.get(f"{LIST}/{SCHEMA_GUID}?fresh=true").json()
+    assert third["useRemembered"] is False and len(reads) == 2 and third["useReadAt"] >= first["useReadAt"]
+
+
+def test_the_layout_page_memory_is_per_viewer_and_lineage_key(platform, api):
+    api.get(f"{LIST}/{SCHEMA_GUID}", headers={"X-Egeria-Token": "a"})
+    again = api.get(f"{LIST}/{SCHEMA_GUID}", headers={"X-Egeria-Token": "b"}).json()
+    assert again["useRemembered"] is False, "another viewer never gets the first one's memory"
+    assert "lineage_key" in (HANDLER_SRC := (MODULE / "directory_layout_handler.py").read_text())
+    assert "_viewer(request)" in HANDLER_SRC[HANDLER_SRC.index("async def get_directory_layout("):]
+
+
+def test_the_layout_page_shows_as_of_and_a_refresh_button():
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert "data-dl-refresh" in src and "'?fresh=true'" in src and "dlRememberedText(d)" in src
+    assert "as of" in run_js("dlRememberedText({useRemembered: true, useReadAt: 1796864400})")
+    assert run_js("dlRememberedText({useRemembered: false, useReadAt: 1796864400})") == ""

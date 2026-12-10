@@ -41,8 +41,14 @@ function dlUseText(item) {
   var mode = !item.ruleCount ? 'no rule' : (item.enforcementMode || 'enforcement mode not recorded') +
     (item.ruleCount > 1 ? ' (' + item.ruleCount + ' rules)' : '');
   var n = item.folderCount;
-  var asOf = item.useRemembered && item.useReadAt ? ' · as of ' + new Date(item.useReadAt * 1000).toTimeString().slice(0, 5) + ' (remembered)' : '';
+  var asOf = dlRememberedText(item) ? ' · ' + dlRememberedText(item) : '';
   return kinds.join(' · ') + ' · ' + mode + ' · ' + n + (n === 1 ? ' folder' : ' folders') + asOf;
+}
+
+// "as of HH:MM (remembered)" when the counts or the rule and folder lists came from an earlier request.
+function dlRememberedText(x) {
+  if (!x || !x.useRemembered || !x.useReadAt) return '';
+  return 'as of ' + new Date(x.useReadAt * 1000).toTimeString().slice(0, 5) + ' (remembered)';
 }
 
 function dlCardinality(seg) {
@@ -376,7 +382,10 @@ function _dlRuleDetails(r, nav) {
 
 function _DlLayoutDetail({ guid, creds, attempt, onNavigate, resolveNav }) {
   var nav = { onNavigate: onNavigate, resolveNav: resolveNav };
-  var s = _useDlJson('/api/tech-catalog/directory-layouts/' + encodeURIComponent(guid), creds, attempt);
+  // ↻ here (or on the list) reads the rules and folders again instead of the short-lived memory.
+  var _rf = React.useState(0), refreshed = _rf[0], setRefreshed = _rf[1];
+  var s = _useDlJson('/api/tech-catalog/directory-layouts/' + encodeURIComponent(guid) + (attempt || refreshed ? '?fresh=true' : ''),
+    creds, attempt + '-' + refreshed);
   var _f = React.useState(null), folder = _f[0], setFolder = _f[1];
   var _m = React.useState(false), graph = _m[0], setGraph = _m[1];
   var _t = React.useState('all'), shownFilter = _t[0], setShownFilter = _t[1];
@@ -389,7 +398,10 @@ function _DlLayoutDetail({ guid, creds, attempt, onNavigate, resolveNav }) {
     React.createElement('button', { onClick: function() { setFolder(null); } }, '← ' + (st.displayName || 'Layout')),
     React.createElement(FolderLayoutCard, { key: folder, folderGuid: folder, creds: creds, onNavigate: onNavigate, resolveNav: resolveNav }));
   return React.createElement('div', { style: { minWidth: 0, overflowWrap: 'anywhere' } },
-    React.createElement('div', { style: { fontSize: 18, fontWeight: 700 } }, st.displayName || st.qualifiedName),
+    React.createElement('div', { style: { fontSize: 18, fontWeight: 700 } }, st.displayName || st.qualifiedName + ' ',
+      React.createElement('button', { 'data-dl-refresh': '', title: 'Read this layout again', style: { marginLeft: 8 },
+        onClick: function() { setRefreshed(refreshed + 1); } }, '↻')),
+    dlRememberedText(d) && _dlNote('Rules and folders ' + dlRememberedText(d) + '. ↻ reads them again.'),
     st.description && _dlNote(st.description, 'var(--text)'),
     // Summary first: how the layout is doing, across all folders, before its structure and rule. Egeria keeps no
     // record of a rule's own runs, so the latest check is a folder's.

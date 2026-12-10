@@ -689,7 +689,10 @@ async def get_directory_layout_use(guid: str, request: Request, response: Respon
 
 
 @router.get("/api/tech-catalog/directory-layouts/{guid}", responses=EGERIA_ERROR_RESPONSES)
-async def get_directory_layout(guid: str, request: Request, response: Response, url: Optional[str] = Query(None), server: Optional[str] = Query(None)):
+async def get_directory_layout(guid: str, request: Request, response: Response, url: Optional[str] = Query(None),
+                               server: Optional[str] = Query(None), fresh: bool = Query(False)):
+    """fresh=true skips the short-lived memory of which rules and folders a layout has (the folders' findings are
+    always read)."""
     try:
         started = time.perf_counter()
         reader, absence, _ = await _open(url, server)
@@ -701,7 +704,7 @@ async def get_directory_layout(guid: str, request: Request, response: Response, 
             raise HTTPException(status_code=404, detail=f"No directory layout {guid!r} is visible to you. It may "
                                                         "not exist, or zone security may hide it.")
         layout = await reader.schema._async_get_directory_layout(guid)
-        use, _read_at, _remembered = await _cached_use(reader, (_viewer(request), url, server, guid), guid)
+        use, read_at, remembered = await _cached_use(reader, (_viewer(request), url, server, guid), guid, fresh)
         layout_qn = (layout.get("schemaType") or {}).get("qualifiedName")
 
         async def with_findings(index, folder):
@@ -747,6 +750,7 @@ async def get_directory_layout(guid: str, request: Request, response: Response, 
         return {"state": "read", "guid": guid, "schemaType": layout.get("schemaType") or {},
                 "segments": layout.get("segments") or [], "rules": list(rules), "private": use["private"],
                 "shared": use["shared"], "folders": list(folders), "folderTotals": folder_totals(list(folders)),
+                "useReadAt": read_at, "useRemembered": remembered,
                 "mermaidGraph": (schema_el or {}).get("mermaidGraph") or ""}
     except HTTPException:
         raise

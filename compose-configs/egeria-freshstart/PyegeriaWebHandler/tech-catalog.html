@@ -1539,7 +1539,6 @@ function GlossaryView({ creds, onNavigate }) {
   var _ss2 = useState('idle'),    searchState = _ss2[0], setSearchState = _ss2[1];
   var _se2 = useState(''),        searchError = _se2[0], setSearchError = _se2[1];
   var _sel = useState(null),      selectedItem = _sel[0], setSelectedItem = _sel[1];
-  usePublishSelectedGuid(selectedItem);
   var _td = useState(null),       termDetail = _td[0], setTermDetail = _td[1];
   var _tds = useState('idle'),    termDetailState = _tds[0], setTermDetailState = _tds[1];
   var _ft = useState(''),         filterText = _ft[0], setFilterText = _ft[1];
@@ -1548,6 +1547,8 @@ function GlossaryView({ creds, onNavigate }) {
   // The selected node object (folder or term) — carried so nested tree items
   // resolve without being present in the flat top-level scope arrays.
   var _sd = useState(null),       selectedData = _sd[0], setSelectedData = _sd[1];
+  // The term or folder's own name labels "Back to …" after a View (static/catalog-back.js).
+  usePublishSelectedGuid(selectedItem, selectedData && (selectedData.displayName || selectedData.name || selectedData.title));
   var selectItem = useCallback(function(obj, isFolder) {
     setSelectedItem(obj.guid);
     setSelectedData(Object.assign({}, obj, { isFolder: !!isFolder }));
@@ -3947,6 +3948,7 @@ function App() {
   // so its Back button does the same. A ?guid= deep link never goes through handleNavigate, so it pushes nothing.
   var _backStack = useState([]), backStack = _backStack[0], setBackStackState = _backStack[1];
   var backRef = useRef([]);
+  var _showBack = useState(true), showBack = _showBack[0], setShowBack = _showBack[1];
   function setBackStack(next) { backRef.current = next; setBackStackState(next); }
   function restoreOrigin(o) {
     setUnresolvedNav(null);
@@ -3957,19 +3959,21 @@ function App() {
     var depth = backRef.current.length;
     if (history.state && history.state.egeriaCatalogDepth === depth) { history.back(); return; }   // popstate restores
     var r = CatalogBack.popTo(backRef.current, depth - 1);
-    if (r.restore) { setBackStack(r.stack); restoreOrigin(r.restore); }
+    if (r.restore) { setBackStack(r.stack); setShowBack(true); restoreOrigin(r.restore); }
   }
   useEffect(function() {
     function onPop(ev) {
       var d = (ev.state && ev.state.egeriaCatalogDepth) || 0;
       var r = CatalogBack.popTo(backRef.current, d);
-      if (r.restore) { setBackStack(r.stack); restoreOrigin(r.restore); }
+      if (r.restore) { setBackStack(r.stack); setShowBack(true); restoreOrigin(r.restore); }
     }
     window.addEventListener('popstate', onPop);
     return function() { window.removeEventListener('popstate', onPop); };
   }, []);
   // The user chose a section themselves (Home, the section buttons, a Splash tile): nothing to go back to.
-  function chooseSection(id) { if (backRef.current.length) setBackStack([]); setSection(id); }
+  // Nothing is pushed or dropped: every history entry already pushed still restores a real place, so the browser's Back
+  // keeps working; only the link goes, since this choice was not a View.
+  function chooseSection(id) { setShowBack(false); setSection(id); }
 
   function handleNavigate(nav) {
     // Internal: { guid, section, tab, displayName } — switches Tech Catalog's own section.
@@ -3985,6 +3989,7 @@ function App() {
     var next = CatalogBack.pushOrigin(backRef.current,
       CatalogBack.originOf(section, { tab: window.__egeriaNavTab, guid: view.guid, label: view.label }), nav);
     if (next !== backRef.current) { setBackStack(next); history.pushState({ egeriaCatalogDepth: next.length }, ''); }
+    setShowBack(true);
     setNavTarget(nav);
     setSection(nav.section);
   }
@@ -4100,7 +4105,7 @@ function App() {
                    color: s.id === section ? 'var(--accent)' : 'var(--muted)', cursor: 'pointer' } }, s.label);
       })
     ),
-    section && backStack.length > 0 && (function() {
+    section && showBack && backStack.length > 0 && (function() {
       var o = backStack[backStack.length - 1];
       var tabs = SECTION_TABS[o.section] || [];
       var tab = tabs.filter(function(t) { return t.id === o.tab; })[0];
