@@ -106,7 +106,8 @@ class _Reader:
         self.limit = asyncio.Semaphore(_CONCURRENCY)
         # Where a request's time goes (Server-Timing): calls made, and the time they took summed, so with
         # _CONCURRENCY reads in flight the sum can exceed the request's own duration.
-        self.stats = {"related": [0, 0.0], "element": [0, 0.0], "other": [0, 0.0]}
+        self.stats = {"related": [0, 0.0], "element": [0, 0.0], "find": [0, 0.0], "other": [0, 0.0]}
+        self.marks: dict = {}  # where `open` went: clients (incl. token), version check, type check
 
     async def _timed(self, kind: str, call):
         async with self.limit:
@@ -118,6 +119,10 @@ class _Reader:
                 st[0] += 1
                 st[1] += time.perf_counter() - t0
 
+    async def find(self, call):
+        """A paged find or conformance read, counted as its own kind so it is not left out of the totals."""
+        return await self._timed("find", call)
+
     async def related(self, guid: str, relationship: str, end: int = 0) -> list:
         return await self._timed("related", lambda: self.dl.async_related(self.explorer, guid, relationship, start_at_end=end))
 
@@ -126,11 +131,14 @@ class _Reader:
             self.explorer, "classification-explorer/elements/{elementGUID}", elementGUID=guid))
 
 
-def server_timing(response: Response, route: str, started: float, opened: float, reader: Optional["_Reader"]) -> None:
+def server_timing(response: Response, route: str, started: float, opened: float, reader: Optional["_Reader"],
+                  marks: Optional[dict] = None) -> None:
     """Server-Timing: the request's total and `open` (clients, token, version and type checks), then each kind of
     Egeria read as `<kind>;dur=<summed ms>;desc="<n> calls"`. Also logged, so a run can be read without a browser."""
     now = time.perf_counter()
     parts = [f"open;dur={(opened - started) * 1000:.0f}", f"total;dur={(now - started) * 1000:.0f}"]
+    for name, secs in (marks if marks is not None else (reader.marks if reader is not None else {})).items():
+        parts.append(f"open-{name};dur={secs * 1000:.0f}")
     if reader is not None:
         for kind, (n, secs) in reader.stats.items():
             if n:
@@ -151,22 +159,33 @@ async def _open(url: Optional[str], server: Optional[str]) -> tuple:
     parts = _pyegeria()
     if parts is None:
         return None, _absent("not-read", NO_PYEGERIA_WORDS), False
+    marks: dict = {}
+    t0 = time.perf_counter()
     explorer = await _client_async(parts["ClassificationExplorer"], url, server)
+    marks["clients"] = time.perf_counter() - t0
+    t0 = time.perf_counter()
     try:
         carries, version, _ = await e64.async_egeria_6_4_status(explorer)
     except Exception:  # noqa: BLE001 -- the gate never fails a request
         carries, version = None, ""
+    marks["version"] = time.perf_counter() - t0
     shown = version or "older than 6.4"
     if carries is False:
         return None, _absent("needs-6.4", f"Directory layouts need Egeria 6.4; this platform is {shown}."), False
+    t0 = time.perf_counter()
     types = await parts["types_status"](explorer)
+    marks["types"] = time.perf_counter() - t0
     if types is False:
         where = f"this platform ({version})" if version else "this platform"
         return None, _absent("needs-6.4", "Directory layouts need Egeria 6.4 with the layout types; "
                                           f"{where} does not define them."), False
+    t0 = time.perf_counter()
     schema = await _client_async(parts["SchemaMaker"], url, server)
     discovery = await _client_async(parts["DataDiscovery"], url, server)
-    return _Reader(parts, explorer, schema, discovery), None, types is True
+    marks["clients"] += time.perf_counter() - t0
+    reader = _Reader(parts, explorer, schema, discovery)
+    reader.marks = marks
+    return reader, None, types is True
 
 
 # ── Small element helpers ────────────────────────────────────────────────────────────────────────────────
@@ -525,10 +544,10 @@ async def _all_pages(read) -> tuple:
 
 async def _folder_findings(reader: _Reader, folder_guid: str, layout_qn: Optional[str]) -> dict:
     async def conformance_page(start, size):
-        return await reader.discovery._async_get_layout_conformance(folder_guid, start_from=start, page_size=size)
+        return await reader.find(lambda: reader.discovery._async_get_layout_conformance(folder_guid, start_from=start, page_size=size))
 
     async def violation_page(start, size):
-        return await reader.discovery._async_get_path_violations(folder_guid, start_from=start, page_size=size)
+        return await reader.find(lambda: reader.discovery._async_get_path_violations(folder_guid, start_from=start, page_size=size))
 
     (conformance, c_capped), (violations, v_capped) = await asyncio.gather(
         _all_pages(conformance_page), _all_pages(violation_page))
@@ -635,7 +654,7 @@ async def list_directory_layouts(request: Request, response: Response, url: Opti
             return {**absence, "items": None}
 
         async def page(start, size):
-            return await reader.schema._async_find_directory_layouts("*", start_from=start, page_size=size)
+            return await reader.find(lambda: reader.schema._async_find_directory_layouts("*", start_from=start, page_size=size))
 
         found, capped = await _all_pages(page)
         if not found and not known:

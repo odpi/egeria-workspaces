@@ -1,0 +1,30 @@
+{
+ "files": [
+  {
+   "script": "catalog-back.js",
+   "trees": [
+    "egeria-quickstart",
+    "egeria-freshstart"
+   ],
+   "pages": [
+    "tech-catalog.html"
+   ],
+   "sha256": "f55279faec02d0125257c9a9c25eccb99a06660a826de234b93e3d8eb957794a",
+   "stamp": "2026-12-10",
+   "previous_stamp": null
+  },
+  {
+   "script": "directory-layouts-ui.js",
+   "trees": [
+    "egeria-quickstart",
+    "egeria-freshstart"
+   ],
+   "pages": [
+    "tech-catalog.html"
+   ],
+   "sha256": "fcb38a94ec7efc9db8768c86d8add45687d166e6f9775322ef9d521752e7a6fd",
+   "stamp": "2026-12-10",
+   "previous_stamp": "2026-12-08a"
+  }
+ ]
+}

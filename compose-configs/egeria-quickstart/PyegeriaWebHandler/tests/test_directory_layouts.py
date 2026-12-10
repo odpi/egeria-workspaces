@@ -398,6 +398,14 @@ def test_the_timing_header_says_where_the_time_went(platform, api):
     assert "open;dur=" in h and "total;dur=" in h and "related;dur=" in h and "calls" in h
 
 
+def test_the_timing_header_accounts_for_the_find_and_the_open_steps(platform, api):
+    """Counts-off list: the find reads and each step of `open` are listed, so no large part of `total` is unexplained."""
+    h = api.get(LIST + "?counts=false").headers["Server-Timing"]
+    for bucket in ("open-clients;dur=", "open-version;dur=", "open-types;dur=", "find;dur="):
+        assert bucket in h, h
+    assert 'find;dur=' in h and "calls" in h
+
+
 def test_list_private_layout(platform, api):
     guid = PRIVATE["schemaType"]["guid"]
     platform.layouts = [PRIVATE["schemaType"]]
