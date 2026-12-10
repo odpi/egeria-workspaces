@@ -2,6 +2,7 @@
 
 - POST /api/diagrams/mermaid passes the source to Kroki and returns the SVG; Kroki's own sentence comes back for a
   source it refuses (the 50,000-character limit), and an absent Kroki is a 502 with a sentence.
+  It is limited per client (DIAGRAM_LIMIT, 60 a minute): each call is a headless-browser render on the host.
 - GET /api/platform/diagram-renderer: the admin store, else PORTAL_DIAGRAM_RENDERER, else "pele"; an unreadable store
   never blocks diagrams.
 - The admin setting only accepts "pele" or "kroki" (both trees' demo_auth_handler).
@@ -23,15 +24,36 @@ TREES = ["egeria-quickstart", "egeria-freshstart"]
 HANDLER_DIR = CC / "egeria-quickstart" / "PyegeriaWebHandler"
 sys.path.insert(0, str(HANDLER_DIR))
 import diagrams_handler as dh  # noqa: E402
+import rate_limiter  # noqa: E402
+from slowapi import _rate_limit_exceeded_handler  # noqa: E402
+from slowapi.errors import RateLimitExceeded  # noqa: E402
+from slowapi.middleware import SlowAPIMiddleware  # noqa: E402
+
+ALICE, BOB = "203.0.113.10", "198.51.100.20"
+
+
+def _app():
+    """The diagrams router wired as pyegeria_handler wires it: the shared limiter, its 429 handler and middleware."""
+    app = FastAPI()
+    app.state.limiter = rate_limiter.limiter
+    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+    app.add_middleware(SlowAPIMiddleware)
+    app.include_router(dh.router)
+    return app
+
+
+@pytest.fixture(autouse=True)
+def _fresh_limits():
+    rate_limiter.limiter.reset()
+    yield
+    rate_limiter.limiter.reset()
 
 
 @pytest.fixture()
 def client(monkeypatch):
     monkeypatch.delenv(dh.RENDERER_ENV, raising=False)
     monkeypatch.setenv(dh.KROKI_ENV, "http://kroki.test:8000")
-    app = FastAPI()
-    app.include_router(dh.router)
-    return TestClient(app)
+    return TestClient(_app())
 
 
 def _kroki(monkeypatch, status=200, text="<svg><text>ok</text></svg>", raises=None, seen=None):
@@ -74,6 +96,40 @@ def test_empty_and_oversized_sources_never_reach_kroki(client, monkeypatch):
     _kroki(monkeypatch, raises=AssertionError("Kroki must not be called"))
     assert client.post("/api/diagrams/mermaid", json={"source": "   "}).status_code == 400
     assert client.post("/api/diagrams/mermaid", json={"source": "x" * (dh.MAX_SOURCE_CHARS + 1)}).status_code == 413
+
+
+def _draws(n, peer, monkeypatch, seen=None):
+    monkeypatch.setenv(dh.KROKI_ENV, "http://kroki.test:8000")
+    _kroki(monkeypatch, seen=seen)
+    c = TestClient(_app(), client=(peer, 5000))
+    return [c.post("/api/diagrams/mermaid", json={"source": "graph TD; A-->B"}).status_code for _ in range(n)]
+
+
+def test_the_kroki_route_is_limited_per_client(monkeypatch):
+    assert rate_limiter.DIAGRAM_LIMIT == "60/minute"
+    seen = []
+    statuses = _draws(61, ALICE, monkeypatch, seen)
+    assert statuses[:60] == [200] * 60, statuses
+    assert statuses[60] == 429
+    assert len(seen) == 60                     # the refused call never reached Kroki
+
+
+def test_another_client_still_draws_when_one_is_limited(monkeypatch):
+    _draws(61, ALICE, monkeypatch)
+    assert _draws(1, BOB, monkeypatch) == [200]
+
+
+def test_the_renderer_setting_is_not_limited(client, monkeypatch):
+    _draws(61, "testclient", monkeypatch)
+    assert {client.get("/api/platform/diagram-renderer").status_code for _ in range(5)} == {200}
+
+
+@pytest.mark.parametrize("tree", TREES)
+def test_both_trees_decorate_the_kroki_route(tree):
+    src = (CC / tree / "PyegeriaWebHandler" / "diagrams_handler.py").read_text()
+    at = src.index('@router.post("/api/diagrams/mermaid"')
+    assert "@limiter.limit(DIAGRAM_LIMIT)" in src[at:at + 300]
+    assert 'DIAGRAM_LIMIT = "60/minute"' in (CC / tree / "PyegeriaWebHandler" / "rate_limiter.py").read_text()
 
 
 def test_the_default_renderer_is_pele(client):
