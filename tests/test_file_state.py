@@ -37,9 +37,10 @@ def test_file_state_node_tests_pass():
 
 def test_the_data_assets_extractor_passes_other_classifications_through_with_string_values():
     got = _classifications("run_log_generated.json")
-    assert got == [{"typeName": "ContentRelevance", "properties": {
-        "relevanceClass": "generated", "basis": "contentRelevanceRule: 40-generated-files", "confidence": "70"}}]
-    assert _classifications("unclassified_csv.json") == []
+    assert {"typeName": "ContentRelevance", "properties": {
+        "relevanceClass": "generated", "basis": "contentRelevanceRule: 40-generated-files", "confidence": "70"}} in got
+    # Egeria sends the confidence as a number here; the extractor hands the page a string, which the page parses
+    assert "ContentRelevance" not in {c["typeName"] for c in _classifications("unclassified_csv.json")}
 
 
 @needs_node
@@ -58,15 +59,28 @@ def test_each_classified_file_shows_its_class(name, label):
 
 
 @needs_node
+def test_the_badge_does_not_depend_on_the_file_type():
+    types = {json.loads(f.read_text())["elementHeader"]["type"]["typeName"] for f in FIX.glob("*.json")}
+    assert {"Document", "LogFile", "DataFile", "CSVFile"} <= types
+
+
+@needs_node
 def test_the_unclassified_csv_shows_nothing_never_primary_never_zero():
     c = _classifications("unclassified_csv.json")
     assert _js("(c)=>F.fileStateBadges(c)", c) == [] and _js("(c)=>F.fileStateLine(c)", c) is None
 
 
 @needs_node
-def test_a_confidence_of_zero_from_the_real_shape_reads_as_not_given():
+def test_the_real_derived_file_reads_with_its_confidence_and_rule():
     line = _js("(c)=>F.fileStateLine(c)", _classifications("plots_curve_txt_derived.json"))
-    assert line["text"] == "derived (confidence not given)"
+    assert line["text"] == "derived (50% sure)" and line["basis"] == "contentRelevanceRule: 50-derived-directories"
+
+
+@needs_node
+def test_a_confidence_of_zero_in_the_real_shape_reads_as_not_given():
+    c = _classifications("plots_curve_txt_derived.json")
+    next(x for x in c if x["typeName"] == "ContentRelevance")["properties"]["confidence"] = "0"   # string form of a 0
+    assert _js("(c)=>F.fileStateLine(c)", c)["text"] == "derived (confidence not given)"
 
 
 @needs_node
@@ -86,3 +100,15 @@ def test_wired_into_the_catalog_in_both_trees(tree):
     # ContentRelevance is shown once: out of the generic Classifications block on the asset card, and out of the row's others
     assert "c.typeName !== 'ContentRelevance'" in html and "cls.typeName !== 'ContentRelevance'" in html
     assert "FileState.fileStateLine(item.classifications)" in html
+
+
+@needs_node
+def test_real_rows_carry_other_classifications_and_the_file_state_still_comes_first():
+    """The laz elements also carry DataAssetEncoding, UsageActivity, DataScope...: those must not push the file state off
+    a row, and the cap's overflow names what it cut."""
+    c = _classifications("plots_curve_txt_derived.json")
+    others = [{"key": x["typeName"], "label": x["typeName"]} for x in c if x["typeName"] != "ContentRelevance"]
+    badges = _js("(c)=>F.fileStateBadges(c)", c)
+    capped = _js("(a)=>F.capBadges(a[0], [], a[1])", [[{"key": b["key"], "label": b["label"]} for b in badges], others * 2])
+    assert capped["shown"][0]["label"] == "derived" and len(capped["shown"]) == 3
+    assert capped["more"] == len(others) * 2 - 2 and capped["moreTitle"].startswith("Also: ")

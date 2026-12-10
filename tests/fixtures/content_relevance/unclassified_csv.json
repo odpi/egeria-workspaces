@@ -1,14 +1,245 @@
 {
-  "_fixture": "a CSV the writer's rules did not match: no ContentRelevance at all",
+  "_fixture": "real: laz 2026-12-10, pyegeria get_asset_by_guid (JSON), elementHeader of lf-transformation/weekly-measurements/PROJ-CT-WTF_000000.csv",
   "elementHeader": {
     "class": "ElementHeader",
+    "headerVersion": 0,
     "status": "ACTIVE",
     "type": {
-      "typeName": "CSVFile"
+      "typeId": "2ccb2117-9cee-47ca-8150-9b3a543adcec",
+      "typeName": "CSVFile",
+      "superTypeNames": [
+        "DataFile",
+        "DataStore",
+        "DataAsset",
+        "Asset",
+        "Referenceable",
+        "OpenMetadataRoot"
+      ],
+      "typeVersion": 1,
+      "typeDescription": "A file containing comma-separated (or similar delimited) data.",
+      "typeCategory": "ENTITY_DEF"
     },
-    "origin": {},
-    "guid": "fixture-PROJ-CT-001.csv",
-    "anchor": {},
-    "otherClassifications": []
+    "origin": {
+      "sourceServer": "qs-metadata-store",
+      "originCategory": "LOCAL_COHORT",
+      "homeMetadataCollectionId": "9905c3cb-94c5-4494-9229-0d6f69c0b842",
+      "homeMetadataCollectionName": "qs-metadata-store"
+    },
+    "versions": {
+      "createdBy": "sampledatacatnpa",
+      "updatedBy": "sampledatacatnpa",
+      "maintainedBy": [
+        "sampledatacatnpa"
+      ],
+      "createTime": "2026-12-10T02:24:26.647+00:00",
+      "updateTime": "2026-12-10T02:24:26.647+00:00",
+      "version": 1,
+      "lastRequestId": "a35efd31-5ef6-4b26-a707-5fb943314abc",
+      "lastOperationId": "88b84dfe-dd9c-42f1-8cda-4c1cb286ac91"
+    },
+    "guid": "1668a1c7-7886-41c4-a1b6-58f58c60541f",
+    "anchor": {
+      "class": "ElementClassification",
+      "headerVersion": 0,
+      "status": "ACTIVE",
+      "type": {
+        "typeId": "aa44f302-2e43-4669-a1e7-edaae414fc6e",
+        "typeName": "Anchors",
+        "typeVersion": 1,
+        "typeDescription": "Identifies the anchor entity for an element that is part of a large composite object such as an asset.",
+        "typeCategory": "CLASSIFICATION_DEF"
+      },
+      "origin": {
+        "sourceServer": "qs-metadata-store",
+        "originCategory": "LOCAL_COHORT",
+        "homeMetadataCollectionId": "9905c3cb-94c5-4494-9229-0d6f69c0b842",
+        "homeMetadataCollectionName": "qs-metadata-store"
+      },
+      "versions": {
+        "createdBy": "sampledatacatnpa",
+        "updatedBy": "sampledatacatnpa",
+        "maintainedBy": [
+          "sampledatacatnpa"
+        ],
+        "createTime": "2026-12-10T02:24:26.645+00:00",
+        "updateTime": "2026-12-10T02:24:26.645+00:00",
+        "version": 1,
+        "lastRequestId": "a35efd31-5ef6-4b26-a707-5fb943314abc"
+      },
+      "classificationOrigin": "ASSIGNED",
+      "classificationName": "Anchors",
+      "classificationProperties": {
+        "class": "AnchorsProperties",
+        "typeName": "Anchors",
+        "anchorTypeName": "CSVFile",
+        "anchorDomainName": "Asset"
+      }
+    },
+    "duplicateClassifications": [
+      {
+        "class": "ElementClassification",
+        "headerVersion": 0,
+        "status": "ACTIVE",
+        "type": {
+          "typeId": "e55062b2-907f-44bd-9831-255642285731",
+          "typeName": "KnownDuplicate",
+          "typeVersion": 1,
+          "typeDescription": "Defines that duplicate resolution processing is required.",
+          "typeCategory": "CLASSIFICATION_DEF"
+        },
+        "origin": {
+          "sourceServer": "qs-metadata-store",
+          "originCategory": "LOCAL_COHORT",
+          "homeMetadataCollectionId": "9905c3cb-94c5-4494-9229-0d6f69c0b842",
+          "homeMetadataCollectionName": "qs-metadata-store"
+        },
+        "versions": {
+          "createdBy": "mendelnpa",
+          "updatedBy": "mendelnpa",
+          "maintainedBy": [
+            "mendelnpa"
+          ],
+          "createTime": "2026-12-10T02:32:37.684+00:00",
+          "updateTime": "2026-12-10T02:32:37.684+00:00",
+          "version": 1,
+          "lastRequestId": "52527a50-9130-42bf-a7cb-bb9bbdd42e63"
+        },
+        "classificationOrigin": "ASSIGNED",
+        "classificationName": "KnownDuplicate",
+        "classificationProperties": {
+          "class": "KnownDuplicateProperties",
+          "typeName": "KnownDuplicate"
+        }
+      }
+    ],
+    "dataScope": {
+      "class": "ElementClassification",
+      "headerVersion": 0,
+      "status": "ACTIVE",
+      "type": {
+        "typeId": "22f996d0-c4b7-433a-af0b-6a3e9478e488",
+        "typeName": "DataScope",
+        "typeVersion": 2,
+        "typeDescription": "Identifies the scope of the data stored in the digital resource(s).",
+        "typeCategory": "CLASSIFICATION_DEF"
+      },
+      "origin": {
+        "sourceServer": "qs-metadata-store",
+        "originCategory": "LOCAL_COHORT",
+        "homeMetadataCollectionId": "9905c3cb-94c5-4494-9229-0d6f69c0b842",
+        "homeMetadataCollectionName": "qs-metadata-store"
+      },
+      "versions": {
+        "createdBy": "egeriagovernanceengine",
+        "updatedBy": "egeriagovernanceengine",
+        "maintainedBy": [
+          "egeriagovernanceengine",
+          "olcatnpa"
+        ],
+        "createTime": "2026-11-22T00:08:49.706+00:00",
+        "updateTime": "2026-12-10T02:24:45.987+00:00",
+        "version": 530,
+        "lastRequestId": "3faee556-6e84-44f0-8b6d-fdbe9d7cc9bd"
+      },
+      "classificationOrigin": "ASSIGNED",
+      "classificationName": "DataScope",
+      "classificationProperties": {
+        "class": "DataScopeProperties",
+        "typeName": "DataScope",
+        "additionalProperties": {
+          "lastReadByRunId": "7de337cd-0964-4173-b55d-6bb9efcbfe46",
+          "lastReadAt": "2026-12-08T16:44:53.133Z",
+          "analysisTime": "2026-12-10T02:23:43Z",
+          "lastReadInWindow": "2026-12-08T16:44:53Z",
+          "readersInWindow": "1",
+          "readsPerDay": "0.33",
+          "analysisWindowEnd": "2026-12-10T02:23:43Z",
+          "readsInWindow": "6",
+          "analysisService": "open-lineage-data-scope-governance-service",
+          "readCount": "7",
+          "analysisWindowStart": "2026-11-10T02:23:43Z"
+        }
+      }
+    },
+    "usageActivity": {
+      "class": "ElementClassification",
+      "headerVersion": 0,
+      "status": "ACTIVE",
+      "type": {
+        "typeId": "cfae23a1-8020-431f-a603-1f1bb0e01cb3",
+        "typeName": "UsageActivity",
+        "typeVersion": 1,
+        "typeDescription": "Describes the usage activity around an anchor element and its anchored elements: how often it is explicitly retrieved, found through searches, has its properties updated, and has its attachments and feedback updated or deleted.",
+        "typeCategory": "CLASSIFICATION_DEF"
+      },
+      "origin": {
+        "sourceServer": "qs-metadata-store",
+        "originCategory": "LOCAL_COHORT",
+        "homeMetadataCollectionId": "9905c3cb-94c5-4494-9229-0d6f69c0b842",
+        "homeMetadataCollectionName": "qs-metadata-store"
+      },
+      "versions": {
+        "createdBy": "sampledatacatnpa",
+        "updatedBy": "sampledatacatnpa",
+        "maintainedBy": [
+          "sampledatacatnpa"
+        ],
+        "createTime": "2026-12-10T02:24:26.646+00:00",
+        "updateTime": "2026-12-10T02:24:26.646+00:00",
+        "version": 1,
+        "lastRequestId": "a35efd31-5ef6-4b26-a707-5fb943314abc",
+        "lastOperationId": "88b84dfe-dd9c-42f1-8cda-4c1cb286ac91"
+      },
+      "classificationOrigin": "ASSIGNED",
+      "classificationName": "UsageActivity",
+      "classificationProperties": {
+        "class": "UsageActivityProperties",
+        "typeName": "UsageActivity",
+        "explicitGetCount": 8,
+        "findCount": 13,
+        "updatePropertyCount": 0,
+        "updateAttachmentCount": 0,
+        "updateFeedbackCount": 0,
+        "deleteAttachmentCount": 0,
+        "deleteFeedbackCount": 0
+      }
+    },
+    "dataAssetEncoding": {
+      "class": "ElementClassification",
+      "headerVersion": 0,
+      "status": "ACTIVE",
+      "type": {
+        "typeId": "3f6a1513-d3ea-4666-b5fd-c76477b0245e",
+        "typeName": "DataAssetEncoding",
+        "typeVersion": 1,
+        "typeDescription": "Description for how data is organized and represented in a data asset.",
+        "typeCategory": "CLASSIFICATION_DEF"
+      },
+      "origin": {
+        "sourceServer": "qs-metadata-store",
+        "originCategory": "LOCAL_COHORT",
+        "homeMetadataCollectionId": "9905c3cb-94c5-4494-9229-0d6f69c0b842",
+        "homeMetadataCollectionName": "qs-metadata-store"
+      },
+      "versions": {
+        "createdBy": "sampledatacatnpa",
+        "updatedBy": "sampledatacatnpa",
+        "maintainedBy": [
+          "sampledatacatnpa"
+        ],
+        "createTime": "2026-12-10T02:24:26.646+00:00",
+        "updateTime": "2026-12-10T02:24:26.646+00:00",
+        "version": 1,
+        "lastRequestId": "a35efd31-5ef6-4b26-a707-5fb943314abc",
+        "lastOperationId": "88b84dfe-dd9c-42f1-8cda-4c1cb286ac91"
+      },
+      "classificationOrigin": "ASSIGNED",
+      "classificationName": "DataAssetEncoding",
+      "classificationProperties": {
+        "class": "DataAssetEncodingProperties",
+        "typeName": "DataAssetEncoding",
+        "encodingType": "CSV"
+      }
+    }
   }
 }
