@@ -592,6 +592,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
 <script src="/static/egeria-shared-ui.js?v=2026-12-09-pele"></script>
 <script src="/static/catalog-back.js?v=2026-12-10"></script>
 <script src="/static/directory-layouts-ui.js?v=2026-12-10"></script>
+<script src="/static/file-state.js?v=2026-12-10"></script>
 <script src="/static/data-scope-editor.js?v=2026-11-17b"></script>
 <script>
 'use strict';
@@ -1201,23 +1202,33 @@ function ConnectionForm({ saveCreds, initialCreds }) {
 function _sidebarRow(item, active, onSelect, opts) {
   opts = opts || {};
   // Sidebar classification badges: zones first, then other types (max 3 total)
-  var badges = [];
+  // File state first (ContentRelevance: the class word; nothing for "primary" or no classification), then zones, then other
+  // classifications; at most 3 are drawn and the rest are counted ("+N", with a title naming them): static/file-state.js.
+  var zoneBadges = [], otherBadges = [];
   (item.classifications || []).forEach(function(cls) {
     if (cls.typeName === 'ZoneMembership') {
       var zones = (cls.properties && cls.properties.zoneMembershipList)
         ? cls.properties.zoneMembershipList.split(', ').filter(Boolean) : [];
       zones.forEach(function(z) {
-        badges.push(React.createElement('span', { key: 'zm:' + z,
+        zoneBadges.push({ key: 'zm:' + z, label: z, el: React.createElement('span', { key: 'zm:' + z,
           style: { fontSize: 9, background: 'rgba(20,83,45,.45)', color: '#4ade80', borderRadius: 8, padding: '1px 5px', border: '0.5px solid #166534', whiteSpace: 'nowrap' }
-        }, z));
+        }, z) });
       });
-    } else {
-      badges.push(React.createElement('span', { key: cls.typeName,
+    } else if (cls.typeName !== 'ContentRelevance') {
+      otherBadges.push({ key: cls.typeName, label: cls.typeName, el: React.createElement('span', { key: cls.typeName,
         style: { fontSize: 9, background: 'rgba(124,58,237,.12)', color: '#a78bfa', borderRadius: 8, padding: '1px 5px', border: '0.5px solid rgba(124,58,237,.3)', whiteSpace: 'nowrap' }
-      }, cls.typeName));
+      }, cls.typeName) });
     }
   });
-  if (badges.length > 3) badges = badges.slice(0, 3);
+  var fileStateBadges = FileState.fileStateBadges(item.classifications).map(function(b) {
+    return { key: b.key, label: b.label, el: React.createElement('span', { key: b.key, title: b.title,
+      style: { fontSize: 9, background: 'rgba(148,163,184,.14)', color: '#94a3b8', borderRadius: 8, padding: '1px 5px', border: '0.5px solid rgba(148,163,184,.35)', whiteSpace: 'nowrap' }
+    }, b.label) };
+  });
+  var capped = FileState.capBadges(fileStateBadges, zoneBadges, otherBadges);
+  var badges = capped.shown.map(function(b) { return b.el; });
+  if (capped.more) badges.push(React.createElement('span', { key: 'more', title: capped.moreTitle,
+    style: { fontSize: 9, color: 'var(--dim)', padding: '1px 3px' } }, '+' + capped.more));
   return React.createElement('div', { key: item.guid, onClick: function() { onSelect(item); }, title: item.qualifiedName || '',
     style: { padding: '8px 14px', paddingLeft: 14 + (opts.indent || 0), cursor: 'pointer', borderBottom: '1px solid var(--border)',
              background: active ? 'var(--hover)' : 'transparent',
@@ -2036,7 +2047,19 @@ function AssetDetail({ item, detailLoading, onNavigate, creds, sectionId }) {
 
     item.guid && item.typeName !== 'SurveyReport' && React.createElement(DataScopeSection, { guid: item.guid, creds: creds }),
 
-    React.createElement(ClassificationsAndRawJson, { item: item, creds: creds }),
+    // File state (static/file-state.js): what Egeria records about this file's content. Nothing when it has not been
+    // judged (no ContentRelevance): that is not "primary".
+    (function() {
+      var fs = FileState.fileStateLine(item.classifications);
+      if (!fs) return null;
+      return React.createElement('div', { 'data-file-state': '', style: { marginTop: 12 } },
+        React.createElement('div', { style: sectionHdr }, 'File state'),
+        React.createElement('div', { style: { fontSize: 12, color: 'var(--text)' } }, 'Content relevance: ' + fs.text),
+        fs.basis && React.createElement('div', { style: { fontSize: 11, color: 'var(--dim)', marginTop: 2 } }, 'Basis: ' + fs.basis));
+    })(),
+
+    // ContentRelevance is shown in File state above, so it is left out of the generic block here.
+    React.createElement(ClassificationsAndRawJson, { item: Object.assign({}, item, { classifications: (item.classifications || []).filter(function(c) { return c.typeName !== 'ContentRelevance'; }) }), creds: creds }),
 
     // Mermaid diagrams — between Properties and Relationships
     React.createElement(AvailableMermaidDiagrams, { data: item, skip: new Set() }),
@@ -2419,11 +2442,14 @@ function AssetTabView({ endpoint, sectionId, creds, navTarget, onNavigate }) {
         });
       } else {
         var k = cls.typeName;
-        if (!_optsSeen[k]) { _optsSeen[k] = true; classifOptions.push({ key: k, label: cls.typeName, zone: false }); }
+        // ContentRelevance gets one option per class instead (static/file-state.js)
+        if (cls.typeName !== 'ContentRelevance' && !_optsSeen[k]) { _optsSeen[k] = true; classifOptions.push({ key: k, label: cls.typeName, zone: false }); }
       }
     });
   });
+  classifOptions = classifOptions.concat(FileState.filterOptions(items));
   classifOptions.sort(function(a, b) { return a.label.localeCompare(b.label); });
+  var attn = FileState.attention(items);
 
   function toggleClassif(key) {
     if (classifFilter.indexOf(key) === -1) {
@@ -2438,7 +2464,8 @@ function AssetTabView({ endpoint, sectionId, creds, navTarget, onNavigate }) {
       ? listMatches(q, [_assetLabel(item), item.qualifiedName, item.pathName, item.typeName, item.deployedImplementationType])
       : (item.displayName || item.qualifiedName || '').toLowerCase().includes(q.trim().toLowerCase()));
     var matchT = paged || typeFilter === 'all' || item.deployedImplementationType === typeFilter || item.typeName === typeFilter;
-    var matchC = classifFilter.length === 0 || classifFilter.every(function(key) {
+    // ContentRelevance class keys combine with OR (an item has one class); every other key with AND.
+    var matchC = classifFilter.length === 0 || FileState.matchesAnyRelevance(item.classifications, classifFilter) && FileState.splitKeys(classifFilter).other.every(function(key) {
       var clsList = item.classifications || [];
       if (key.indexOf('ZoneMembership:') === 0) {
         var zone = key.slice('ZoneMembership:'.length);
@@ -2519,7 +2546,18 @@ function AssetTabView({ endpoint, sectionId, creds, navTarget, onNavigate }) {
           }
         }, (opt.zone ? '🌐 ' : '') + opt.label);
       })
-    )
+    ),
+    // Attention: how many of the loaded items are scratch, intermediate or archive; each count applies its filter.
+    attn.total > 0 && React.createElement('div', { 'data-file-state-attention': '', style: { fontSize: 10, color: 'var(--muted)', paddingTop: 4, lineHeight: 1.6 } },
+      attn.total + ' of ' + attn.of + ' loaded ' + (attn.of === 1 ? 'is' : 'are') + ' scratch, intermediate or archive: ',
+      attn.parts.map(function(p, i) {
+        return React.createElement('span', { key: p.key },
+          i > 0 ? ' · ' : '',
+          React.createElement('button', { 'data-file-state-count': p.relevanceClass, title: 'Show only ' + p.relevanceClass + ' files',
+            onClick: function() { if (classifFilter.indexOf(p.key) === -1) setClassifFilter(classifFilter.concat([p.key])); },
+            style: { fontSize: 10, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent)', textDecoration: 'underline' } },
+            p.count + ' ' + p.relevanceClass));
+      }))
   );
 
   // AsOfContext: the shared widgets inside (diagrams, assigned elements, raw JSON, feedback) follow the slider.
