@@ -4,15 +4,15 @@
 
 | Repo | Local path | Role |
 |---|---|---|
-| egeria-python | `/Users/dwolfson/localGit/egeria-python` | Source of truth for compact command JSON; runs `refresh_specs` |
-| egeria-workspaces-fs | `/Users/dwolfson/localGit/egeria-v6/egeria-workspaces-fs` | **Active** checkout of the Egeria Portal app; `PyegeriaWebHandler` reads templates from here at runtime |
-| ~~egeria-workspaces~~ | `/Users/dwolfson/localGit/egeria-v6/egeria-workspaces` | **Stale** — a different local clone of the same GitHub repo. Do not sync into this one; its `runtime-volumes/apache-web/site/dr-egeria-templates/` copy was ~6 months out of date as of 2026-07-02. |
-| ~~egeria-advisor~~ | `/Users/dwolfson/localGit/egeria-v6/egeria-advisor` | **Stale — migrated 2026-08-09.** The user moved Egeria Advisor (and Resource Explorer) into a new monorepo, `trellis`. This standalone checkout is superseded; do not sync into it going forward. It was still synced into as recently as this same session, before the migration was flagged — that sync is now moot, not harmful, just pointed at a dead location. |
-| trellis | `/Users/dwolfson/localGit/egeria-v6/trellis` | **Active** monorepo (`github.com/dwolfson/trellis`) housing both `packages/egeria-advisor` and `packages/resource-explorer`. |
-| trellis/packages/egeria-advisor | `/Users/dwolfson/localGit/egeria-v6/trellis/packages/egeria-advisor` | The real current home of what used to be the standalone `egeria-advisor` repo. **Templates are no longer synced into this package** — as of 2026-09-06 they land at the repo root, `trellis/config/dr-egeria-templates/` (see the `trellis` row). They were never an example library despite the old `examples/templates/` path: `advisor/command_keyword_index.py` and `advisor/agents/tools.py` read them as a runtime input.; consumes `pyegeria` as a pinned PyPI dependency (`pyegeria>=6.0.17.5` as of 2026-08-09, not a local/editable install) for report specs — same propagation caveat as before, see below. |
-| trellis/packages/resource-explorer | `/Users/dwolfson/localGit/egeria-v6/trellis/packages/resource-explorer` | Does **not** consume Dr.Egeria templates (confirmed 2026-08-09, still true 2026-09-06 — only an unrelated `prompt_templates.py` for its own LLM prompts). Not itself a sync target, but since 2026-09-06 the templates sit at the repo level (`trellis/config/dr-egeria-templates/`) rather than inside egeria-advisor, so it *could* consume them without a new copy or a new sync destination. |
+| egeria-python | `~/localGit/Egeria V6/egeria-python` | Source of truth for compact command JSON; runs `refresh_specs`. The sync copies templates from a release tag here (`git fetch --tags` from odpi first). |
+| egeria-workspaces | `~/localGit/Egeria V6/egeria-workspaces` | The Egeria Portal app; `PyegeriaWebHandler` reads `templates/` at runtime. Two destinations: `templates/` and `exchange-quickstart/Templates/Dr-Egeria-Templates/`. Sync into a branch or worktree made for it (other work is often in progress in this checkout). |
+| ~~egeria-workspaces-fs~~ | (gone) | An older second clone that the Portal once read from; no longer exists (checked 2026-12-07). |
+| ~~egeria-advisor~~ | (gone) | **Stale — migrated 2026-08-09.** The user moved Egeria Advisor (and Resource Explorer) into a new monorepo, `trellis`. This standalone checkout is superseded; do not sync into it going forward. It was still synced into as recently as this same session, before the migration was flagged — that sync is now moot, not harmful, just pointed at a dead location. |
+| trellis | `~/localGit/Egeria V6/trellis` | **Active** monorepo (`github.com/dwolfson/trellis`) housing both `packages/egeria-advisor` and `packages/resource-explorer`. |
+| trellis/packages/egeria-advisor | `~/localGit/Egeria V6/trellis/packages/egeria-advisor` | The real current home of what used to be the standalone `egeria-advisor` repo. **Templates are no longer synced into this package** — as of 2026-09-06 they land at the repo root, `trellis/config/dr-egeria-templates/` (see the `trellis` row). They were never an example library despite the old `examples/templates/` path: `advisor/command_keyword_index.py` and `advisor/agents/tools.py` read them as a runtime input.; consumes `pyegeria` as a pinned PyPI dependency (`pyegeria>=6.0.17.5` as of 2026-08-09, not a local/editable install) for report specs — same propagation caveat as before, see below. |
+| trellis/packages/resource-explorer | `~/localGit/Egeria V6/trellis/packages/resource-explorer` | Does **not** consume Dr.Egeria templates (confirmed 2026-08-09, still true 2026-09-06 — only an unrelated `prompt_templates.py` for its own LLM prompts). Not itself a sync target, but since 2026-09-06 the templates sit at the repo level (`trellis/config/dr-egeria-templates/`) rather than inside egeria-advisor, so it *could* consume them without a new copy or a new sync destination. |
 | ~~egeria-advisor/data/repos/egeria-python~~ | (old, pre-migration path) | **Not a development checkout — do not edit code here.** A separate clone used only as an ingestion source for Advisor's RAG indexing pipeline (`advisor/data_prep/pipeline.py`), fetched via `scripts/clone_repos.py`. It has no `.venv` of its own, isn't what `config/mcp_servers.json`'s Dr.Egeria MCP server points at (that's the top-level `egeria-python` row above), and isn't read by any `dr_egeria`/`refresh_specs` command. Confirmed live 2026-07-08 after a processor fix was written here by mistake instead of in the real checkout — it can drift out of sync with zero effect on actual Dr.Egeria behavior, and installed non-editable `pyegeria`/`md_processing` copies elsewhere can also be stale relative to this or the real checkout. Always run `git remote -v` / check for a local `.venv` before editing processor code, to confirm which checkout you're actually in. Re-verify this ingestion-source path exists somewhere under the new `trellis` layout before relying on this row again — not yet re-confirmed post-migration.
-| egeria (core) | `/Users/dwolfson/localGit/egeria-v6/egeria` | odpi/egeria core repo — type-system reference (`open-metadata-implementation/`) |
+| egeria (core) | `~/localGit/Egeria V6/egeria` | odpi/egeria core repo — type-system reference (`open-metadata-implementation/`) |
 
 ## Exact paths
 
@@ -39,23 +39,26 @@
 - `egeria-workspaces-fs/compose-configs/egeria-quickstart/PyegeriaWebHandler/type_system_handler.py`
   — example of querying a live Egeria server's type system directly
 
-**Destination — egeria-workspaces-fs (the active checkout):**
+**Destination — egeria-workspaces:**
 - `templates/basic/<Family>/`
 - `templates/advanced/<Family>/`
 - Served to the Portal app via `PyegeriaWebHandler/dr_egeria_commands_handler.py`,
   which reads from `TEMPLATES_PATH` (env var, defaults to `/app/templates` in
   the container — mounted from this `templates/` directory).
-- A nested `templates/templates/{basic,advanced}/` duplicate was found here
-  (committed 2026-06-24, unrelated TimeSlider-wiring commit) — looks like an
-  accidental double-copy. The sync script removes it on each run.
+- `templates/README.md` is the workspace's own text; the sync copies only
+  `basic/` and `advanced/`.
+- `exchange-quickstart/Templates/Dr-Egeria-Templates/{basic,advanced}/<Family>/`
+  — a smaller copy for the exchange quickstart. The sync updates only the
+  families already there.
 
 **Destination — trellis** (repo root; migrated into the monorepo 2026-08-09,
 moved from the egeria-advisor package to the repo root 2026-09-06):
 - `config/dr-egeria-templates/basic/<Family>/`
 - `config/dr-egeria-templates/advanced/<Family>/`
 - Was `packages/egeria-advisor/examples/templates/{basic,advanced}/` until
-  2026-09-06. The destination **moved**; this is still two destinations
-  total, not three. Reason: the templates are a runtime input to
+  2026-09-06. The destination **moved**; it did not become an extra copy
+  (the third destination, added 2026-12-07, is the exchange-quickstart copy
+  in egeria-workspaces). Reason: the templates are a runtime input to
   `advisor/command_keyword_index.py` (188 of its 333 index entries) and
   `advisor/agents/tools.py`, not an example library, and a repo-level home
   lets resource-explorer read them later without a third copy.
@@ -75,8 +78,8 @@ Manager" vs source "Feedback") and a stray "General" folder with no source
 counterpart. That checkout turned out to be the wrong sync target entirely —
 `egeria-workspaces-fs` is the one the running Portal app actually reads, and
 its copy was current (163 files) as of the same date. This history is kept
-here as a reminder of why the sync always mirrors (`rsync --delete`) rather
-than copying additively, and why it's worth confirming which local checkout
+here as a reminder of why stale files must be removed (the sync script lists
+them; they are removed with a reviewed `git rm`), and why it's worth confirming which local checkout
 is "live" before assuming a path is still correct.
 
 ## pyegeria version propagation (not automated by this skill)

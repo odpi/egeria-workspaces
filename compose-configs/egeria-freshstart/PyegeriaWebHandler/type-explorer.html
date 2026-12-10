@@ -275,7 +275,8 @@
     :root.light .persona-modal { background: var(--panel); }
   </style>
   <!-- Mermaid diagram rendering (loaded synchronously so it's available when app script runs) -->
-  <script src="/vendor/mermaid@11/mermaid.min.js"></script>
+  <script src="/vendor/dompurify@3/purify.min.js"></script>
+  <script src="/static/egeria-diagrams.js?v=2026-12-09-pele"></script>
   <!-- Vega-Lite chart rendering for report output — deferred so they don't block initial page render -->
   <script src="/vendor/vega@6/vega.min.js" defer></script>
   <script src="/vendor/vega-lite@6/vega-lite.min.js" defer></script>
@@ -592,7 +593,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
   <!-- Bump ?v= whenever egeria-shared-ui.js changes — see tech-catalog.html for why. -->
   <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
   <script>window.EGERIA_FOR_LINEAGE = true; window.EGERIA_FOR_LINEAGE_VISIBLE = false;  /* shown per-section by App */</script>
-  <script src="/static/egeria-shared-ui.js?v=2026-12-06-mmd"></script>
+  <script src="/static/egeria-shared-ui.js?v=2026-12-09-pele"></script>
   <script src="/static/chart-render-guard.js?v=2026-12-02a"></script>
   <script>"use strict";
 

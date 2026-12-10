@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the Egeria project.
 """Notebook 06 (regenerate or keep, D-LP-3): it runs top to bottom from a checkout, with the network blocked, in well under 2 minutes; its
-outputs are cleared; it holds no absolute or local path; it imports only the standard library, the generator beside it and the trellis-layout
-package; NON-DEFAULT CONFIGURATION is printed before the result; the Phase 3/4 cells are marked and do nothing; the optional cell does nothing
+outputs are cleared; it holds no absolute or local path; it imports only the standard library, the generator beside it and pyegeria's layout
+recognizer, plus the display helper; NON-DEFAULT CONFIGURATION is printed before the result; the not-wired-up cells are marked; the optional cell does nothing
 when LAYOUT_STORE_PATHLIST is unset or empty, and runs on a path list when it is set."""
 import json
 import re
@@ -13,24 +13,25 @@ from pathlib import Path
 
 import pytest
 
-trellis_layout = pytest.importorskip("trellis_layout")   # the notebook installs the pinned trellis-layout package; without it these tests skip
+layout = pytest.importorskip("pyegeria.layout")   # the notebook installs the pinned pyegeria release; without it these tests skip
 
 HERE = Path(__file__).resolve().parents[1]
 NB = HERE / "06 regenerate-or-keep.ipynb"
 NB04A = HERE / "04a simulation-case-layout.ipynb"
-PACKAGE_PARENT = str(Path(trellis_layout.__file__).resolve().parents[1])   # handed to the isolated runner, installed or not
+PACKAGE_PARENT = str(Path(layout.__file__).resolve().parents[2])   # where pyegeria is installed: handed to the isolated runner
 
 
 def package_banner():
     """The recognizer's own NON-DEFAULT CONFIGURATION line, taken from the package (never copied here)."""
-    from trellis_layout.recognizer import configuration
-    from trellis_layout.recognizer.layout_profile import SHIPPED_DIR, load_profile
+    from pyegeria.layout import configuration
+    from pyegeria.layout.profiles import SHIPPED_DIR, load_profile
     conf = dict(configuration.provenance(load_profile("generic-relevance", SHIPPED_DIR)), default_configuration=False)
     return next(line for line in configuration.report_section(conf) if "NON-DEFAULT CONFIGURATION" in line).replace("**", "")
 RUNNER = r'''
 import json, os, socket, sys
 nb, pkg = sys.argv[1], sys.argv[2]
 sys.path.insert(0, pkg)
+import pyegeria.layout   # imported before the network is blocked: pyegeria imports ssl, whose socket subclass needs the real socket
 os.chdir(os.path.dirname(nb))
 def no_net(*a, **k):
     raise OSError("network blocked")
@@ -56,6 +57,11 @@ def run(pathlist=None):
     return r.stdout
 
 
+def row(out, *values):
+    """A table row, as the display helper prints it outside a notebook."""
+    return re.search("^" + " +".join(re.escape(v) for v in values) + "$", out, re.M)
+
+
 def test_outputs_are_cleared():
     for c in cells():
         if c["cell_type"] == "code":
@@ -68,27 +74,27 @@ def test_no_absolute_or_local_path():
         assert not re.search(pat, text), pat
 
 
-def test_imports_only_the_standard_library_the_generator_and_trellis_layout():
+def test_imports_only_the_standard_library_the_generator_and_pyegeria():
     src = "\n".join("".join(c["source"]) for c in cells() if c["cell_type"] == "code")
     mods = set(re.findall(r"^\s*(?:from|import)\s+([A-Za-z_][\w]*)", src, re.M))
-    assert mods <= {"json", "os", "sys", "tempfile", "pathlib", "collections", "shutil", "regen_keep_gen", "trellis_layout"}, mods
+    assert mods <= {"json", "os", "sys", "tempfile", "pathlib", "collections", "shutil", "regen_keep_gen", "layout_show", "pyegeria"}, mods
 
 
 def test_the_install_cell_is_the_same_pin_as_04a():
     pin = [c for c in cells() if c["cell_type"] == "code" and "".join(c["source"]).startswith("%pip")]
     pin04a = [c for c in cells(NB04A) if c["cell_type"] == "code" and "".join(c["source"]).startswith("%pip")]
     assert len(pin) == 1 and pin[0]["source"] == pin04a[0]["source"]
-    assert "trellis-layout-v0.1.0" in "".join(pin[0]["source"])
+    assert "pyegeria==6.3.11" in "".join(pin[0]["source"])
 
 
-def test_phase34_cells_are_marked_and_do_nothing():
+def test_not_wired_up_cells_are_marked_and_do_nothing():
     code = ["".join(c["source"]) for c in cells() if c["cell_type"] == "code"]
-    p34 = [c for c in code if c.startswith("# Phase 3/4 — not run")]
-    assert len(p34) == 2
-    for c in p34:
-        assert "PHASE34" in c and "requests" not in c and "pyegeria" not in c
-    assert any("lineage" in c for c in p34)
-    assert any("## Phase 3/4 — not run" in "".join(c["source"]) for c in cells() if c["cell_type"] == "markdown")
+    later = [c for c in code if c.startswith("# Not wired up yet")]
+    assert len(later) == 2
+    for c in later:
+        assert "WIRED_UP = False" in c and "requests" not in c and "pyegeria" not in c
+    assert any("lineage" in c for c in later)
+    assert any("## What comes next" in "".join(c["source"]) for c in cells() if c["cell_type"] == "markdown")
 
 
 def test_it_runs_top_to_bottom_without_network_in_under_two_minutes():
@@ -97,15 +103,17 @@ def test_it_runs_top_to_bottom_without_network_in_under_two_minutes():
     assert "generic-relevance: 13 files hidden as rebuildable output (10.7% of bytes); 52 files unclassified" in out
     banner = out.index(package_banner() + "\noverlay: regenerate-or-keep on generic-relevance 0.5.0\n")
     assert banner < out.index("52% of bytes can be regenerated, by names")
-    assert "  keep           25 files   13095 bytes   41.1% of bytes" in out
-    assert "  regenerable    35 files   16517 bytes   51.8% of bytes" in out
-    assert "  cannot-tell     5 files    2278 bytes    7.1% of bytes" in out
+    assert row(out, "keep", "25", "13095", "41.1%")
+    assert row(out, "regenerable", "35", "16517", "51.8%")
+    assert row(out, "cannot-tell", "5", "2278", "7.1%")
     assert "61 of 65 files agree; 4 misses:" in out
-    assert "processed/manual-corrections.csv             truth keep         names say regenerable  (R-rk-derived)" in out
-    assert out.count("truth regenerable  names say keep         (R-rk-raw)") == 3
+    assert row(out, "processed/manual-corrections.csv", "keep", "regenerable", "R-rk-derived")
+    assert len(re.findall(r"^raw/converted/\S+ +regenerable +keep +R-rk-raw$", out, re.M)) == 3
     assert "drift (conformance findings), clean -> raw-edited: 0 new since last survey; 0 resolved; 0 unchanged" in out
-    assert "rerun: 41 files changed size; raw files changed: 3 ['raw/converted/run-020.parquet'" in out
-    assert "raw-edited: raw files changed: 1 ['raw/instrument/batch-05/run-020.csv']" in out
+    assert "rerun: 41 files changed size; raw files changed: 3\n" in out
+    assert "raw-edited: raw files changed: 1\n" in out
+    assert re.search(r"^raw/converted/run-020\.parquet +the pipeline ran again +\d+ +\d+$", out, re.M)
+    assert re.search(r"^raw/instrument/batch-05/run-020\.csv +someone edited it +\d+ +\d+$", out, re.M)
     assert "optional cell skipped: LAYOUT_STORE_PATHLIST is not set" in out
     assert "work folder removed" in out
 

@@ -306,6 +306,11 @@ panel
 
 ## Asset Maker
 
+Running one of these again updates the element it finds (by GUID, Qualified
+Name or name, of the command's type) from the same catalog template, instead
+of creating a second one; a blank value keeps the element's value. Updating
+needs Egeria 6.4 or later.
+
 ### Create a CSV data file element from its catalog template
 ```markdown
 ## Create CSV Data File Element
@@ -333,6 +338,45 @@ kafka01.example.com
 
 ### Port
 9092
+```
+
+## Location Arena
+
+Locations, how they nest and border each other, and what they are: a
+physical place (Fixed), a network one (Cyber) or a secured one (Secure).
+Running `Create Location` again updates the location it finds.
+
+### Create a location
+```markdown
+## Create Location
+### Display Name
+Head Office
+
+### Description
+The company's main office building.
+```
+
+### Put one location inside another
+```markdown
+## Link Nested Location
+### Parent Location
+Head Office
+
+### Nested Location
+Head Office Data Centre
+```
+
+### Say where a location is
+```markdown
+## Classify Location as Fixed Location
+### Location
+Head Office
+
+### Postal Address
+1 Main Street, Springfield
+
+### Location Time Zone
+America/Chicago
 ```
 
 ## Schema Maker

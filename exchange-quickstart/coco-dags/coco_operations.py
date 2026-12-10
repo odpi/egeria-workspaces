@@ -61,7 +61,8 @@ ESTATES = {
     "austin_systems": "Austin",
     "bucharest_systems": "Bucharest",
 }
-# Where the databases live, as the Airflow containers see them - used only to name the assets.
+# The canonical name used for lineage identity: it names the assets, and is not the host the connections use
+# (they reach Postgres by container name). Do not change it: existing lineage and catalogue entries carry it.
 POSTGRES_AUTHORITY = "host.docker.internal:5442"
 
 # cadence: schedule, chance that each table gets new activity on a run, rows of history added by the seed

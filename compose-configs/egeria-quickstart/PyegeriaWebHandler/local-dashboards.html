@@ -16,7 +16,8 @@
 <script src="/static/report-spec-source.js?v=2026-11-10a"></script>
 <script src="/static/egeria-table.js?v=2026-11-12a"></script>
 <script src="/static/chart-render-guard.js?v=2026-12-02a"></script>
-<script src="/vendor/mermaid@11/mermaid.min.js"></script>
+<script src="/vendor/dompurify@3/purify.min.js"></script>
+<script src="/static/egeria-diagrams.js?v=2026-12-09-pele"></script>
 <script src="/vendor/vega@6/vega.min.js"></script>
 <script src="/vendor/vega-lite@6/vega-lite.min.js"></script>
 <script src="/vendor/vega-embed@7/vega-embed.min.js"></script>
@@ -1050,7 +1051,7 @@ function resetPlacementOverride(i) {
 
 // Returns {html, mermaidBlocks, vegaBlocks}: mermaidBlocks/vegaBlocks are rendered into their
 // placeholder <div>s asynchronously by renderMermaidBlocks() after the HTML
-// is inserted into the DOM (mermaid.render() needs the target attached).
+// is inserted into the DOM (the renderer needs the target attached).
 // A placement with no scoping params (e.g. an auto-filled blank
 // search_string — "match everything, capped") can return a report/diagram
 // of the ENTIRE dataset rather than anything specific to that tile —
@@ -1339,19 +1340,14 @@ function renderMermaidBlocks(blocks) {
   if (!blocks || !blocks.length) return;
   _renderedMermaid = _renderedMermaid.concat(blocks);
   blocks.forEach(function(b) {
-    var tryRender = function() {
-      if (!(window.mermaid && window.mermaid.render)) { setTimeout(tryRender, 150); return; }
-      var el = document.getElementById(b.id);
-      if (!el) return; // navigated away before mermaid.js finished loading
-      try { window.mermaid.initialize({ startOnLoad: false, theme: isLightTheme() ? 'default' : 'dark', securityLevel: 'strict' }); } catch (e) {}
-      window.mermaid.render(b.id + '-svg', b.code)
-        .then(function(res) { var el2 = document.getElementById(b.id); if (el2) { el2.innerHTML = res.svg || ''; egeriaAttachExpand(el2, 'Diagram'); } })
-        .catch(function(err) {
-          var el2 = document.getElementById(b.id);
-          if (el2) el2.innerHTML = '<div class="p-note">⚠ Mermaid render failed: ' + esc(String(err)) + '</div>';
-        });
-    };
-    tryRender();
+    var el = document.getElementById(b.id);
+    if (!el) return; // navigated away
+    window.EgeriaDiagrams.renderInto(el, b.code, { theme: isLightTheme() ? 'default' : 'dark' })
+      .then(function() { var el2 = document.getElementById(b.id); if (el2) egeriaAttachExpand(el2, 'Diagram'); })
+      .catch(function(err) {
+        var el2 = document.getElementById(b.id);
+        if (el2) el2.innerHTML = '<div class="p-note">⚠ ' + esc(String(err && err.message || err)) + '</div>';
+      });
   });
 }
 

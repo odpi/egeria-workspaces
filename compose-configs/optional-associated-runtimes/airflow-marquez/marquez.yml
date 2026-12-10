@@ -23,7 +23,7 @@ server:
 # Enables database configuration overrides (see: https://www.dropwizard.io/en/stable/manual/configuration.html#database)
 db:
   driverClass: org.postgresql.Driver
-  url: jdbc:postgresql://${POSTGRES_HOST:-host.docker.internal}:${POSTGRES_PORT:-5442}/${POSTGRES_DB:-marquez}
+  url: jdbc:postgresql://${POSTGRES_HOST:-egeria-shared-postgres}:${POSTGRES_PORT:-5442}/${POSTGRES_DB:-marquez}
   user: "${POSTGRES_USER}"
   password: "${POSTGRES_PASSWORD}"
 

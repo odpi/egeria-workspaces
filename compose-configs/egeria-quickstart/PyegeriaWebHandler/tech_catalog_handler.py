@@ -696,7 +696,8 @@ async def get_egeria_bearer_token(request: Request):
                     remember_token(reuse_key, token)
         return JSONResponse({"token": token, "user_id": user_id, "platform_url": url})
     except Exception as exc:
-        logger.exception("get_egeria_bearer_token failed")
+        # No traceback with locals: user_pwd is in scope here, and a diagnostic traceback prints locals.
+        logger.error(f"get_egeria_bearer_token failed: {type(exc).__name__}")
         raise HTTPException(status_code=500, detail=str(exc))
 
 

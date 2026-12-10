@@ -1,0 +1,77 @@
+---
+title: Information Supply Chain Data Mapping - Data Subject Rights Information Supply Chain [3d999354-5c5f-4b25-a5b4-0e4f6ccf0528]
+---
+flowchart TD
+%%{init: {"flowchart": {"htmlLabels": false}} }%%
+
+1@{ shape: lin-cyl, label: "*Relational Database*
+**PostgreSQL Relational Database::Coco PostgreSQL Server 1::coco_data_hub**"}
+2@{ shape: win-pane, label: "*Deployed Database Schema*
+**PostgreSQL Relational Database Schema::Coco PostgreSQL Server 1::bucharest_systems.opentext_ecm**"}
+3@{ shape: win-pane, label: "*Deployed Database Schema*
+**PostgreSQL Relational Database Schema::Coco PostgreSQL Server 1::austin_systems.purview_dlp**"}
+subgraph 4 [Data Mapping]
+5@{ shape: subproc, label: "*Deployed Software Component*
+**DeployedSoftwareComponent::egeria-workspace::coco_feed_bucharest_systems.opentext_ecm.load__retention_period_assignments__retention_period_assignment**"}
+6@{ shape: rect, label: "*Relational Table*
+**PostgreSQL Relational Database::Coco PostgreSQL Server 1::coco_data_hub::retention_period_assignments::retention_period_assignment**"}
+7@{ shape: rect, label: "*Relational Table*
+**PostgreSQL Relational Database Schema::Coco PostgreSQL Server 1::bucharest_systems.opentext_ecm::rm_rsi**"}
+8@{ shape: rect, label: "*Relational Table*
+**PostgreSQL Relational Database Schema::Coco PostgreSQL Server 1::bucharest_systems.opentext_ecm::rm_docxref**"}
+9@{ shape: rect, label: "*Relational Table*
+**PostgreSQL Relational Database Schema::Coco PostgreSQL Server 1::bucharest_systems.opentext_ecm::kuaf**"}
+10@{ shape: subproc, label: "*Deployed Software Component*
+**DeployedSoftwareComponent::egeria-workspace::coco_feed_austin_systems.purview_dlp.load__personal_data_discovery_findings__discovered_holding**"}
+11@{ shape: rect, label: "*Relational Table*
+**PostgreSQL Relational Database::Coco PostgreSQL Server 1::coco_data_hub::personal_data_discovery_findings::discovered_holding**"}
+12@{ shape: rect, label: "*Relational Table*
+**PostgreSQL Relational Database Schema::Coco PostgreSQL Server 1::austin_systems.purview_dlp::data_map_asset**"}
+13@{ shape: rect, label: "*Relational Table*
+**PostgreSQL Relational Database Schema::Coco PostgreSQL Server 1::austin_systems.purview_dlp::asset_managed_attribute**"}
+14@{ shape: rect, label: "*Relational Table*
+**PostgreSQL Relational Database Schema::Coco PostgreSQL Server 1::austin_systems.purview_dlp::asset_classification**"}
+15@{ shape: subproc, label: "*Deployed Software Component*
+**DeployedSoftwareComponent::egeria-workspace::coco_feed_austin_systems.purview_dlp.load__personal_data_discovery_findings__register_discrepancy**"}
+16@{ shape: rect, label: "*Relational Table*
+**PostgreSQL Relational Database::Coco PostgreSQL Server 1::coco_data_hub::personal_data_discovery_findings::register_discrepancy**"}
+17@{ shape: rect, label: "*Relational Table*
+**PostgreSQL Relational Database Schema::Coco PostgreSQL Server 1::austin_systems.purview_dlp::health_action**"}
+end
+5==>|"Data Mapping"|6
+7==>|"Data Mapping"|5
+8==>|"Data Mapping"|5
+9==>|"Data Mapping"|5
+10==>|"Data Mapping"|11
+12==>|"Data Mapping"|10
+13==>|"Data Mapping"|10
+14==>|"Data Mapping"|10
+15==>|"Data Mapping"|16
+17==>|"Data Mapping"|15
+1-->|"Anchor for"|6
+1-->|"Anchor for"|11
+1-->|"Anchor for"|16
+2-->|"Anchor for"|7
+2-->|"Anchor for"|8
+2-->|"Anchor for"|9
+3-->|"Anchor for"|12
+3-->|"Anchor for"|13
+3-->|"Anchor for"|14
+3-->|"Anchor for"|17
+style 11 color:#ffffe0, fill:#800080, stroke:#CCFFFF
+style 12 color:#ffffe0, fill:#800080, stroke:#CCFFFF
+style 13 color:#ffffe0, fill:#800080, stroke:#CCFFFF
+style 14 color:#ffffe0, fill:#800080, stroke:#CCFFFF
+style 15 color:#000000, fill:#BDB76B, stroke:#004563
+style 16 color:#ffffe0, fill:#800080, stroke:#CCFFFF
+style 17 color:#ffffe0, fill:#800080, stroke:#CCFFFF
+style 1 color:#000000, fill:#BDB76B, stroke:#004563
+style 2 color:#000000, fill:#BDB76B, stroke:#004563
+style 3 color:#000000, fill:#BDB76B, stroke:#004563
+style 4 color:#004563, fill:#b7c0c7, stroke:#004563
+style 5 color:#000000, fill:#BDB76B, stroke:#004563
+style 6 color:#ffffe0, fill:#800080, stroke:#CCFFFF
+style 7 color:#ffffe0, fill:#800080, stroke:#CCFFFF
+style 8 color:#ffffe0, fill:#800080, stroke:#CCFFFF
+style 9 color:#ffffe0, fill:#800080, stroke:#CCFFFF
+style 10 color:#000000, fill:#BDB76B, stroke:#004563

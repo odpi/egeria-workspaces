@@ -1,0 +1,7 @@
+{
+ "properties": {
+  "annotationType": "Directory Layout Conformance",
+  "conformanceScore": 50,
+  "jsonProperties": "{\"layoutStandard\":\"Coco Pharmaceuticals::DirectorySchemaType::trial-Private-Run-Layout::1.0\",\"rule\":null,\"enforcementMode\":\"advisory\",\"checkedCount\":6,\"violationCount\":3,\"violations\":[{\"violationType\":\"UNEXPECTED_FILE\",\"offendingPath\":\"run_2/raw.dat\",\"expectedPattern\":\"report.pdf\"},{\"violationType\":\"MISSING_REQUIRED\",\"offendingPath\":\"run_2\",\"expectedPattern\":\"report.pdf\"},{\"violationType\":\"UNEXPECTED_FILE\",\"offendingPath\":\"stray.txt\",\"expectedPattern\":\"notes.txt\"}]}"
+ }
+}

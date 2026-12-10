@@ -85,7 +85,7 @@ services:
       startup.server.list: "fs-metadata-store,fs-engine-host,fs-integration-daemon,fs-view-server,fs-nanny-daemon"
       server.port: "8443"
       HOST_FQDN: "${HOST_FQDN}"
-      KAFKA_BOOTSTRAP_SERVERS: "${KAFKA_BOOTSTRAP_SERVERS:-host.docker.internal:9194}"
+      KAFKA_BOOTSTRAP_SERVERS: "${KAFKA_BOOTSTRAP_SERVERS:-egeria-shared-kafka:9192}"
       # JVM sizing -- mirrors quickstart, see the long rationale on the same
       # setting in ../egeria-quickstart/egeria-quickstart.yaml. Short version:
       # the base image's run-java.sh defaults are simultaneously
@@ -171,6 +171,9 @@ services:
     networks:
       - egeria_network
     environment:
+      # A traceback in any log must never print variable values (a password may be in scope): loguru reads these.
+      LOGURU_DIAGNOSE: "false"
+      LOGURU_BACKTRACE: "false"
       EGERIA_PLATFORM_URL: https://freshstart-egeria-main:8443
       EGERIA_VIEW_SERVER: fs-view-server
       EGERIA_VIEW_SERVER_URL: https://freshstart-egeria-main:8443
@@ -190,6 +193,10 @@ services:
       # Rate limits are per real client IP (PO-83): X-Forwarded-For is read only from these proxies (hostnames, IPs or
       # CIDRs), so set it to whatever sits directly in front of this container. Default: this stack's Apache.
       PORTAL_TRUSTED_PROXIES: "${PORTAL_TRUSTED_PROXIES:-freshstart-web-server}"
+      # How the Portal draws Mermaid diagrams: pele (default; Kroki is the backup) or kroki (always). The Portal Admin
+      # setting overrides this; this is the fallback when none is set.
+      PORTAL_DIAGRAM_RENDERER: "${PORTAL_DIAGRAM_RENDERER:-pele}"
+      EGERIA_KROKI_URL: "http://egeria-shared-kroki:8000"
       # ── Auth (Egeria-backed, no SQLite) ──────────────────────────────────────
       DEMO_MODE: "false"
       FEEDBACK_DB_PATH: "/app/demo-data/feedback.db"

@@ -14,7 +14,8 @@
 <script src="/static/diagram-viewer.js?v=2026-11-06a"></script>
 <script src="/static/egeria-not-measured.js?v=2026-11-11a"></script>
 <script src="/static/report-spec-source.js?v=2026-11-10a"></script>
-<script src="/vendor/mermaid@11/mermaid.min.js"></script>
+<script src="/vendor/dompurify@3/purify.min.js"></script>
+<script src="/static/egeria-diagrams.js?v=2026-12-09-pele"></script>
 <style>
   :root {
     --bg:#1a1a2e; --card:#16213e; --card2:#12203c; --border:#0f3460;
@@ -264,16 +265,11 @@ function buildFlowMermaid(m){
 }
 
 function renderMermaidBlock(id, code){
-  var tryRender = function(){
-    if (!(window.mermaid && window.mermaid.render)) { setTimeout(tryRender, 150); return; }
-    var el = document.getElementById(id);
-    if (!el) return;
-    try { window.mermaid.initialize({ startOnLoad: false, theme: document.documentElement.classList.contains('light') ? 'default' : 'dark', securityLevel: 'strict' }); } catch (e) {}
-    window.mermaid.render(id + '-svg', code)
-      .then(function(res){ var el2 = document.getElementById(id); if (el2) { el2.innerHTML = res.svg || ''; egeriaAttachExpand(el2, 'Diagram'); } })
-      .catch(function(err){ var el2 = document.getElementById(id); if (el2) el2.innerHTML = '<div class="p-note">⚠ Mermaid render failed: ' + esc(String(err)) + '</div>'; });
-  };
-  tryRender();
+  var el = document.getElementById(id);
+  if (!el) return;
+  window.EgeriaDiagrams.renderInto(el, code, { theme: document.documentElement.classList.contains('light') ? 'default' : 'dark' })
+    .then(function(){ var el2 = document.getElementById(id); if (el2) egeriaAttachExpand(el2, 'Diagram'); })
+    .catch(function(err){ var el2 = document.getElementById(id); if (el2) el2.innerHTML = '<div class="p-note">⚠ ' + esc(String(err && err.message || err)) + '</div>'; });
 }
 
 function runReport(specName, btn){

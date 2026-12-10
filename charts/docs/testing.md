@@ -121,5 +121,5 @@ Installed user-local in `~/.local/bin`, Python tools in a venv.
 | kind node image | kindest/node v1.37.0 | kind's default for v0.33.0 (pulled by kind; digest not recorded) |
 | OpenShift Local | crc 2.65.0, OpenShift 5.0.0 | |
 
-The platform image is `docker.io/odpi/egeria-platform:6.4-SNAPSHOT@sha256:b6bf5bd03fe83fbe580f4a48b222e339f0b41e35a8c777509840f49929b6dda9`,
+The platform image is `docker.io/odpi/egeria-platform:6.4-SNAPSHOT@sha256:7c6991f957fbdc200450f9303aa7981841828726907e01676fa18275ff850230`,
 the same image as the compose Dockerfiles (the drift test compares them). It runs as UID 185, GID 0.

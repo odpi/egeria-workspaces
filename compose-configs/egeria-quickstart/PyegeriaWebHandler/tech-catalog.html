@@ -272,7 +272,8 @@
     :root.light .persona-modal { background: var(--panel); }
   </style>
   <!-- Mermaid diagram rendering -->
-  <script src="/vendor/mermaid@11/mermaid.min.js"></script>
+  <script src="/vendor/dompurify@3/purify.min.js"></script>
+  <script src="/static/egeria-diagrams.js?v=2026-12-09-pele"></script>
 </head>
 <body>
   <div id="root">
@@ -588,8 +589,10 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
      URL guarantees a fresh fetch regardless of prior cache state. -->
 <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
 <script>window.EGERIA_FOR_LINEAGE = true; window.EGERIA_FOR_LINEAGE_VISIBLE = false;  /* shown per-section by App */</script>
-<script src="/static/egeria-shared-ui.js?v=2026-12-06-mmd"></script>
-<script src="/static/directory-layouts-ui.js?v=2026-12-06d"></script>
+<script src="/static/egeria-shared-ui.js?v=2026-12-09-pele"></script>
+<script src="/static/catalog-back.js?v=2026-12-10"></script>
+<script src="/static/directory-layouts-ui.js?v=2026-12-10"></script>
+<script src="/static/file-state.js?v=2026-12-10"></script>
 <script src="/static/data-scope-editor.js?v=2026-11-17b"></script>
 <script>
 'use strict';
@@ -1199,23 +1202,33 @@ function ConnectionForm({ saveCreds, initialCreds }) {
 function _sidebarRow(item, active, onSelect, opts) {
   opts = opts || {};
   // Sidebar classification badges: zones first, then other types (max 3 total)
-  var badges = [];
+  // File state first (ContentRelevance: the class word; nothing for "primary" or no classification), then zones, then other
+  // classifications; at most 3 are drawn and the rest are counted ("+N", with a title naming them): static/file-state.js.
+  var zoneBadges = [], otherBadges = [];
   (item.classifications || []).forEach(function(cls) {
     if (cls.typeName === 'ZoneMembership') {
       var zones = (cls.properties && cls.properties.zoneMembershipList)
         ? cls.properties.zoneMembershipList.split(', ').filter(Boolean) : [];
       zones.forEach(function(z) {
-        badges.push(React.createElement('span', { key: 'zm:' + z,
+        zoneBadges.push({ key: 'zm:' + z, label: z, el: React.createElement('span', { key: 'zm:' + z,
           style: { fontSize: 9, background: 'rgba(20,83,45,.45)', color: '#4ade80', borderRadius: 8, padding: '1px 5px', border: '0.5px solid #166534', whiteSpace: 'nowrap' }
-        }, z));
+        }, z) });
       });
-    } else {
-      badges.push(React.createElement('span', { key: cls.typeName,
+    } else if (cls.typeName !== 'ContentRelevance') {
+      otherBadges.push({ key: cls.typeName, label: cls.typeName, el: React.createElement('span', { key: cls.typeName,
         style: { fontSize: 9, background: 'rgba(124,58,237,.12)', color: '#a78bfa', borderRadius: 8, padding: '1px 5px', border: '0.5px solid rgba(124,58,237,.3)', whiteSpace: 'nowrap' }
-      }, cls.typeName));
+      }, cls.typeName) });
     }
   });
-  if (badges.length > 3) badges = badges.slice(0, 3);
+  var fileStateBadges = FileState.fileStateBadges(item.classifications).map(function(b) {
+    return { key: b.key, label: b.label, el: React.createElement('span', { key: b.key, title: b.title,
+      style: { fontSize: 9, background: 'rgba(148,163,184,.14)', color: '#94a3b8', borderRadius: 8, padding: '1px 5px', border: '0.5px solid rgba(148,163,184,.35)', whiteSpace: 'nowrap' }
+    }, b.label) };
+  });
+  var capped = FileState.capBadges(fileStateBadges, zoneBadges, otherBadges);
+  var badges = capped.shown.map(function(b) { return b.el; });
+  if (capped.more) badges.push(React.createElement('span', { key: 'more', title: capped.moreTitle,
+    style: { fontSize: 9, color: 'var(--dim)', padding: '1px 3px' } }, '+' + capped.more));
   return React.createElement('div', { key: item.guid, onClick: function() { onSelect(item); }, title: item.qualifiedName || '',
     style: { padding: '8px 14px', paddingLeft: 14 + (opts.indent || 0), cursor: 'pointer', borderBottom: '1px solid var(--border)',
              background: active ? 'var(--hover)' : 'transparent',
@@ -1555,7 +1568,6 @@ function GlossaryView({ creds, onNavigate }) {
   var _ss2 = useState('idle'),    searchState = _ss2[0], setSearchState = _ss2[1];
   var _se2 = useState(''),        searchError = _se2[0], setSearchError = _se2[1];
   var _sel = useState(null),      selectedItem = _sel[0], setSelectedItem = _sel[1];
-  usePublishSelectedGuid(selectedItem);
   var _td = useState(null),       termDetail = _td[0], setTermDetail = _td[1];
   var _tds = useState('idle'),    termDetailState = _tds[0], setTermDetailState = _tds[1];
   var _ft = useState(''),         filterText = _ft[0], setFilterText = _ft[1];
@@ -1564,6 +1576,8 @@ function GlossaryView({ creds, onNavigate }) {
   // The selected node object (folder or term) — carried so nested tree items
   // resolve without being present in the flat top-level scope arrays.
   var _sd = useState(null),       selectedData = _sd[0], setSelectedData = _sd[1];
+  // The term or folder's own name labels "Back to …" after a View (static/catalog-back.js).
+  usePublishSelectedGuid(selectedItem, selectedData && (selectedData.displayName || selectedData.name || selectedData.title));
   var selectItem = useCallback(function(obj, isFolder) {
     setSelectedItem(obj.guid);
     setSelectedData(Object.assign({}, obj, { isFolder: !!isFolder }));
@@ -2033,7 +2047,19 @@ function AssetDetail({ item, detailLoading, onNavigate, creds, sectionId }) {
 
     item.guid && item.typeName !== 'SurveyReport' && React.createElement(DataScopeSection, { guid: item.guid, creds: creds }),
 
-    React.createElement(ClassificationsAndRawJson, { item: item, creds: creds }),
+    // File state (static/file-state.js): what Egeria records about this file's content. Nothing when it has not been
+    // judged (no ContentRelevance): that is not "primary".
+    (function() {
+      var fs = FileState.fileStateLine(item.classifications);
+      if (!fs) return null;
+      return React.createElement('div', { 'data-file-state': '', style: { marginTop: 12 } },
+        React.createElement('div', { style: sectionHdr }, 'File state'),
+        React.createElement('div', { style: { fontSize: 12, color: 'var(--text)' } }, 'Content relevance: ' + fs.text),
+        fs.basis && React.createElement('div', { style: { fontSize: 11, color: 'var(--dim)', marginTop: 2 } }, 'Basis: ' + fs.basis));
+    })(),
+
+    // ContentRelevance is shown in File state above, so it is left out of the generic block here.
+    React.createElement(ClassificationsAndRawJson, { item: Object.assign({}, item, { classifications: (item.classifications || []).filter(function(c) { return c.typeName !== 'ContentRelevance'; }) }), creds: creds }),
 
     // Mermaid diagrams — between Properties and Relationships
     React.createElement(AvailableMermaidDiagrams, { data: item, skip: new Set() }),
@@ -2041,7 +2067,7 @@ function AssetDetail({ item, detailLoading, onNavigate, creds, sectionId }) {
     // Sub-panes: Schema and Lineage (lazy-loaded on first open) — moved above
     // Relationships so the specific, structured views aren't buried below the
     // generic flattened relationship dump.
-    item.guid && React.createElement(FolderLayoutSection, { item: item, creds: creds }),
+    item.guid && React.createElement(FolderLayoutSection, { item: item, creds: creds, onNavigate: onNavigate, resolveNav: _resolveTypeToNav }),
 
     item.hasSchema      && React.createElement(SchemaPane,         { guid: item.guid, creds: creds, onNavigate: onNavigate }),
     item.hasLineage     && React.createElement(LineagePane,        { guid: item.guid }),
@@ -2281,7 +2307,7 @@ function AssetTabView({ endpoint, sectionId, creds, navTarget, onNavigate }) {
   var _loading    = useState(true),  loading    = _loading[0],    setLoading    = _loading[1];
   var _error      = useState(''),    error      = _error[0],      setError      = _error[1];
   var _selected   = useState(null),  selected   = _selected[0],   setSelected   = _selected[1];
-  usePublishSelectedGuid(selected && selected.guid);
+  usePublishSelectedGuid(selected && selected.guid, selected && (selected.displayName || selected.name));
   var _detail     = useState(null),  detail     = _detail[0],     setDetail     = _detail[1];
   var _detailLoad = useState(false), detailLoad = _detailLoad[0], setDetailLoad = _detailLoad[1];
   var _detailErr  = useState(null),  detailErr  = _detailErr[0],  setDetailErr  = _detailErr[1];
@@ -2416,11 +2442,14 @@ function AssetTabView({ endpoint, sectionId, creds, navTarget, onNavigate }) {
         });
       } else {
         var k = cls.typeName;
-        if (!_optsSeen[k]) { _optsSeen[k] = true; classifOptions.push({ key: k, label: cls.typeName, zone: false }); }
+        // ContentRelevance gets one option per class instead (static/file-state.js)
+        if (cls.typeName !== 'ContentRelevance' && !_optsSeen[k]) { _optsSeen[k] = true; classifOptions.push({ key: k, label: cls.typeName, zone: false }); }
       }
     });
   });
+  classifOptions = classifOptions.concat(FileState.filterOptions(items));
   classifOptions.sort(function(a, b) { return a.label.localeCompare(b.label); });
+  var attn = FileState.attention(items);
 
   function toggleClassif(key) {
     if (classifFilter.indexOf(key) === -1) {
@@ -2435,7 +2464,8 @@ function AssetTabView({ endpoint, sectionId, creds, navTarget, onNavigate }) {
       ? listMatches(q, [_assetLabel(item), item.qualifiedName, item.pathName, item.typeName, item.deployedImplementationType])
       : (item.displayName || item.qualifiedName || '').toLowerCase().includes(q.trim().toLowerCase()));
     var matchT = paged || typeFilter === 'all' || item.deployedImplementationType === typeFilter || item.typeName === typeFilter;
-    var matchC = classifFilter.length === 0 || classifFilter.every(function(key) {
+    // ContentRelevance class keys combine with OR (an item has one class); every other key with AND.
+    var matchC = classifFilter.length === 0 || FileState.matchesAnyRelevance(item.classifications, classifFilter) && FileState.splitKeys(classifFilter).other.every(function(key) {
       var clsList = item.classifications || [];
       if (key.indexOf('ZoneMembership:') === 0) {
         var zone = key.slice('ZoneMembership:'.length);
@@ -2516,7 +2546,18 @@ function AssetTabView({ endpoint, sectionId, creds, navTarget, onNavigate }) {
           }
         }, (opt.zone ? '🌐 ' : '') + opt.label);
       })
-    )
+    ),
+    // Attention: how many of the loaded items are scratch, intermediate or archive; each count applies its filter.
+    attn.total > 0 && React.createElement('div', { 'data-file-state-attention': '', style: { fontSize: 10, color: 'var(--muted)', paddingTop: 4, lineHeight: 1.6 } },
+      attn.total + ' of ' + attn.of + ' loaded ' + (attn.of === 1 ? 'is' : 'are') + ' scratch, intermediate or archive: ',
+      attn.parts.map(function(p, i) {
+        return React.createElement('span', { key: p.key },
+          i > 0 ? ' · ' : '',
+          React.createElement('button', { 'data-file-state-count': p.relevanceClass, title: 'Show only ' + p.relevanceClass + ' files',
+            onClick: function() { if (classifFilter.indexOf(p.key) === -1) setClassifFilter(classifFilter.concat([p.key])); },
+            style: { fontSize: 10, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent)', textDecoration: 'underline' } },
+            p.count + ' ' + p.relevanceClass));
+      }))
   );
 
   // AsOfContext: the shared widgets inside (diagrams, assigned elements, raw JSON, feedback) follow the slider.
@@ -2621,7 +2662,7 @@ function CapabilitiesView({ creds, onNavigate }) {
   var _error   = useState(''), error   = _error[0],   setError   = _error[1];
   var _q       = useState(''), q       = _q[0],       setQ       = _q[1];
   var _selected  = useState(null), selected  = _selected[0],  setSelected  = _selected[1];
-  usePublishSelectedGuid(selected && selected.guid);
+  usePublishSelectedGuid(selected && selected.guid, selected && (selected.displayName || selected.name));
   var _detail    = useState(null), detail    = _detail[0],    setDetail    = _detail[1];
   var _detailLoad = useState(false), detailLoad = _detailLoad[0], setDetailLoad = _detailLoad[1];
   var _detailErr  = useState(null), detailErr  = _detailErr[0],  setDetailErr  = _detailErr[1];
@@ -3034,7 +3075,7 @@ function AnnotationsTabView({ creds, navTarget, onNavigate }) {
   var _atFilter = useState(''),         atFilter  = _atFilter[0], setAtFilter  = _atFilter[1];
   var _atVals  = useState({}),          annotTypeVals = _atVals[0], setAtVals  = _atVals[1];
   var _sel     = useState(null),        sel       = _sel[0],      setSel       = _sel[1];
-  usePublishSelectedGuid(sel && sel.guid);
+  usePublishSelectedGuid(sel && sel.guid, sel && (sel.displayName || sel.summary || sel.name));
   var _asOf    = useState(null),        asOf      = _asOf[0],     setAsOf      = _asOf[1];
   var _sort    = useState({ col: 1, dir: 'asc' }), sort = _sort[0], setSort  = _sort[1];
   var _coll    = useState(new Set()),   coll      = _coll[0],     setColl      = _coll[1];
@@ -3833,7 +3874,7 @@ function GovernanceProcessesView({ creds, navTarget, onNavigate }) {
   var _loading    = useState(true),  loading    = _loading[0],    setLoading    = _loading[1];
   var _error      = useState(''),    error      = _error[0],      setError      = _error[1];
   var _selected   = useState(null),  selected   = _selected[0],   setSelected   = _selected[1];
-  usePublishSelectedGuid(selected && selected.guid);
+  usePublishSelectedGuid(selected && selected.guid, selected && (selected.displayName || selected.name));
   var _detail     = useState(null),  detail     = _detail[0],     setDetail     = _detail[1];
   var _detailLoad = useState(false), detailLoad = _detailLoad[0], setDetailLoad = _detailLoad[1];
   var _q          = useState(''),    q          = _q[0],          setQ          = _q[1];
@@ -4126,7 +4167,7 @@ function NamespacesView({ creds, navTarget, onNavigate }) {
   var _loading    = useState(true),  loading    = _loading[0],    setLoading    = _loading[1];
   var _error      = useState(''),    error      = _error[0],      setError      = _error[1];
   var _selected   = useState(null),  selected   = _selected[0],   setSelected   = _selected[1];
-  usePublishSelectedGuid(selected && selected.guid);
+  usePublishSelectedGuid(selected && selected.guid, selected && (selected.displayName || selected.name));
   var _detail     = useState(null),  detail     = _detail[0],     setDetail     = _detail[1];
   var _detailLoad = useState(false), detailLoad = _detailLoad[0], setDetailLoad = _detailLoad[1];
   var _q          = useState(''),    q          = _q[0],          setQ          = _q[1];
@@ -4797,6 +4838,11 @@ function SectionView({ sectionId, creds, navTarget, onNavigate, onNavigateToElem
   }, [navTarget]);
 
   var currentTab = tabs.find(function(t) { return t.id === activeTab; }) || tabs[0];
+  // The open tab, for "Back" (static/catalog-back.js).
+  useEffect(function() {
+    window.__egeriaNavTab = currentTab ? currentTab.id : '';
+    return function() { window.__egeriaNavTab = ''; };
+  }, [currentTab ? currentTab.id : '']);
   return React.createElement('div', { style: { display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' } },
     // Sub-tab bar
     tabs.length > 1 && React.createElement('div', { style: { display: 'flex', borderBottom: '1px solid var(--border)', background: 'var(--panel)', padding: '0 8px', flexShrink: 0 } },
@@ -4810,7 +4856,7 @@ function SectionView({ sectionId, creds, navTarget, onNavigate, onNavigateToElem
     ),
     currentTab && currentTab.custom
       ? (currentTab.id === 'directory-layouts'
-          ? React.createElement(DirectoryLayoutsView, { key: 'directory-layouts', creds: creds })
+          ? React.createElement(DirectoryLayoutsView, { key: 'directory-layouts', creds: creds, navTarget: navTarget, onNavigate: onNavigate, resolveNav: _resolveTypeToNav })
           : currentTab.id === 'annotations'
           ? React.createElement(AnnotationsTabView, { key: 'annotations', creds: creds, navTarget: navTarget, onNavigate: onNavigate })
           : currentTab.id === 'survey-types'
@@ -5044,11 +5090,13 @@ function Splash({ onSelect, authUser, activePersona, creds, demoMode, srvManaged
 // into the URL as ?guid=, and the Catalog's existing deep-link path (element-nav ->
 // section + tab + navTarget) reselects it. Views that ignore navTarget still come back
 // to the right tab. Cleared when the view unmounts.
-function usePublishSelectedGuid(guid) {
+function usePublishSelectedGuid(guid, label) {
   useEffect(function() {
     window.__egeriaNavExtra = guid ? { guid: guid } : {};
-    return function() { window.__egeriaNavExtra = {}; };
-  }, [guid || '']);
+    // What "Back" returns to if the user follows a View from here (static/catalog-back.js).
+    window.__egeriaNavView = guid ? { guid: guid, label: label || '' } : {};
+    return function() { window.__egeriaNavExtra = {}; window.__egeriaNavView = {}; };
+  }, [guid || '', label || '']);
 }
 
 // ── App ───────────────────────────────────────────────────────────────────────
@@ -5167,6 +5215,37 @@ function App() {
     try { var s = localStorage.getItem('egeria-persona'); return s ? JSON.parse(s) : null; } catch(e) { return null; }
   }), activePersona = _activePersona[0], setActivePersona = _activePersona[1];
 
+  // "Back" after a View: the places the user came from (static/catalog-back.js), mirrored into the browser's history
+  // so its Back button does the same. A ?guid= deep link never goes through handleNavigate, so it pushes nothing.
+  var _backStack = useState([]), backStack = _backStack[0], setBackStackState = _backStack[1];
+  var backRef = useRef([]);
+  var _showBack = useState(true), showBack = _showBack[0], setShowBack = _showBack[1];
+  function setBackStack(next) { backRef.current = next; setBackStackState(next); }
+  function restoreOrigin(o) {
+    setUnresolvedNav(null);
+    setNavTarget(CatalogBack.restoreTarget(o));
+    setSection(o.section);
+  }
+  function goBack() {
+    var depth = backRef.current.length;
+    if (history.state && history.state.egeriaCatalogDepth === depth) { history.back(); return; }   // popstate restores
+    var r = CatalogBack.popTo(backRef.current, depth - 1);
+    if (r.restore) { setBackStack(r.stack); setShowBack(true); restoreOrigin(r.restore); }
+  }
+  useEffect(function() {
+    function onPop(ev) {
+      var d = (ev.state && ev.state.egeriaCatalogDepth) || 0;
+      var r = CatalogBack.popTo(backRef.current, d);
+      if (r.restore) { setBackStack(r.stack); setShowBack(true); restoreOrigin(r.restore); }
+    }
+    window.addEventListener('popstate', onPop);
+    return function() { window.removeEventListener('popstate', onPop); };
+  }, []);
+  // The user chose a section themselves (Home, the section buttons, a Splash tile): nothing to go back to.
+  // Nothing is pushed or dropped: every history entry already pushed still restores a real place, so the browser's Back
+  // keeps working; only the link goes, since this choice was not a View.
+  function chooseSection(id) { setShowBack(false); setSection(id); }
+
   function handleNavigate(nav) {
     // Internal: { guid, section, tab, displayName } — switches Tech Catalog's own section.
     // Cross-app: { guid, external, hash, kind, displayName } — opens Egeria Explorer
@@ -5180,6 +5259,11 @@ function App() {
       window.open(url, '_blank');
       return;
     }
+    var view = window.__egeriaNavView || {};
+    var next = CatalogBack.pushOrigin(backRef.current,
+      CatalogBack.originOf(section, { tab: window.__egeriaNavTab, guid: view.guid, label: view.label }), nav);
+    if (next !== backRef.current) { setBackStack(next); history.pushState({ egeriaCatalogDepth: next.length }, ''); }
+    setShowBack(true);
     setNavTarget(nav);
     setSection(nav.section);
   }
@@ -5304,9 +5388,9 @@ function App() {
     React.createElement('div', { style: { display: 'flex', flexDirection: 'column', height: '100vh' } },
     // Shared app bar (static/app-bar.js + AppHeader in egeria-shared-ui.js)
     React.createElement(AppHeader, { icon: '🐱', title: 'The Catalog',
-      onTitleClick: function() { setSection(''); },
+      onTitleClick: function() { chooseSection(''); },
       identity: appBarIdentity({ activePersona: activePersona, authUser: authUser, srvManaged: srvManaged }) },
-      section && React.createElement('button', { onClick: function() { setSection(''); },
+      section && React.createElement('button', { onClick: function() { chooseSection(''); },
         style: { fontSize: 11, padding: '3px 10px', borderRadius: 4, border: '1px solid var(--border)', background: 'transparent', color: 'var(--muted)', cursor: 'pointer' } }, 'Home'),
       section && SECTIONS.map(function(s) {
         // Sections marked `external` open a different app entirely (none as
@@ -5315,18 +5399,28 @@ function App() {
         // setSection(s.id) would just blank the view since SectionView has no
         // case for them.
         return React.createElement('button', { key: s.id,
-          onClick: s.external ? function() { window.open('/' + s.external + '#' + s.hash, '_blank'); } : function() { setSection(s.id); },
+          onClick: s.external ? function() { window.open('/' + s.external + '#' + s.hash, '_blank'); } : function() { chooseSection(s.id); },
           title: s.external ? 'Opens in Egeria Explorer' : undefined,
           style: { fontSize: 11, padding: '3px 10px', borderRadius: 4, border: s.id === section ? '1px solid var(--accent)' : '1px solid var(--border)',
                    background: s.id === section ? 'rgba(96,165,250,0.1)' : 'transparent',
                    color: s.id === section ? 'var(--accent)' : 'var(--muted)', cursor: 'pointer' } }, s.label + (s.external ? ' ↗' : ''));
       })
     ),
+    section && showBack && backStack.length > 0 && (function() {
+      var o = backStack[backStack.length - 1];
+      var tabs = SECTION_TABS[o.section] || [];
+      var tab = tabs.filter(function(t) { return t.id === o.tab; })[0];
+      var sec = SECTIONS.filter(function(x) { return x.id === o.section; })[0];
+      var label = CatalogBack.backLabel(o, tab && tab.label, sec && sec.label);
+      return React.createElement('div', { key: 'catalog-back', style: { padding: '6px 16px', borderBottom: '1px solid var(--border)', background: 'var(--panel)', flexShrink: 0 } },
+        React.createElement('button', { onClick: goBack, title: 'Back to where you were (also the browser\u2019s Back button)',
+          style: { fontSize: 12, padding: '3px 10px', borderRadius: 4, border: '1px solid var(--border)', background: 'transparent', color: 'var(--accent)', cursor: 'pointer' } }, label));
+    })(),
     section
       ? React.createElement(SectionView, { sectionId: section, creds: creds, navTarget: navTarget, onNavigate: handleNavigate, onNavigateToElement: navigateToElementFromCard, searchQuery: searchQ })
       : unresolvedNav
         ? React.createElement(UnresolvedElement, { nav: unresolvedNav, onDismiss: function() { setUnresolvedNav(null); } })
-        : React.createElement(Splash, { onSelect: function(id, q) { if (q) setSearchQ(q); setSection(id); }, authUser: authUser, activePersona: activePersona, creds: creds, demoMode: demoMode, srvManaged: srvManaged, saveCreds: setCreds }),
+        : React.createElement(Splash, { onSelect: function(id, q) { if (q) setSearchQ(q); chooseSection(id); }, authUser: authUser, activePersona: activePersona, creds: creds, demoMode: demoMode, srvManaged: srvManaged, saveCreds: setCreds }),
     React.createElement(FeedbackButton, { section: section, persona: null, demoMode: demoMode, srvManaged: srvManaged, pagePrefix: 'tech-catalog/' }),
     peekStack.length > 0 && React.createElement(ElementDetailModal, { key: 'peek', stack: peekStack, creds: creds, onNavigate: handleNavigate, onBack: backPeek, onClose: closePeek })
   ))));

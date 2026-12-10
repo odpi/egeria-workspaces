@@ -58,6 +58,9 @@ PACKAGES = [
     ("vega-lite@6", "vega-lite", 6, [("build/vega-lite.min.js", "vega-lite.min.js"), ("LICENSE", "LICENSE")], []),
     ("vega-embed@7", "vega-embed", 7, [("build/vega-embed.min.js", "vega-embed.min.js"), ("LICENSE", "LICENSE")], []),
     ("cytoscape@3.30.2", "cytoscape", "3.30.2", [("dist/cytoscape.min.js", "cytoscape.min.js"), ("LICENSE", "LICENSE")], []),
+    # Mermaid source to SVG in the browser, the Portal's default diagram renderer (Kroki is the backup). Exactly the version
+    # the Resource Explorer vendors, so the two draw alike. dist/pele.global.js is the published browser build.
+    ("pele@1.13.0", "pele", "1.13.0", [("dist/pele.global.js", "pele.min.js"), ("LICENSE", "LICENSE")], []),
 ]
 
 

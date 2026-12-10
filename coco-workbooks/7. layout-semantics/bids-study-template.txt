@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright Contributors to the Egeria project.
+# A layout template for the study generated in notebook 05, written by hand from the bids-dataset 0.1.1 profile.
+# It is NOT a translation of that profile and NOT a BIDS validator. It covers one regular study: sessions ses-pre and ses-post,
+# datatypes anat, func, dwi and fmap, all four required in every session of every subject.
+# Not carried: the dataset_description.json field checks; that a file's sub and ses labels equal its folders'; other sessions;
+# subjects without sessions; the datatypes, sidecars and tables the profile leaves unchecked. sub-emptyroom is accepted unchecked.
+
+dataset_description.json
+README
+participants.tsv
+CHANGES
+README.md [optional]
+README.rst [optional]
+README.txt [optional]
+LICENSE [optional]
+participants.json [optional]
+derivatives/ [optional]
+sourcedata/ [optional]
+code/ [optional]
+stimuli/ [optional]
+phenotype/ [optional]
+sub-emptyroom/ [optional]
+sub-{sub:[a-zA-Z0-9]+}/ [optional] [multiple]
+sub-{sub:[a-zA-Z0-9]+}/ses-pre/
+sub-{sub:[a-zA-Z0-9]+}/ses-pre/anat/
+sub-{sub:[a-zA-Z0-9]+}/ses-pre/anat/sub-{sub:[a-zA-Z0-9]+}_ses-{ses:[a-zA-Z0-9]+}{acq:(?:_acq-[a-zA-Z0-9]+)?}{dir:(?:_dir-[a-zA-Z0-9]+)?}{run:(?:_run-[0-9]+)?}_{suffix:T1w|T2w|FLAIR|PDw|FLASH}.{ext:nii\.gz|nii|json} [optional] [multiple]
+sub-{sub:[a-zA-Z0-9]+}/ses-pre/func/
+sub-{sub:[a-zA-Z0-9]+}/ses-pre/func/sub-{sub:[a-zA-Z0-9]+}_ses-{ses:[a-zA-Z0-9]+}_task-{task:[a-zA-Z0-9]+}{acq:(?:_acq-[a-zA-Z0-9]+)?}{dir:(?:_dir-[a-zA-Z0-9]+)?}{run:(?:_run-[0-9]+)?}{echo:(?:_echo-[0-9]+)?}_{suffix:bold|sbref}.{ext:nii\.gz|nii|json} [optional] [multiple]
+sub-{sub:[a-zA-Z0-9]+}/ses-pre/func/sub-{sub:[a-zA-Z0-9]+}_ses-{ses:[a-zA-Z0-9]+}_task-{task:[a-zA-Z0-9]+}{acq:(?:_acq-[a-zA-Z0-9]+)?}{dir:(?:_dir-[a-zA-Z0-9]+)?}{run:(?:_run-[0-9]+)?}{echo:(?:_echo-[0-9]+)?}_events.{ext:tsv|json} [optional] [multiple]
+sub-{sub:[a-zA-Z0-9]+}/ses-pre/dwi/
+sub-{sub:[a-zA-Z0-9]+}/ses-pre/dwi/sub-{sub:[a-zA-Z0-9]+}_ses-{ses:[a-zA-Z0-9]+}{acq:(?:_acq-[a-zA-Z0-9]+)?}{dir:(?:_dir-[a-zA-Z0-9]+)?}{run:(?:_run-[0-9]+)?}_dwi.{ext:nii\.gz|nii|json|bval|bvec} [optional] [multiple]
+sub-{sub:[a-zA-Z0-9]+}/ses-pre/dwi/sub-{sub:[a-zA-Z0-9]+}_ses-{ses:[a-zA-Z0-9]+}{acq:(?:_acq-[a-zA-Z0-9]+)?}{dir:(?:_dir-[a-zA-Z0-9]+)?}{run:(?:_run-[0-9]+)?}_sbref.{ext:nii\.gz|nii|json} [optional] [multiple]
+sub-{sub:[a-zA-Z0-9]+}/ses-pre/fmap/
+sub-{sub:[a-zA-Z0-9]+}/ses-pre/fmap/sub-{sub:[a-zA-Z0-9]+}_ses-{ses:[a-zA-Z0-9]+}{acq:(?:_acq-[a-zA-Z0-9]+)?}{dir:(?:_dir-[a-zA-Z0-9]+)?}{run:(?:_run-[0-9]+)?}_{suffix:magnitude|magnitude1|magnitude2|phasediff|phase1|phase2|fieldmap|epi}.{ext:nii\.gz|nii|json} [optional] [multiple]
+sub-{sub:[a-zA-Z0-9]+}/ses-post/
+sub-{sub:[a-zA-Z0-9]+}/ses-post/anat/
+sub-{sub:[a-zA-Z0-9]+}/ses-post/anat/sub-{sub:[a-zA-Z0-9]+}_ses-{ses:[a-zA-Z0-9]+}{acq:(?:_acq-[a-zA-Z0-9]+)?}{dir:(?:_dir-[a-zA-Z0-9]+)?}{run:(?:_run-[0-9]+)?}_{suffix:T1w|T2w|FLAIR|PDw|FLASH}.{ext:nii\.gz|nii|json} [optional] [multiple]
+sub-{sub:[a-zA-Z0-9]+}/ses-post/func/
+sub-{sub:[a-zA-Z0-9]+}/ses-post/func/sub-{sub:[a-zA-Z0-9]+}_ses-{ses:[a-zA-Z0-9]+}_task-{task:[a-zA-Z0-9]+}{acq:(?:_acq-[a-zA-Z0-9]+)?}{dir:(?:_dir-[a-zA-Z0-9]+)?}{run:(?:_run-[0-9]+)?}{echo:(?:_echo-[0-9]+)?}_{suffix:bold|sbref}.{ext:nii\.gz|nii|json} [optional] [multiple]
+sub-{sub:[a-zA-Z0-9]+}/ses-post/func/sub-{sub:[a-zA-Z0-9]+}_ses-{ses:[a-zA-Z0-9]+}_task-{task:[a-zA-Z0-9]+}{acq:(?:_acq-[a-zA-Z0-9]+)?}{dir:(?:_dir-[a-zA-Z0-9]+)?}{run:(?:_run-[0-9]+)?}{echo:(?:_echo-[0-9]+)?}_events.{ext:tsv|json} [optional] [multiple]
+sub-{sub:[a-zA-Z0-9]+}/ses-post/dwi/
+sub-{sub:[a-zA-Z0-9]+}/ses-post/dwi/sub-{sub:[a-zA-Z0-9]+}_ses-{ses:[a-zA-Z0-9]+}{acq:(?:_acq-[a-zA-Z0-9]+)?}{dir:(?:_dir-[a-zA-Z0-9]+)?}{run:(?:_run-[0-9]+)?}_dwi.{ext:nii\.gz|nii|json|bval|bvec} [optional] [multiple]
+sub-{sub:[a-zA-Z0-9]+}/ses-post/dwi/sub-{sub:[a-zA-Z0-9]+}_ses-{ses:[a-zA-Z0-9]+}{acq:(?:_acq-[a-zA-Z0-9]+)?}{dir:(?:_dir-[a-zA-Z0-9]+)?}{run:(?:_run-[0-9]+)?}_sbref.{ext:nii\.gz|nii|json} [optional] [multiple]
+sub-{sub:[a-zA-Z0-9]+}/ses-post/fmap/
+sub-{sub:[a-zA-Z0-9]+}/ses-post/fmap/sub-{sub:[a-zA-Z0-9]+}_ses-{ses:[a-zA-Z0-9]+}{acq:(?:_acq-[a-zA-Z0-9]+)?}{dir:(?:_dir-[a-zA-Z0-9]+)?}{run:(?:_run-[0-9]+)?}_{suffix:magnitude|magnitude1|magnitude2|phasediff|phase1|phase2|fieldmap|epi}.{ext:nii\.gz|nii|json} [optional] [multiple]

@@ -271,11 +271,11 @@ def test_result_cache_drop():
     assert cache.drop(lambda k: k[0] == "a") == 1 and cache.lookup(("a",))[0] == "miss"
 
 
-def test_router_is_registered_and_the_floor_is_6_3_8():
-    # The floor moved from 6.3.6 to 6.3.8 (directory layout commands).
+def test_router_is_registered_and_the_floor_is_6_3_9():
+    # The floor moved from 6.3.8 to 6.3.9 (Location Arena commands, Asset Maker re-runs).
     assert "from report_spec_publish_handler import router as report_spec_publish_router" in (ROOT / "pyegeria_handler.py").read_text()
-    assert (ROOT / "requirements.txt").read_text().splitlines()[6].startswith("pyegeria>=6.3.8")
-    assert "ARG PYEGERIA_VERSION=pyegeria>=6.3.8" in (ROOT / "Dockerfile-fast-api").read_text()
+    assert (ROOT / "requirements.txt").read_text().splitlines()[6].startswith("pyegeria>=6.3.9")
+    assert "ARG PYEGERIA_VERSION=pyegeria>=6.3.9" in (ROOT / "Dockerfile-fast-api").read_text()
 
 
 def test_the_handler_never_falls_back_to_a_password():

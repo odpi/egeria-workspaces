@@ -51,6 +51,8 @@ def ensure_portal_log_sink(sink=None) -> int:
         sink or sys.stderr,
         level=os.environ.get("PORTAL_LOG_LEVEL", "INFO"),
         filter=portal_record_filter,
+        diagnose=False,   # a traceback must never print variable values (a password may be in scope)
+        backtrace=False,
         format="{time:YYYY-MM-DD HH:mm:ss} | {level: <7} | {name}:{line} - {message}",
     )
     return _sink_id

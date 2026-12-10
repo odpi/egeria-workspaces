@@ -147,6 +147,8 @@ logger.add(
     retention=5,
     level="INFO",
     enqueue=True,
+    diagnose=False,   # never print variable values (a password may be in scope)
+    backtrace=False,
 )
 
 
@@ -552,8 +554,20 @@ def dr_egeria_command(doc: Path, userid: Optional[str]) -> list[str]:
     dr_egeria's own default identity -- EGERIA_USER, or its built-in default)."""
     cmd = ["dr_egeria", "--process", str(doc)]
     if userid:
-        cmd += ["--userid", userid, "--user_pass", _password_for(userid)]
+        cmd += ["--userid", userid]   # never the password: argv is readable by every process and is logged on failure
     return cmd
+
+
+def run_env(userid: Optional[str]) -> dict:
+    """The environment a batch file runs in. Always LOGURU_DIAGNOSE=False and LOGURU_BACKTRACE=False: the child's own
+    file log (pyegeria's sink, which sets neither) would otherwise print the variables of a failing line, and dr_egeria
+    keeps the password in a local. The declared user's password goes here (dr_egeria reads EGERIA_USER_PASSWORD when
+    --user_pass is not given), never on the command line."""
+    env = {**os.environ, "LOGURU_DIAGNOSE": "False", "LOGURU_BACKTRACE": "False"}
+    if not userid:
+        return env
+    env.update({"EGERIA_USER": userid, "EGERIA_USER_PASSWORD": _password_for(userid)})
+    return env
 
 
 # Executed copies of notebooks (outputs and tracebacks included) -- the
@@ -603,14 +617,11 @@ def run_command(doc: Path, userid: Optional[str]) -> tuple[list[str], Optional[s
     dr_egeria, a notebook via _NOTEBOOK_RUNNER in its own folder.
     cwd/env None = inherit."""
     if doc.suffix.lower() != ".ipynb":
-        return dr_egeria_command(doc, userid), None, None
+        return dr_egeria_command(doc, userid), None, run_env(userid)
     out = notebook_output_path(doc)
     out.parent.mkdir(parents=True, exist_ok=True)
     argv = [sys.executable, "-c", _NOTEBOOK_RUNNER, str(doc), str(out), str(_NOTEBOOK_CELL_TIMEOUT)]
-    env = None
-    if userid:
-        env = {**os.environ, "EGERIA_USER": userid, "EGERIA_USER_PASSWORD": _password_for(userid)}
-    return argv, str(doc.parent), env
+    return argv, str(doc.parent), run_env(userid)
 
 
 def _read_folder_order() -> list[str]:

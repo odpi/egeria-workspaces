@@ -268,6 +268,25 @@ CSVFile
 {"fileName": "CustomerExport.csv", "filePathName": "exports/CustomerExport.csv", "versionIdentifier": "V1.0"}
 ```
 
+## Location Arena
+
+At the Advanced level `Create Location` also sets the location's Fixed,
+Cyber and Secure Location classifications, after the create or update and
+again on a re-run. A blank value keeps the classification's current value;
+use `Declassify Location as ...` to remove one.
+
+```markdown
+## Create Location
+### Display Name
+Head Office Data Centre
+
+### Fixed Location Postal Address
+1 Main Street, Springfield
+
+### Secure Location Level
+Restricted
+```
+
 ## Valid Metadata
 
 Allowed values for Egeria's own properties. Dr. Egeria checks its

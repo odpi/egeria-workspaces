@@ -1,0 +1,7 @@
+{
+ "properties": {
+  "annotationType": "Directory Layout Conformance",
+  "conformanceScore": 100,
+  "jsonProperties": "{\"layoutStandard\":\"Coco Pharmaceuticals::DirectorySchemaType::trial-CAE-Sweep-Layout::1.0\",\"rule\":\"Coco Pharmaceuticals::LayoutStandardRule::trial-CAE-Sweep-Rule::1.0\",\"enforcementMode\":\"enforced\",\"checkedCount\":42,\"violationCount\":0,\"violations\":[]}"
+ }
+}

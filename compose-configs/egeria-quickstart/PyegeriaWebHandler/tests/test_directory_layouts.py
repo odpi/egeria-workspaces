@@ -198,6 +198,7 @@ class Platform:
         self.elements = {FOLDER_GUID: FOLDER_EL, SCHEMA_GUID: SCHEMA_EL}
         self.folder_layout = BINDING
         self.fail_related = False
+        self.fail_relationships, self.fail_elements = set(), set()
 
 
 @pytest.fixture
@@ -206,12 +207,15 @@ def platform(monkeypatch):
 
     class DL:
         async def async_related(self, client, guid, relationship, start_at_end=1):
-            if p.fail_related:
+            if p.fail_related or relationship in p.fail_relationships:
                 raise RuntimeError("links unreadable")
             return p.related.get((guid, relationship), [])
 
         async def async_retrieve(self, client, path, **guids):
-            return p.elements.get(next(iter(guids.values())))
+            guid = next(iter(guids.values()))
+            if guid in p.fail_elements:
+                raise RuntimeError("element unreadable")
+            return p.elements.get(guid)
 
     class Client:
         def __init__(self, **kwargs):
@@ -251,6 +255,13 @@ def platform(monkeypatch):
     return p
 
 
+@pytest.fixture(autouse=True)
+def _empty_use_cache():
+    dlh._use_cache.clear()
+    yield
+    dlh._use_cache.clear()
+
+
 @pytest.fixture
 def api():
     app = FastAPI()
@@ -267,6 +278,132 @@ def test_list_shared_layout(platform, api):
     row = d["items"][0]
     assert d["state"] == "read"
     assert (row["shared"], row["private"], row["enforcementMode"], row["folderCount"]) == (True, False, "enforced", 1)
+
+
+def test_list_with_counts_false_answers_at_once_and_says_counting_not_zero(platform, api):
+    platform.related_calls = 0
+    d = api.get(LIST + "?counts=false").json()
+    row = d["items"][0]
+    assert d["state"] == "read" and row["displayName"]
+    assert row["useRead"] is None and row["folderCount"] is None and row["ruleCount"] is None
+    assert row["shared"] is None and row["private"] is None
+
+
+def test_the_use_route_fills_in_one_layouts_counts(platform, api):
+    row = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    assert (row["state"], row["useRead"], row["shared"], row["folderCount"]) == ("read", True, True, 1)
+    assert row["guid"] == SCHEMA_GUID
+
+
+def test_the_use_route_when_links_cannot_be_read_is_not_read_never_zero(platform, api):
+    platform.fail_related = True
+    row = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    assert row["useRead"] is False and row["folderCount"] is None
+
+
+def test_the_use_route_says_so_before_6_4(platform, api):
+    platform.version = (False, "6.3")
+    assert api.get(f"{LIST}/{SCHEMA_GUID}/use").json()["state"] == "needs-6.4"
+
+
+def test_use_is_remembered_briefly_and_fresh_reads_again(platform, api, monkeypatch):
+    reads = []
+    real = dlh._layout_use
+
+    async def counting(reader, guid):
+        reads.append(guid)
+        return await real(reader, guid)
+    monkeypatch.setattr(dlh, "_layout_use", counting)
+    api.get(LIST); api.get(f"{LIST}/{SCHEMA_GUID}"); api.get(f"{LIST}/{SCHEMA_GUID}/use")
+    assert len(reads) == 1, "the list, the layout page and its use share one read"
+    api.get(LIST + "?fresh=true")
+    assert len(reads) == 2
+    monkeypatch.setattr(dlh, "_USE_TTL_SECONDS", 0.0)
+    api.get(LIST)
+    assert len(reads) == 3, "after the time is up it is read again"
+
+
+def test_the_forlineage_toggle_never_shares_remembered_counts(monkeypatch):
+    """A viewer who switches Promise/Memento off must not see what the toggle-on read found for 60 s, or the reverse."""
+    from egeria_auth import lineage_scope
+    seen = []
+
+    async def layout_use(reader, guid):
+        on = dlh.lineage_key() == "|fl"
+        seen.append(on)
+        return {"rules": [], "private": True, "shared": False,
+                "folders": [{"guid": "f1"}, {"guid": "lineage-folder"}] if on else [{"guid": "f1"}]}
+    monkeypatch.setattr(dlh, "_layout_use", layout_use)
+
+    async def counts(on):
+        with lineage_scope(on):
+            use, _, remembered = await dlh._cached_use(None, ("viewer" + dlh.lineage_key(), None, None, "g"), "g")
+        return len(use["folders"]), remembered
+    import asyncio
+    assert asyncio.run(counts(True)) == (2, False)
+    assert asyncio.run(counts(False)) == (1, False), "toggle off reads again, not the toggle-on answer"
+    assert asyncio.run(counts(True)) == (2, True) and asyncio.run(counts(False)) == (1, True)
+    assert seen == [True, False]
+
+
+def test_the_viewer_key_carries_the_lineage_key():
+    import asyncio
+    from egeria_auth import lineage_scope
+
+    class Req:
+        headers = {"X-Egeria-Token": "t"}
+    with lineage_scope(True):
+        on = dlh._viewer(Req())
+    with lineage_scope(False):
+        off = dlh._viewer(Req())
+    assert on != off and on.endswith("|fl")
+
+
+def test_the_use_route_before_6_4_still_ends_in_not_read(platform, api):
+    platform.version = (False, "6.3")
+    row = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    assert row["state"] == "needs-6.4" and row["useRead"] is False and row["folderCount"] is None
+
+
+def test_remembered_counts_say_when_they_were_read(platform, api):
+    first = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    second = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    assert first["useRemembered"] is False and second["useRemembered"] is True
+    assert second["useReadAt"] == first["useReadAt"] and first["useReadAt"] > 1e9
+
+
+def test_remembered_counts_show_as_of_in_the_row():
+    text = run_js("dlUseText({useRead: true, shared: true, private: false, ruleCount: 1, enforcementMode: 'enforced', "
+                  "folderCount: 2, useRemembered: true, useReadAt: 1796864400})")
+    assert "as of " in text and "remembered" in text
+    assert "as of" not in run_js("dlUseText({useRead: true, shared: true, private: false, ruleCount: 1, "
+                                 "enforcementMode: 'enforced', folderCount: 2, useRemembered: false, useReadAt: 1})")
+
+
+def test_use_is_remembered_per_viewer(platform, api, monkeypatch):
+    reads = []
+    real = dlh._layout_use
+
+    async def counting(reader, guid):
+        reads.append(guid)
+        return await real(reader, guid)
+    monkeypatch.setattr(dlh, "_layout_use", counting)
+    api.get(LIST, headers={"X-Egeria-Token": "a"}); api.get(LIST, headers={"X-Egeria-Token": "b"})
+    api.get(LIST, headers={"X-Egeria-Token": "a"})
+    assert len(reads) == 2, "what Egeria returns depends on who asks, so two viewers never share"
+
+
+def test_the_timing_header_says_where_the_time_went(platform, api):
+    h = api.get(LIST).headers["Server-Timing"]
+    assert "open;dur=" in h and "total;dur=" in h and "related;dur=" in h and "calls" in h
+
+
+def test_the_timing_header_accounts_for_the_find_and_the_open_steps(platform, api):
+    """Counts-off list: the find reads and each step of `open` are listed, so no large part of `total` is unexplained."""
+    h = api.get(LIST + "?counts=false").headers["Server-Timing"]
+    for bucket in ("open-clients;dur=", "open-version;dur=", "open-types;dur=", "find;dur="):
+        assert bucket in h, h
+    assert 'find;dur=' in h and "calls" in h
 
 
 def test_list_private_layout(platform, api):
@@ -324,7 +461,7 @@ def test_detail(platform, api):
     assert d["rules"][0]["modeWords"].startswith("Enforced")
     assert d["folders"][0]["via"] == "GovernedBy"
     assert d["folders"][0]["findings"] == {"status": "not-checked", "score": None, "violationCount": None,
-                                           "lastConfirmed": None}
+                                           "lastConfirmed": None, "earlier": []}
 
 
 def test_detail_unknown_guid_is_404(platform, api):
@@ -365,7 +502,8 @@ def test_annotation_merged_away_while_reading_is_dropped(platform, api):
 def test_routes_take_no_user_or_password():
     for route in dlh.router.routes:
         names = {q.name for q in route.dependant.query_params}
-        assert names == {"url", "server"}
+        assert {"user_id", "user_pwd", "password"}.isdisjoint(names)
+        assert names <= {"url", "server", "counts", "fresh"}
 
 
 def test_real_pyegeria_main_has_the_reads_when_installed():
@@ -402,6 +540,16 @@ def test_headline_and_pattern_words():
     assert run_js(f"dlHeadline({json.dumps(latest)}, 'L', 'R')") == \
         "66% conform (6 of 9 checked), 3 violations, against L under R (enforced)"
     assert run_js(r"dlPatternMeaning('run_{n:\\d+}')") == r"A name of this form, where n = any text matching \d+"
+
+
+def test_a_layout_still_being_counted_never_says_zero_folders():
+    text = run_js("dlUseText({useRead: null, folderCount: null, ruleCount: null, shared: null, private: null})")
+    assert "counting" in text and "0" not in text and "no rule" not in text and "Not used" not in text
+
+
+def test_the_list_asks_for_the_rows_first_and_fills_the_counts_in_after():
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert "directory-layouts?counts=false" in src and "/use'" in src
 
 
 def test_unread_use_is_not_no_rule():
@@ -485,10 +633,9 @@ def escaped_mermaid(code):
     node = shutil.which("node")
     if not node:
         pytest.skip("node is not installed")
-    src = (MODULE / "static" / "egeria-shared-ui.js").read_text()
-    start = src.index("function escapeMermaidShapeLabels(")
-    fn = src[start:src.index("function MermaidDiagram(")]
-    out = subprocess.run([node, "-e", fn + f"console.log(JSON.stringify(escapeMermaidShapeLabels({json.dumps(code)})))"],
+    # the escaping lives in static/egeria-diagrams.js, which Kroki's mermaid.js reads through (Pele reads the raw source)
+    mod = json.dumps(str(MODULE / "static" / "egeria-diagrams.js"))
+    out = subprocess.run([node, "-e", f"console.log(JSON.stringify(require({mod}).escapeShapeLabels({json.dumps(code)})))"],
                          capture_output=True, text=True, check=True)
     return json.loads(out.stdout)
 
@@ -516,9 +663,9 @@ def test_mermaid_text_outside_node_labels_is_untouched():
     assert escaped_mermaid(graph) == graph
 
 
-def test_mermaid_diagram_renders_the_escaped_text():
-    src = (MODULE / "static" / "egeria-shared-ui.js").read_text()
-    assert "window.mermaid.render(id, escapeMermaidShapeLabels(code))" in src
+def test_the_kroki_backup_receives_the_escaped_text():
+    src = (MODULE / "static" / "egeria-diagrams.js").read_text()
+    assert "deps.kroki(escapeShapeLabels(source))" in src
 
 
 @pytest.mark.parametrize("shared,direct,folders,kinds", [
@@ -543,3 +690,200 @@ def test_wired_in_both_stacks(base):
     assert "React.createElement(DirectoryLayoutsView" in html
     assert "React.createElement(FolderLayoutSection" in html
     assert "app.include_router(directory_layout_router)" in (base / "pyegeria_handler.py").read_text()
+
+
+# ── Slice 1b: View ↗ and the rule's details ─────────────────────────────────────────────────────────────────
+
+POLICY_EL = el("policy-1", "GovernancePolicy", ["GovernanceDefinition", "Referenceable"], displayName="Keep runs tidy")
+
+
+def rich_rule():
+    r = copy.deepcopy(RULE_EL)
+    r["properties"].update({"summary": "Each run folder holds its inputs and outputs.", "scope": "trial share",
+                            "importance": "high", "outcomes": ["tidy runs", "findable outputs"],
+                            "additionalProperties": {"ticketQueue": "layouts", "reviewEvery": "90 days"}})
+    r["elementHeader"]["ownership"] = {"classificationName": "Ownership",
+                                       "classificationProperties": {"owner": "Erin Overview", "ownerTypeName": "ActorProfile"}}
+    r["elementHeader"]["zoneMembership"] = {"classificationName": "ZoneMembership",
+                                            "classificationProperties": {"zoneMembership": ["trial", "research"]}}
+    return r
+
+
+def test_rule_details_present(platform, api):
+    platform.elements[RULE_GUID] = rich_rule()
+    platform.related[(RULE_GUID, "GovernanceMechanism")] = [POLICY_EL]
+    d = api.get(f"{LIST}/{SCHEMA_GUID}").json()["rules"][0]["details"]
+    assert d["implements"]["state"] == "recorded"
+    assert [(p["displayName"], p["typeName"], p["superTypeNames"][0]) for p in d["implements"]["value"]] == \
+        [("Keep runs tidy", "GovernancePolicy", "GovernanceDefinition")]          # enough for View ↗ to resolve
+    assert d["owner"] == {"state": "recorded", "value": {"owner": "Erin Overview", "ownerType": "ActorProfile"}}
+    assert d["zones"] == {"state": "recorded", "value": ["trial", "research"]}
+    shown = {f["label"]: f["value"] for f in d["fields"]["value"]}
+    assert shown == {"Summary": "Each run folder holds its inputs and outputs.", "Scope": "trial share",
+                     "Importance": "high", "Outcomes": "tidy runs, findable outputs"}   # as written
+    assert "Usage" in d["fields"]["notRecorded"] and "Scope" not in d["fields"]["notRecorded"]
+    assert d["additionalProperties"]["value"] == [{"key": "reviewEvery", "value": "90 days"},
+                                                  {"key": "ticketQueue", "value": "layouts"}]
+    assert d["checkedBy"]["state"] == "not-recorded" and "Not recorded in Egeria" in d["checkedBy"]["words"]
+
+
+def test_rule_details_missing_say_not_recorded(platform, api):
+    platform.elements[RULE_GUID] = RULE_EL                           # only its name and mode
+    d = api.get(f"{LIST}/{SCHEMA_GUID}").json()["rules"][0]["details"]
+    for key in ("implements", "owner", "zones", "additionalProperties"):
+        assert d[key]["state"] == "not-recorded", key
+    assert d["fields"]["value"] == [] and len(d["fields"]["notRecorded"]) == len(dlh.GOVERNANCE_FIELDS)
+
+
+def test_rule_details_unreadable_say_not_read(platform, api):
+    platform.fail_elements.add(RULE_GUID)
+    platform.fail_relationships.add("GovernanceMechanism")
+    d = api.get(f"{LIST}/{SCHEMA_GUID}").json()["rules"][0]["details"]
+    for key in ("implements", "owner", "zones", "fields", "additionalProperties"):
+        assert d[key]["state"] == "not-read", key                  # couldn't read, never "not recorded"
+    assert d["checkedBy"]["state"] == "not-recorded"
+
+
+def test_not_checked_yet_totals_and_words(platform, api):
+    t = api.get(f"{LIST}/{SCHEMA_GUID}").json()["folderTotals"]
+    assert (t["following"], t["checked"], t["notChecked"], t["lastCheck"]) == (1, 0, 1, None)
+    # Nothing checked: no unmeasured zeros, and nothing to click that would show an empty list.
+    parts = run_js(f"dlTotalsParts({json.dumps(t)})")
+    assert [p["words"] for p in parts] == ["1 folder follows it", "none checked yet"]
+    assert not any(p["key"] in ("conforming", "violations") for p in parts)
+    assert run_js(f"dlLastCheckText({json.dumps(t)})") == \
+        "Not checked yet: no folder following this layout has a dated check."
+    assert run_js("dlLastCheckText({following: 0, lastCheck: null})") == "Not checked yet: no folder follows this layout."
+    assert run_js("dlLastCheckText(null)") == "Latest check of a folder: couldn’t read"
+
+
+def test_folder_totals_count_each_folder_once_and_never_guess():
+    rows = [{"findings": {"status": "checked", "violationCount": 0, "lastConfirmed": "2026-12-06T20:00:00+00:00"}},
+            {"findings": {"status": "checked", "violationCount": 3, "lastConfirmed": "2026-12-08T09:00:00+00:00"}},
+            {"findings": {"status": "checked", "violationCount": 2, "lastConfirmed": "2026-12-07T09:00:00+00:00"}},
+            {"findings": {"status": "checked", "violationCount": None, "lastConfirmed": None}},
+            {"findings": {"status": "not-checked"}}, {"findings": {"status": "not-read"}},
+            {"findings": {"status": "order-not-known"}}, {"findings": {"status": "unreadable"}}]
+    t = dlh.folder_totals(rows)
+    assert (t["following"], t["checked"], t["conforming"], t["withViolations"], t["violations"],
+            t["violationsNotRecorded"], t["notChecked"], t["notPlaced"], t["notRead"]) == (8, 4, 1, 2, 5, 1, 1, 2, 1)
+    assert t["lastCheck"] == "2026-12-08T09:00:00+00:00" and t["lastCheckLabel"] == "latest check of a folder"
+    words = [p["words"] for p in run_js(f"dlTotalsParts({json.dumps(t)})")]
+    assert words == ["8 folders follow it", "1 conforms", "5 violations in all, in 2 folders",
+                     "1 folder’s violations not recorded", "1 not checked yet", "2 whose latest result is not known",
+                     "1 not read"]
+    parts = run_js(f"dlTotalsParts({json.dumps(t)})")
+    for p in parts:   # each count leads to exactly its rows
+        shown = run_js(f"{json.dumps(rows)}.filter(function(f) {{ return dlFolderInFilter(f, '{p['filter']}'); }}).length")
+        assert shown == p["count"], p["key"]
+
+
+def test_a_zero_count_is_plain_text_not_a_filter():
+    t = dlh.folder_totals([{"findings": {"status": "checked", "violationCount": 2, "lastConfirmed": None}}])
+    zero = [p for p in run_js(f"dlTotalsParts({json.dumps(t)})") if p["count"] == 0]
+    assert [p["key"] for p in zero] == ["conforming"]
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert "if (!p.count || !p.filter) return React.createElement('span'" in src
+    assert "_dlNote('No folder in this group.')" in src
+
+
+def test_summary_comes_before_the_structure_and_the_rule():
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    page = src[src.index("function _DlLayoutDetail("):src.index("function DirectoryLayoutsView(")]
+    assert page.index("dlLastCheckText(d.folderTotals)") < page.index("'Expected structure'") < page.index("'Rule'")
+    assert page.index("dlTotalsParts(d.folderTotals)") < page.index("'Expected structure'")
+
+
+def test_zones_are_labelled_as_visibility_not_scope():
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert "_dlLine('Visible in zones'" in src and "_dlLine('Zones'" not in src
+
+
+def test_violations_over_time_against_the_check_before():
+    f = {"status": "checked", "violationCount": 2,
+         "earlier": [{"date": "2026-12-07T20:00:00+00:00", "violationCount": 5}, {"date": "2026-12-06T20:00:00+00:00",
+                                                                                   "violationCount": 7}]}
+    assert run_js(f"dlTrendText({json.dumps(f)})") == "down from 5 on 2026-12-07 20:00 UTC (2 earlier checks)"
+    assert run_js("dlTrendText({status:'checked', violationCount:3, earlier:[]})") == ""
+    assert run_js("dlTrendText({status:'checked', violationCount:3, earlier:[{date:null, violationCount:null}]})") == \
+        "earlier count not recorded"
+
+
+def test_an_earlier_checks_count_is_not_recorded():
+    """Egeria updates one conformance annotation per folder and layout on every survey, so a count read now is
+    today's: an earlier check's count is not recorded rather than shown as the same as now."""
+    same = dlh.build_findings(LAYOUT_QN, [CONF], [], {CONF["guid"]: [R1, R2]})
+    assert [(h["same"], h["violationCount"]) for h in same["history"]] == [(True, None)]
+    older = changed(CONF, "older", violationCount=5)
+    f = dlh.build_findings(LAYOUT_QN, [CONF, older], [], {CONF["guid"]: [R2], "older": [R1]})
+    assert [h["violationCount"] for h in f["history"]] == [None]
+    row = {"status": "checked", "violationCount": same["latest"]["violationCount"],
+           "earlier": [{"date": h["date"], "violationCount": h["violationCount"]} for h in same["history"]]}
+    assert run_js(f"dlTrendText({json.dumps(row)})") == "earlier count not recorded"
+
+
+@pytest.mark.parametrize("item,nav,can,enabled,reason", [
+    ({"guid": "f1", "typeName": "FileFolder", "displayName": "run-7"}, {"section": "data-assets", "tab": "data-stores"},
+     True, True, "Open run-7 in its own pane"),
+    ({"guid": "f1", "typeName": "FileFolder"}, None, True, False, "No pane shows folders yet"),
+    ({"guid": "l1", "typeName": "DirectorySchemaType"}, None, True, False, "No pane shows directory layouts yet"),
+    ({"guid": "f1", "typeName": "FileFolder"}, {"section": "data-assets", "tab": "data-stores"}, False, False,
+     "Opening another pane is not available here"),
+], ids=["folder opens in Data Stores", "no pane for folders", "no pane for layouts", "no navigation here"])
+def test_view_targets(item, nav, can, enabled, reason):
+    v = run_js(f"dlViewTarget({json.dumps(item)}, {json.dumps(nav)}, {json.dumps(can)})")
+    assert (v["enabled"], v["reason"]) == (enabled, reason)
+    if enabled:
+        assert v["target"] == {"guid": "f1", "displayName": "run-7", "section": "data-assets", "tab": "data-stores"}
+
+
+def test_folder_rows_carry_their_type_for_view(platform, api):
+    row = api.get(f"{LIST}/{SCHEMA_GUID}").json()["folders"][0]
+    assert row["typeName"] == "FileFolder" and row["superTypeNames"] == []
+    card = api.get(CARD).json()
+    assert card["folder"]["typeName"] == "FileFolder" and card["layout"]["guid"] == SCHEMA_GUID
+
+
+@pytest.mark.parametrize("base", [MODULE, FRESH], ids=["quickstart", "freshstart"])
+def test_view_wired_in_both_stacks(base):
+    nav = json.loads((base / "static" / "type-nav-map.json").read_text())
+    assert nav["DirectorySchemaType"] == {"catalogSection": "data-assets", "catalogTab": "directory-layouts"}
+    assert nav["FileFolder"]["catalogTab"] == nav["DataFolder"]["catalogTab"] == "data-stores"
+    html = (base / "tech-catalog.html").read_text()
+    assert ("React.createElement(DirectoryLayoutsView, { key: 'directory-layouts', creds: creds, navTarget: navTarget, "
+            "onNavigate: onNavigate, resolveNav: _resolveTypeToNav })") in html
+    assert ("React.createElement(FolderLayoutSection, { item: item, creds: creds, onNavigate: onNavigate, "
+            "resolveNav: _resolveTypeToNav })") in html
+    for f in ("directory_layout_handler.py", "static/directory-layouts-ui.js"):
+        assert (base / f).read_text() == (MODULE / f).read_text(), f
+
+
+def test_the_layout_page_says_when_its_rules_and_folders_were_remembered_and_fresh_reads_again(platform, api, monkeypatch):
+    reads = []
+    real = dlh._layout_use
+
+    async def counting(reader, guid):
+        reads.append(guid)
+        return await real(reader, guid)
+    monkeypatch.setattr(dlh, "_layout_use", counting)
+    first = api.get(f"{LIST}/{SCHEMA_GUID}").json()
+    second = api.get(f"{LIST}/{SCHEMA_GUID}").json()
+    assert first["useRemembered"] is False and second["useRemembered"] is True
+    assert second["useReadAt"] == first["useReadAt"]
+    third = api.get(f"{LIST}/{SCHEMA_GUID}?fresh=true").json()
+    assert third["useRemembered"] is False and len(reads) == 2 and third["useReadAt"] >= first["useReadAt"]
+
+
+def test_the_layout_page_memory_is_per_viewer_and_lineage_key(platform, api):
+    api.get(f"{LIST}/{SCHEMA_GUID}", headers={"X-Egeria-Token": "a"})
+    again = api.get(f"{LIST}/{SCHEMA_GUID}", headers={"X-Egeria-Token": "b"}).json()
+    assert again["useRemembered"] is False, "another viewer never gets the first one's memory"
+    assert "lineage_key" in (HANDLER_SRC := (MODULE / "directory_layout_handler.py").read_text())
+    assert "_viewer(request)" in HANDLER_SRC[HANDLER_SRC.index("async def get_directory_layout("):]
+
+
+def test_the_layout_page_shows_as_of_and_a_refresh_button():
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert "data-dl-refresh" in src and "'?fresh=true'" in src and "dlRememberedText(d)" in src
+    assert "as of" in run_js("dlRememberedText({useRemembered: true, useReadAt: 1796864400})")
+    assert run_js("dlRememberedText({useRemembered: false, useReadAt: 1796864400})") == ""

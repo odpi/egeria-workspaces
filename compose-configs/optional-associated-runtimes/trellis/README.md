@@ -117,7 +117,7 @@ docker exec ollama ollama pull codellama:13b
 
 ## Building the images
 
-Bring shared-infra up first on its own (`docker compose -f ../../shared-infra/shared-infra.yaml up -d`), then this runtime from this directory with `--env-file .env`; this file never includes shared-infra.yaml, the same way ../prefect and ../ollama attach to the external `egeria_network`. Build the images from the trellis repo with `make images` (single-arch for the host) or pull the multi-arch images CI publishes to ghcr.io/dwolfson/trellis-resource-explorer and trellis-egeria-advisor and switch `image:` accordingly.
+Bring shared-infra up first on its own (`docker compose -p egeria-shared-infra -f ../../shared-infra/shared-infra.yaml up -d`; without `-p` it fails with a container-name conflict), then this runtime from this directory with `--env-file .env`; this file never includes shared-infra.yaml, the same way ../prefect and ../ollama attach to the external `egeria_network`. Build the images from the trellis repo with `make images` (single-arch for the host) or pull the multi-arch images CI publishes to ghcr.io/dwolfson/trellis-resource-explorer and trellis-egeria-advisor and switch `image:` accordingly.
 
 1. Add a Dockerfile per package (multi-stage, matching the ONNX-vs-torch decision
    `runtime-architecture-plan.md`'s sequencing step 1/3 calls for), and a `make images` target

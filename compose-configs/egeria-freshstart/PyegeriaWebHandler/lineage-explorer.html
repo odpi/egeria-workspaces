@@ -203,7 +203,8 @@
     .welcome-text { font-size: 15px; }
     .welcome-hint { font-size: 12px; color: var(--dim); }
   </style>
-  <script src="/vendor/mermaid@11/mermaid.min.js"></script>
+  <script src="/vendor/dompurify@3/purify.min.js"></script>
+  <script src="/static/egeria-diagrams.js?v=2026-12-09-pele"></script>
   <script>/* React 18 production *//**
  * @license React
  * react.production.min.js
@@ -516,7 +517,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
      browsers that cached the file before that header existed. -->
 <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
 <script>window.EGERIA_FOR_LINEAGE = true;</script>
-<script src="/static/egeria-shared-ui.js?v=2026-12-06-mmd"></script>
+<script src="/static/egeria-shared-ui.js?v=2026-12-09-pele"></script>
 
 </head>
 <body>
@@ -594,29 +595,14 @@ function MermaidDiagram({ code }) {
   var id  = useRef('mermaid-' + Math.random().toString(36).slice(2));
   useEffect(function() {
     if (!ref.current || !code) return;
-    // window.mermaid loads from a blocking <script src> in <head>, so it's
-    // normally ready by the time React mounts — but if that CDN request is
-    // slow, blocked (ad-blocker, restrictive network), or fails outright,
-    // window.mermaid stays undefined. The previous version only wrapped
-    // .initialize() in try/catch, not the .render() call right below it —
-    // that threw synchronously inside this effect, uncaught, which (with no
-    // Error Boundary anywhere in this app — see ErrorBoundary added around
-    // <App> below) unmounted the ENTIRE page with no visible console error
-    // in some browsers. Wrapping the whole thing and showing an inline
-    // message turns that into a recoverable, debuggable state instead.
-    try {
-      if (!window.mermaid || typeof window.mermaid.render !== 'function') {
-        if (ref.current) ref.current.innerHTML = '<pre style="color:#f87171;font-size:11px">Mermaid library failed to load (check network access to cdn.jsdelivr.net) — diagram cannot be rendered.</pre>';
-        return;
-      }
-      window.mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'strict' });
-      window.mermaid.render(id.current, code)
-        .then(function(r) { if (ref.current) ref.current.innerHTML = r.svg; })
-        .catch(function(e) { console.error('Mermaid render error:', e); if (ref.current) ref.current.innerHTML = '<pre style="color:red;font-size:10px">' + String(e) + '</pre>'; });
-    } catch (e) {
-      console.error('Mermaid render error:', e);
-      if (ref.current) ref.current.innerHTML = '<pre style="color:red;font-size:10px">' + String(e) + '</pre>';
-    }
+    // EgeriaDiagrams (static/egeria-diagrams.js) draws with Pele and asks Kroki when Pele cannot; it never throws
+    // synchronously, and a diagram neither can draw shows the reasons here instead of unmounting the page.
+    var cancelled = false;
+    if (!window.EgeriaDiagrams) { ref.current.textContent = 'static/egeria-diagrams.js is not loaded'; return; }
+    window.EgeriaDiagrams.renderInto(ref.current, code, { theme: 'default' }).catch(function(e) {
+      if (!cancelled) console.error('Diagram render error:', e);
+    });
+    return function() { cancelled = true; };
   }, [code]);
   return React.createElement('div', { style: { position: 'relative' } },
     code && React.createElement('button', {

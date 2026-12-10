@@ -15,7 +15,9 @@ cd "$(dirname "$0")"
 
 ENV_FILE="openlineage.env"
 MARQUEZ='{"type": "http", "url": "http://marquez:5050", "endpoint": "api/v1/lineage"}'
-EGERIA='{"type": "http", "url": "http://host.docker.internal:6000", "endpoint": "api/v1/lineage"}'
+# The proxy is reached by container name on egeria_network. If shared-infra runs on another machine, set
+# OPENLINEAGE_PROXY_URL to its published-port address (for example http://myhost:6000) before running this.
+EGERIA='{"type": "http", "url": "'"${OPENLINEAGE_PROXY_URL:-http://egeria-shared-openlineage-proxy-backend:6000}"'", "endpoint": "api/v1/lineage"}'
 
 case "${1:-}" in
   marquez) echo "Setting lineage to: MARQUEZ ONLY";    TRANSPORT="$MARQUEZ" ;;

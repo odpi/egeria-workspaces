@@ -7,7 +7,8 @@ LayoutStandardRule, DirectoryStructureAnnotation, PathViolationAnnotation).
 
 Endpoints:
   GET /api/tech-catalog/directory-layouts          -> the layouts, shared and private, with their rule and folder count
-  GET /api/tech-catalog/directory-layouts/{guid}   -> expected structure, rule, folders following it, mermaid graph
+  GET /api/tech-catalog/directory-layouts/{guid}   -> expected structure, rule and its details, folders following it
+                                                      with their totals, mermaid graph
   GET /api/tech-catalog/folders/{guid}/layout      -> the folder card: binding, latest findings, history
 
 Every answer carries `state`: read | needs-6.4 | not-known | not-read, and `words` when it is not "read", so
@@ -20,22 +21,30 @@ reports, and duplicates are merged and deleted. So findings are dated and ordere
 The layout reads are pyegeria's (schema_maker, data_discovery, core.directory_layout). A pyegeria without
 them answers "not-read" in words.
 
+Rule details (slice 1b): a LayoutStandardRule's own property is only its enforcementMode. What else is shown comes
+from Egeria's general reads, never guessed: the governance fields it inherits (as written), its additionalProperties,
+the GovernancePolicy that links to it with GovernanceMechanism, and the Ownership and ZoneMembership classifications.
+Nothing in Egeria records which engine checks a rule, so that is said; "when it last ran" is the latest check of a
+folder following the layout, labelled so. Each detail is `recorded`, `not-recorded` or `not-read`, never blank or 0.
+
 Auth: token only (X-Egeria-Token header). No user_id/user_pwd query params; service credentials come from
 env vars, and only when no token is sent.
 """
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import os
 import re
+import time
 from typing import Any, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from loguru import logger
 
 import egeria_6_4_support as e64
-from egeria_auth import async_apply_token, service_password
+from egeria_auth import async_apply_token, lineage_key, service_password
 from egeria_error_mapping import EGERIA_ERROR_RESPONSES, raise_egeria_http_error
 
 router = APIRouter(tags=["tech-catalog"])
@@ -44,6 +53,12 @@ _PAGE_SIZE = 100
 _MAX_PAGES = 10
 _MAX_FOLDERS_WITH_FINDINGS = 50
 _CONCURRENCY = 5
+# How a layout is used (rules, folders) is the slow part of a request: several dependent reads per layout. It is kept
+# for a short while per viewer, so the list, a layout's own page and a refresh a moment later do not read it all again.
+# The viewer is part of the key because what Egeria returns depends on who is asking (zone security), and so is
+# lineage_key(): with the Promise/Memento toggle on, Egeria also returns the elements it hides by default.
+_USE_TTL_SECONDS = 60.0
+_use_cache: dict = {}
 
 CONFORMANCE = "Directory Layout Conformance"
 PROPOSED = "Proposed Directory Layout"
@@ -89,15 +104,48 @@ class _Reader:
         self.dl = parts["dl"]
         self.explorer, self.schema, self.discovery = explorer, schema, discovery
         self.limit = asyncio.Semaphore(_CONCURRENCY)
+        # Where a request's time goes (Server-Timing): calls made, and the time they took summed, so with
+        # _CONCURRENCY reads in flight the sum can exceed the request's own duration.
+        self.stats = {"related": [0, 0.0], "element": [0, 0.0], "find": [0, 0.0], "other": [0, 0.0]}
+        self.marks: dict = {}  # where `open` went: clients (incl. token), version check, type check
+
+    async def _timed(self, kind: str, call):
+        async with self.limit:
+            t0 = time.perf_counter()
+            try:
+                return await call()
+            finally:
+                st = self.stats[kind]
+                st[0] += 1
+                st[1] += time.perf_counter() - t0
+
+    async def find(self, call):
+        """A paged find or conformance read, counted as its own kind so it is not left out of the totals."""
+        return await self._timed("find", call)
 
     async def related(self, guid: str, relationship: str, end: int = 0) -> list:
-        async with self.limit:
-            return await self.dl.async_related(self.explorer, guid, relationship, start_at_end=end)
+        return await self._timed("related", lambda: self.dl.async_related(self.explorer, guid, relationship, start_at_end=end))
 
     async def element(self, guid: str) -> Optional[dict]:
-        async with self.limit:
-            return await self.dl.async_retrieve(self.explorer, "classification-explorer/elements/{elementGUID}",
-                                                elementGUID=guid)
+        return await self._timed("element", lambda: self.dl.async_retrieve(
+            self.explorer, "classification-explorer/elements/{elementGUID}", elementGUID=guid))
+
+
+def server_timing(response: Response, route: str, started: float, opened: float, reader: Optional["_Reader"],
+                  marks: Optional[dict] = None) -> None:
+    """Server-Timing: the request's total and `open` (clients, token, version and type checks), then each kind of
+    Egeria read as `<kind>;dur=<summed ms>;desc="<n> calls"`. Also logged, so a run can be read without a browser."""
+    now = time.perf_counter()
+    parts = [f"open;dur={(opened - started) * 1000:.0f}", f"total;dur={(now - started) * 1000:.0f}"]
+    for name, secs in (marks if marks is not None else (reader.marks if reader is not None else {})).items():
+        parts.append(f"open-{name};dur={secs * 1000:.0f}")
+    if reader is not None:
+        for kind, (n, secs) in reader.stats.items():
+            if n:
+                parts.append(f'{kind};dur={secs * 1000:.0f};desc="{n} calls"')
+    value = ", ".join(parts)
+    response.headers["Server-Timing"] = value
+    logger.info(f"Directory layouts timing {route}: {value}")
 
 
 def _absent(state: str, words: str, **extra) -> dict:
@@ -111,22 +159,33 @@ async def _open(url: Optional[str], server: Optional[str]) -> tuple:
     parts = _pyegeria()
     if parts is None:
         return None, _absent("not-read", NO_PYEGERIA_WORDS), False
+    marks: dict = {}
+    t0 = time.perf_counter()
     explorer = await _client_async(parts["ClassificationExplorer"], url, server)
+    marks["clients"] = time.perf_counter() - t0
+    t0 = time.perf_counter()
     try:
         carries, version, _ = await e64.async_egeria_6_4_status(explorer)
     except Exception:  # noqa: BLE001 -- the gate never fails a request
         carries, version = None, ""
+    marks["version"] = time.perf_counter() - t0
     shown = version or "older than 6.4"
     if carries is False:
         return None, _absent("needs-6.4", f"Directory layouts need Egeria 6.4; this platform is {shown}."), False
+    t0 = time.perf_counter()
     types = await parts["types_status"](explorer)
+    marks["types"] = time.perf_counter() - t0
     if types is False:
         where = f"this platform ({version})" if version else "this platform"
         return None, _absent("needs-6.4", "Directory layouts need Egeria 6.4 with the layout types; "
                                           f"{where} does not define them."), False
+    t0 = time.perf_counter()
     schema = await _client_async(parts["SchemaMaker"], url, server)
     discovery = await _client_async(parts["DataDiscovery"], url, server)
-    return _Reader(parts, explorer, schema, discovery), None, types is True
+    marks["clients"] += time.perf_counter() - t0
+    reader = _Reader(parts, explorer, schema, discovery)
+    reader.marks = marks
+    return reader, None, types is True
 
 
 # ── Small element helpers ────────────────────────────────────────────────────────────────────────────────
@@ -142,8 +201,13 @@ def _is_a(el: dict, type_name: str) -> bool:
 
 
 def _brief(el: dict) -> dict:
-    p, guid = e64.props(el), e64.hdr(el).get("guid", "")
-    return {"guid": guid, "typeName": e64.type_name(el), "displayName": e64.display_name(p, guid),
+    """An element as the screen needs it: names, and its type with supertypes, which the screen's View ↗ resolves to
+    the pane that shows it (tech-catalog.html `_resolveTypeToNav`)."""
+    p, h = e64.props(el), e64.hdr(el)
+    guid = h.get("guid", "")
+    return {"guid": guid, "typeName": e64.type_name(el),
+            "superTypeNames": list((h.get("type") or {}).get("superTypeNames") or []),
+            "displayName": e64.display_name(p, guid),
             "qualifiedName": p.get("qualifiedName") or "", "description": p.get("description") or ""}
 
 
@@ -157,6 +221,112 @@ def rule_view(el: dict) -> dict:
              "enforced": "Enforced: each violation also becomes a request for action."}.get(
         mode, "Enforcement mode not recorded." if not mode else f"Enforcement mode {mode!r} is not one this page knows.")
     return {**_brief(el), "enforcementMode": mode, "modeWords": words}
+
+
+# ── Rule details (pure: tested on the real shapes) ────────────────────────────────────────────────────────────
+
+RECORDED, NOT_RECORDED, NOT_READ = "recorded", "not-recorded", "not-read"
+
+#: The governance fields a LayoutStandardRule inherits (GovernanceDefinition, GovernanceControl, Referenceable), in the
+#: order shown, with their labels. Shown as written; the screen lists the ones not recorded by name.
+GOVERNANCE_FIELDS = (("summary", "Summary"), ("scope", "Scope"), ("usage", "Usage"),
+                     ("domainIdentifier", "Domain"), ("importance", "Importance"),
+                     ("implications", "Implications"), ("outcomes", "Outcomes"), ("results", "Results"),
+                     ("implementationDescription", "Implementation"), ("versionIdentifier", "Version"),
+                     ("category", "Category"), ("url", "URL"))
+CHECKED_BY_WORDS = ("Not recorded in Egeria: nothing on a rule names the engine that checks it. The folder survey "
+                    "checks a folder's layout when it runs on that folder.")
+LAST_CHECK_LABEL = "latest check of a folder"
+
+
+def _as_written(value) -> str:
+    if isinstance(value, list):
+        return ", ".join(str(v) for v in value if v not in (None, ""))
+    if isinstance(value, dict):
+        return ", ".join(f"{k}: {v}" for k, v in value.items())
+    return "" if value is None else str(value).strip()
+
+
+def _classification(el: dict, name: str):
+    """The named classification's properties, wherever the 6.x header keeps it (its own key, a list, or the older
+    top-level `classifications`); None when the element doesn't carry it."""
+    found = []
+    for val in e64.hdr(el).values():
+        found.extend(c for c in (val if isinstance(val, list) else [val]) if isinstance(c, dict))
+    found.extend(c for c in (el.get("classifications") or []) if isinstance(c, dict))
+    for c in found:
+        if (c.get("classificationName") or (c.get("type") or {}).get("typeName")) == name:
+            return c.get("classificationProperties") or c.get("properties") or {}
+    return None
+
+
+def _detail(state: str, value=None, **extra) -> dict:
+    return {"state": state, "value": value, **extra}
+
+
+def rule_details(full: Optional[dict], policies) -> dict:
+    """What Egeria holds about one rule beyond its name and mode. `full` is the rule element from the general read
+    (None when it couldn't be read); `policies` the GovernanceMechanism ends (None when they couldn't be read)."""
+    out: dict = {"checkedBy": _detail(NOT_RECORDED, words=CHECKED_BY_WORDS)}
+    if full is None:
+        for k in ("fields", "additionalProperties", "owner", "zones"):
+            out[k] = _detail(NOT_READ)
+    else:
+        p = e64.props(full)
+        fields = [{"key": k, "label": label, "value": _as_written(p.get(k))} for k, label in GOVERNANCE_FIELDS]
+        out["fields"] = _detail(RECORDED, [f for f in fields if f["value"]],
+                                notRecorded=[f["label"] for f in fields if not f["value"]])
+        extra = p.get("additionalProperties")
+        extra = extra if isinstance(extra, dict) else {}
+        listed = [{"key": str(k), "value": _as_written(v)} for k, v in sorted(extra.items())]
+        out["additionalProperties"] = _detail(RECORDED if extra else NOT_RECORDED, listed)
+        own = _classification(full, "Ownership")
+        owner = _as_written((own or {}).get("owner"))
+        out["owner"] = _detail(RECORDED, {"owner": owner, "ownerType": (own or {}).get("ownerTypeName") or ""}) \
+            if owner else _detail(NOT_RECORDED)
+        zones = [z for z in ((_classification(full, "ZoneMembership") or {}).get("zoneMembership") or []) if z]
+        out["zones"] = _detail(RECORDED, list(zones)) if zones else _detail(NOT_RECORDED)
+    if policies is None:
+        out["implements"] = _detail(NOT_READ)
+    else:
+        found = [_brief(e) for e in _by_qn(policies)]
+        out["implements"] = _detail(RECORDED, found) if found else _detail(NOT_RECORDED)
+    return out
+
+
+def folder_totals(folders: list) -> dict:
+    """Across the folders following a layout: how many follow it, were checked, conform (latest check found no
+    violation), have violations, and the violations in all; and those not checked yet, not read, or whose results
+    were read but couldn't be placed (no dated report, or a result that doesn't say its layout), so no folder is
+    counted as conforming because nothing was known about it. `lastCheck` is the latest check of any of them."""
+    t = {"following": len(folders), "checked": 0, "conforming": 0, "withViolations": 0, "violations": 0,
+         "notChecked": 0, "notRead": 0, "notPlaced": 0, "violationsNotRecorded": 0, "lastCheck": None,
+         "lastCheckLabel": LAST_CHECK_LABEL}
+    latest = None
+    for f in folders:
+        fi = f.get("findings") or {}
+        status = fi.get("status")
+        if status == "checked":
+            t["checked"] += 1
+            n = fi.get("violationCount")
+            if not isinstance(n, int):
+                t["violationsNotRecorded"] += 1
+            elif n == 0:
+                t["conforming"] += 1
+            else:
+                t["withViolations"] += 1
+                t["violations"] += n
+            when = e64_time(fi.get("lastConfirmed"))
+            if when is not None and (latest is None or when > latest[0]):
+                latest = (when, fi.get("lastConfirmed"))
+        elif status in ("not-checked", "no-layout"):
+            t["notChecked"] += 1
+        elif status in ("order-not-known", "unreadable"):
+            t["notPlaced"] += 1
+        else:
+            t["notRead"] += 1
+    t["lastCheck"] = latest[1] if latest else None
+    return t
 
 
 # ── Findings (pure: tested on the real shapes) ───────────────────────────────────────────────────────────
@@ -328,9 +498,12 @@ def build_findings(layout_qn: Optional[str], conformance: list, violations: list
             out["notes"].append("Which requests for action are current isn't known: no dated survey report "
                                 "could be read.")
 
+    # An earlier check's count is not recorded: Egeria keeps one conformance annotation per folder and layout and
+    # updates it on every survey (AnnotationStore.addAnnotation reuses it), so a count read now is today's, not the
+    # count at that report. Until the annotation is read as it was at the report's date, the count is None.
     for r, a, _data in ordered[1:]:
         out["history"].append({"date": r["date"], "producer": r["producer"],
-                               "same": a.get("guid") == latest_item[0].get("guid")})
+                               "same": a.get("guid") == latest_item[0].get("guid"), "violationCount": None})
     for a, data, reps in other:
         out["earlierLayouts"].append({**conformance_view(a, data), **_span(reps)})
 
@@ -371,10 +544,10 @@ async def _all_pages(read) -> tuple:
 
 async def _folder_findings(reader: _Reader, folder_guid: str, layout_qn: Optional[str]) -> dict:
     async def conformance_page(start, size):
-        return await reader.discovery._async_get_layout_conformance(folder_guid, start_from=start, page_size=size)
+        return await reader.find(lambda: reader.discovery._async_get_layout_conformance(folder_guid, start_from=start, page_size=size))
 
     async def violation_page(start, size):
-        return await reader.discovery._async_get_path_violations(folder_guid, start_from=start, page_size=size)
+        return await reader.find(lambda: reader.discovery._async_get_path_violations(folder_guid, start_from=start, page_size=size))
 
     (conformance, c_capped), (violations, v_capped) = await asyncio.gather(
         _all_pages(conformance_page), _all_pages(violation_page))
@@ -428,17 +601,60 @@ async def _layout_use(reader: _Reader, schema_guid: str) -> dict:
             "folders": sorted(folders.values(), key=lambda f: (f["displayName"] or "").lower())}
 
 
+def _viewer(request: Request) -> str:
+    token = request.headers.get("X-Egeria-Token") or ""
+    return (hashlib.sha256(token.encode()).hexdigest()[:16] if token else "service") + lineage_key()
+
+
+async def _cached_use(reader: _Reader, key: tuple, guid: str, fresh: bool = False) -> tuple:
+    """(use, read_at, remembered): _layout_use, kept for _USE_TTL_SECONDS per (viewer incl. lineage_key(), platform,
+    layout). `read_at` is when Egeria was read (epoch seconds); `remembered` is True when that was an earlier request.
+    `fresh` reads again."""
+    now = time.monotonic()
+    hit = _use_cache.get(key)
+    if hit and not fresh and now - hit[0] < _USE_TTL_SECONDS:
+        return hit[1], hit[2], True
+    use = await _layout_use(reader, guid)
+    for k in [k for k, v in _use_cache.items() if now - v[0] >= _USE_TTL_SECONDS]:   # keep the cache small
+        del _use_cache[k]
+    read_at = time.time()
+    _use_cache[key] = (now, use, read_at)
+    return use, read_at, False
+
+
+def _use_fields(use: Optional[dict], read_at: Optional[float] = None, remembered: bool = False) -> dict:
+    """The list row's use fields. None (the links could not be read) is `useRead: False` and unknown counts, never 0.
+    `useReadAt` (epoch seconds) and `useRemembered` say when the counts were read and whether an earlier request did."""
+    if use is None:
+        return {"useRead": False, "private": None, "shared": None, "ruleCount": None, "enforcementMode": None,
+                "folderCount": None}
+    return {"useRead": True, "private": use["private"], "shared": use["shared"], "ruleCount": len(use["rules"]),
+            "enforcementMode": use["rules"][0]["enforcementMode"] if use["rules"] else None,
+            "folderCount": len(use["folders"]), "useReadAt": read_at, "useRemembered": remembered}
+
+
+# A row whose use is still being read: `useRead` is null, so the page says "counting", not "0 folders".
+_USE_LOADING = {"useRead": None, "private": None, "shared": None, "ruleCount": None, "enforcementMode": None,
+                "folderCount": None}
+
+
 # ── Routes ───────────────────────────────────────────────────────────────────────────────────────────────
 
 @router.get("/api/tech-catalog/directory-layouts", responses=EGERIA_ERROR_RESPONSES)
-async def list_directory_layouts(url: Optional[str] = Query(None), server: Optional[str] = Query(None)):
+async def list_directory_layouts(request: Request, response: Response, url: Optional[str] = Query(None),
+                                 server: Optional[str] = Query(None), counts: bool = Query(True),
+                                 fresh: bool = Query(False)):
+    """With counts=false the rows come back at once with `useRead: null` (use not read yet); each layout's counts
+    then come from /directory-layouts/{guid}/use. fresh=true skips the short-lived memory of how layouts are used."""
     try:
+        started = time.perf_counter()
         reader, absence, known = await _open(url, server)
+        opened = time.perf_counter()
         if absence:
             return {**absence, "items": None}
 
         async def page(start, size):
-            return await reader.schema._async_find_directory_layouts("*", start_from=start, page_size=size)
+            return await reader.find(lambda: reader.schema._async_find_directory_layouts("*", start_from=start, page_size=size))
 
         found, capped = await _all_pages(page)
         if not found and not known:
@@ -448,18 +664,18 @@ async def list_directory_layouts(url: Optional[str] = Query(None), server: Optio
             item = {"guid": st.get("guid"), "qualifiedName": st.get("qualifiedName") or "",
                     "displayName": st.get("displayName") or st.get("qualifiedName") or st.get("guid"),
                     "description": st.get("description") or ""}
+            if not counts:
+                return {**item, **_USE_LOADING}
             try:
-                use = await _layout_use(reader, st["guid"])
+                use, read_at, remembered = await _cached_use(
+                    reader, (_viewer(request), url, server, st["guid"]), st["guid"], fresh)
             except Exception as e:  # noqa: BLE001 -- one layout's links failing is "not read", never "0 folders"
                 logger.warning(f"Directory layouts: links of {st.get('guid')} not read: {e}")
-                return {**item, "useRead": False, "private": None, "shared": None, "ruleCount": None,
-                        "enforcementMode": None, "folderCount": None}
-            return {**item, "useRead": True, "private": use["private"], "shared": use["shared"],
-                    "ruleCount": len(use["rules"]),
-                    "enforcementMode": use["rules"][0]["enforcementMode"] if use["rules"] else None,
-                    "folderCount": len(use["folders"])}
+                return {**item, **_use_fields(None)}
+            return {**item, **_use_fields(use, read_at, remembered)}
 
         items = await asyncio.gather(*(row(st) for st in found))
+        server_timing(response, "list", started, opened, reader)
         return {"state": "read", "capped": capped,
                 "items": sorted(items, key=lambda i: (i["displayName"] or "").lower())}
     except HTTPException:
@@ -468,10 +684,38 @@ async def list_directory_layouts(url: Optional[str] = Query(None), server: Optio
         raise_egeria_http_error(exc, "list_directory_layouts")
 
 
-@router.get("/api/tech-catalog/directory-layouts/{guid}", responses=EGERIA_ERROR_RESPONSES)
-async def get_directory_layout(guid: str, url: Optional[str] = Query(None), server: Optional[str] = Query(None)):
+@router.get("/api/tech-catalog/directory-layouts/{guid}/use", responses=EGERIA_ERROR_RESPONSES)
+async def get_directory_layout_use(guid: str, request: Request, response: Response, url: Optional[str] = Query(None),
+                                   server: Optional[str] = Query(None), fresh: bool = Query(False)):
+    """One layout's use fields (what the list row shows), for filling in a list read with counts=false."""
     try:
+        started = time.perf_counter()
         reader, absence, _ = await _open(url, server)
+        opened = time.perf_counter()
+        if absence:   # the row still ends in "not read" (useRead false), never stays "counting"
+            return {"guid": guid, **absence, **_use_fields(None)}
+        try:
+            use, read_at, remembered = await _cached_use(reader, (_viewer(request), url, server, guid), guid, fresh)
+        except Exception as e:  # noqa: BLE001 -- "not read", never "0 folders"
+            logger.warning(f"Directory layouts: links of {guid} not read: {e}")
+            use, read_at, remembered = None, None, False
+        server_timing(response, "use", started, opened, reader)
+        return {"guid": guid, "state": "read", **_use_fields(use, read_at, remembered)}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise_egeria_http_error(exc, "get_directory_layout_use")
+
+
+@router.get("/api/tech-catalog/directory-layouts/{guid}", responses=EGERIA_ERROR_RESPONSES)
+async def get_directory_layout(guid: str, request: Request, response: Response, url: Optional[str] = Query(None),
+                               server: Optional[str] = Query(None), fresh: bool = Query(False)):
+    """fresh=true skips the short-lived memory of which rules and folders a layout has (the folders' findings are
+    always read)."""
+    try:
+        started = time.perf_counter()
+        reader, absence, _ = await _open(url, server)
+        opened = time.perf_counter()
         if absence:
             return absence
         element = await reader.element(guid)
@@ -479,7 +723,7 @@ async def get_directory_layout(guid: str, url: Optional[str] = Query(None), serv
             raise HTTPException(status_code=404, detail=f"No directory layout {guid!r} is visible to you. It may "
                                                         "not exist, or zone security may hide it.")
         layout = await reader.schema._async_get_directory_layout(guid)
-        use = await _layout_use(reader, guid)
+        use, read_at, remembered = await _cached_use(reader, (_viewer(request), url, server, guid), guid, fresh)
         layout_qn = (layout.get("schemaType") or {}).get("qualifiedName")
 
         async def with_findings(index, folder):
@@ -491,17 +735,41 @@ async def get_directory_layout(guid: str, url: Optional[str] = Query(None), serv
                 logger.warning(f"Directory layouts: findings of folder {folder['guid']} not read: {e}")
                 return {**folder, "findings": {"status": "not-read"}}
             latest = f["latest"] or {}
+            # Violations over time: the checks before the latest, newest first (their counts are not recorded).
+            earlier = [{"date": h["date"], "violationCount": h.get("violationCount")} for h in f.get("history") or []]
             return {**folder, "findings": {"status": f["status"], "score": latest.get("score"),
                                            "violationCount": latest.get("violationCount"),
-                                           "lastConfirmed": latest.get("lastConfirmed")}}
+                                           "lastConfirmed": latest.get("lastConfirmed"), "earlier": earlier}}
 
-        folders = await asyncio.gather(*(with_findings(i, f) for i, f in enumerate(use["folders"])))
+        async def details(rule):
+            async def full():
+                try:
+                    return await reader.element(rule["guid"])
+                except Exception as e:  # noqa: BLE001 -- "couldn't read", never "not recorded"
+                    logger.warning(f"Directory layouts: rule {rule['guid']} not read: {e}")
+                    return None
+
+            async def policies():
+                try:   # GovernanceMechanism: end1 the policy, end2 the mechanism (this rule)
+                    return [e for e in await reader.related(rule["guid"], "GovernanceMechanism", 2)]
+                except Exception as e:  # noqa: BLE001
+                    logger.warning(f"Directory layouts: policies of rule {rule['guid']} not read: {e}")
+                    return None
+
+            got_full, got_policies = await asyncio.gather(full(), policies())
+            return {**rule, "details": rule_details(got_full, got_policies)}
+
+        folders, rules = await asyncio.gather(
+            asyncio.gather(*(with_findings(i, f) for i, f in enumerate(use["folders"]))),
+            asyncio.gather(*(details(r) for r in use["rules"])))
         schema_el = await reader.dl.async_retrieve(
             reader.explorer, "schema-maker/schema-types/{schemaTypeGUID}/retrieve", schemaTypeGUID=guid) \
             if not element.get("mermaidGraph") else element
+        server_timing(response, "detail", started, opened, reader)
         return {"state": "read", "guid": guid, "schemaType": layout.get("schemaType") or {},
-                "segments": layout.get("segments") or [], "rules": use["rules"], "private": use["private"],
-                "shared": use["shared"], "folders": folders,
+                "segments": layout.get("segments") or [], "rules": list(rules), "private": use["private"],
+                "shared": use["shared"], "folders": list(folders), "folderTotals": folder_totals(list(folders)),
+                "useReadAt": read_at, "useRemembered": remembered,
                 "mermaidGraph": (schema_el or {}).get("mermaidGraph") or ""}
     except HTTPException:
         raise

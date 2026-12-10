@@ -49,12 +49,14 @@ def _admin_gate(request: Request):
 
 
 @router.get("/log", summary="Recent bootstrap/auto-heal activity (tail of bootstrap.log)")
-def get_log(lines: int = Query(200, ge=1, le=2000)):
+def get_log(request: Request, lines: int = Query(200, ge=1, le=2000)):
+    _admin_gate(request)   # log lines can name users and paths: not for anyone who can reach the page
     return JSONResponse({"lines": bb.tail_log(lines)})
 
 
 @router.get("/log/issues", summary="Recent dr_egeria ERROR/WARNING lines (tail of pyegeria.log)")
-def get_log_issues(lines: int = Query(200, ge=1, le=2000)):
+def get_log_issues(request: Request, lines: int = Query(200, ge=1, le=2000)):
+    _admin_gate(request)   # dr_egeria's own detail, including what it failed on
     return JSONResponse({"lines": bb.tail_dr_egeria_issues(lines)})
 
 

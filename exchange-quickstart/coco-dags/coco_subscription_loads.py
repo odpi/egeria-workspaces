@@ -63,7 +63,8 @@ ESTATES = {
 }
 DELIVERY_COLUMNS = ["delivery_identifier", "delivery_timestamp", "processing_status", "processing_timestamp",
                     "processing_message"]
-# Where the databases live, as the Airflow containers see them - used only to name the assets.
+# The canonical name used for lineage identity: it names the assets, and is not the host the connections use
+# (they reach Postgres by container name). Do not change it: existing lineage and catalogue entries carry it.
 POSTGRES_AUTHORITY = "host.docker.internal:5442"
 POKE_INTERVAL = timedelta(seconds=60)
 SENSOR_TIMEOUT = timedelta(hours=12)

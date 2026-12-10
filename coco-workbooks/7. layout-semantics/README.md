@@ -3,26 +3,31 @@
 
 # 7. Layout semantics
 
-Workbooks that show what the layout recognizer in the [`trellis-layout`](https://github.com/dwolfson/trellis/tree/trellis-layout-v0.1.0/packages/trellis-layout) package (pinned to the tag `trellis-layout-v0.1.0`) can say about a folder tree, by names
+Workbooks that show what the layout recognizer in pyegeria, [`pyegeria.layout`](https://github.com/odpi/egeria-python/blob/main/docs/layout-recognition.md) (pinned to pyegeria 6.3.11) can say about a folder tree, by names
 (and a few named manifest fields) only.
 
-- [05 Conformance and drift](05%20conformance-and-drift.ipynb): generate a synthetic BIDS-shaped tree, check it against the `bids-dataset`
-  profile ("97% conformant; 12 findings"), inject deviations, survey again and report drift ("3 new since last survey"); then the real
-  ds000117 file list, reported and not scored. Runs locally with Python and PyYAML only; the Resource Explorer, Portal and Egeria steps are
-  marked "Phase 3 — not run".
-- [04a Simulation-case layout](04a%20simulation-case-layout.ipynb): generate a synthetic CalculiX-shaped parametric FEA sweep, recognize it with
-  `generic-relevance` alone ("497 assets") and with the `fea-sweep` profile ("1 sweep, 60 cases, 61% hidden output"), build a parameter table from
-  the case names, check conformance against a declared grid, inject deviations, and report drift after cases are added. Runs locally with Python
-  and PyYAML only; the Resource Explorer, Portal, Egeria and lineage steps are marked "Phase 3/4 — not run".
-- [06 Regenerate or keep](06%20regenerate-or-keep.ipynb): generate a synthetic analysis project, and say by names which files must be kept (raw data,
-  code), which can be regenerated (derived data, models, checkpoints, caches, logs) and which names cannot settle (results), with an overlay the
-  notebook writes on `generic-relevance` (a non-default configuration, and it says so); score that against the generator's truth, including two
-  planted traps; then compare sizes after a rerun to find raw files that changed. The generator, `regen_keep_gen.py`, sits beside the notebook, and `tests/` holds
-  only its tests. An optional cell, off by default, runs the same overlay on a path list you name in `LAYOUT_STORE_PATHLIST`. Runs locally with
-  Python and PyYAML only; the Egeria and lineage steps are marked "Phase 3/4 — not run".
-- [07 Copies and versions](07%20copies-and-versions.ipynb): generate one dataset, ten copies of it and one look-alike, recognize each folder that
-  holds `dataset.yaml` as a dataset with an overlay the notebook writes on `generic-relevance` (a non-default configuration, and it says so),
-  group the datasets with identical file names using the recognizer's candidate-copies report, then split each group by file size into
-  equivalent and divergent copies (a notebook step); score that against the generator's truth, with the versions as the known miss. The
-  generator, `copies_gen.py`, sits beside the notebook, and `tests/` holds only its tests. Runs locally with Python and PyYAML only; the
-  Egeria steps are marked "Phase 3 — not run".
+- [05 Conformance and drift](05%20conformance-and-drift.ipynb): does a study still follow its agreed layout, and what changed since the last
+  survey? Generate a synthetic BIDS-shaped tree, check it against the `bids-dataset` profile, inject deviations, survey again (95% conformant;
+  13 findings), report drift (13 new since last survey), then the real ds000117 file list, reported and not scored. That part runs locally with
+  Python and PyYAML. A second, **trial** part records a hand-written layout (`bids-study-template.txt`) in an Egeria 6.4 platform, has Egeria
+  survey the two studies, and compares the findings (`layout_egeria.py`). It needs the network, uses pyegeria 6.3.11, and
+  writes elements named `trial-nb05-...`; without an Egeria password those cells do nothing. The Resource Explorer step is not wired up yet.
+  `layout_show.py`, beside the notebooks, draws the trees and tables.
+- [04a Simulation-case layout](04a%20simulation-case-layout.ipynb): which cases of a parametric FEA sweep exist, which ran, which are not part of
+  the planned grid, and where are the results? Generate a synthetic CalculiX-shaped sweep, recognize it with `generic-relevance` alone
+  ("497 assets") and with the `fea-sweep` profile ("1 sweep, 60 cases, 61% hidden output"), build a parameter table from the case names, check
+  conformance against a declared grid, inject deviations, and report drift after cases are added. Runs locally with Python and PyYAML only; the
+  Resource Explorer, Portal, Egeria and lineage steps are not wired up yet.
+- [06 Regenerate or keep](06%20regenerate-or-keep.ipynb): what can be deleted because it can be made again, and what must be kept? Generate a
+  synthetic analysis project, and say by names which files to keep (raw data, code), which can be regenerated (derived data, models,
+  checkpoints, caches, logs) and which names cannot settle (results), with an overlay the notebook writes on `generic-relevance` (a non-default
+  configuration, and it says so); show the two planted traps; then compare sizes after a rerun to find raw files that changed. The generator,
+  `regen_keep_gen.py`, sits beside the notebook, and `tests/` holds only its tests. An optional cell, off by default, runs the same overlay on a
+  path list you name in `LAYOUT_STORE_PATHLIST`; it reads real paths. Runs locally with Python and PyYAML only; the Egeria and lineage steps
+  are not wired up yet.
+- [07 Copies and versions](07%20copies-and-versions.ipynb): which of these folders are the same, which have drifted, and which are something
+  else? Generate one dataset, ten copies of it and one look-alike, recognize each folder that holds `dataset.yaml` as a dataset with an overlay
+  the notebook writes on `generic-relevance` (a non-default configuration, and it says so), group the datasets with identical file names using
+  the recognizer's candidate-copies report, then split each group by file size into equivalent and divergent copies (a notebook step); the
+  versions are the known miss. The generator, `copies_gen.py`, sits beside the notebook, and `tests/` holds only its tests. Runs locally with
+  Python and PyYAML only; the Egeria and content-hash steps are not wired up yet.
