@@ -171,6 +171,9 @@ services:
     networks:
       - egeria_network
     environment:
+      # A traceback in any log must never print variable values (a password may be in scope): loguru reads these.
+      LOGURU_DIAGNOSE: "false"
+      LOGURU_BACKTRACE: "false"
       EGERIA_PLATFORM_URL: https://freshstart-egeria-main:8443
       EGERIA_VIEW_SERVER: fs-view-server
       EGERIA_VIEW_SERVER_URL: https://freshstart-egeria-main:8443

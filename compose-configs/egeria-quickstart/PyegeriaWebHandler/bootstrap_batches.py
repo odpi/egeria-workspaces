@@ -699,12 +699,16 @@ def dr_egeria_command(doc: Path, userid: Optional[str]) -> list[str]:
     return cmd
 
 
-def run_env(userid: Optional[str]) -> Optional[dict]:
-    """The environment a batch file runs in: the declared user's password goes here (dr_egeria reads
-    EGERIA_USER_PASSWORD when --user_pass is not given), never on the command line. None = inherit."""
+def run_env(userid: Optional[str]) -> dict:
+    """The environment a batch file runs in. Always LOGURU_DIAGNOSE=False and LOGURU_BACKTRACE=False: the child's own
+    file log (pyegeria's sink, which sets neither) would otherwise print the variables of a failing line, and dr_egeria
+    keeps the password in a local. The declared user's password goes here (dr_egeria reads EGERIA_USER_PASSWORD when
+    --user_pass is not given), never on the command line."""
+    env = {**os.environ, "LOGURU_DIAGNOSE": "False", "LOGURU_BACKTRACE": "False"}
     if not userid:
-        return None
-    return {**os.environ, "EGERIA_USER": userid, "EGERIA_USER_PASSWORD": _password_for(userid)}
+        return env
+    env.update({"EGERIA_USER": userid, "EGERIA_USER_PASSWORD": _password_for(userid)})
+    return env
 
 
 # Executed copies of notebooks (outputs and tracebacks included) -- the

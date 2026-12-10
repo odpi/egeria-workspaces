@@ -3,7 +3,9 @@
 Placeholder values only: no real password appears in this file.
 """
 import io
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -47,12 +49,14 @@ def test_the_dr_egeria_command_line_never_holds_the_password(tree_modules, monke
 
 
 @by_tree
-def test_no_declared_user_inherits_the_environment(tree_modules, tmp_path):
+def test_no_declared_user_still_turns_traceback_values_off(tree_modules, tmp_path):
     import bootstrap_batches as bb
     doc = tmp_path / "a.md"
     doc.write_text("## Create Glossary\n")
     argv, _, env = bb.run_command(doc, None)
-    assert env is None and "--userid" not in argv
+    assert "--userid" not in argv
+    assert env.get("EGERIA_USER_PASSWORD") == os.environ.get("EGERIA_USER_PASSWORD")   # inherited, nothing added
+    assert env["LOGURU_DIAGNOSE"] == "False" and env["LOGURU_BACKTRACE"] == "False"
 
 
 @by_tree
@@ -128,3 +132,52 @@ def test_the_log_routes_need_an_administrator(tree_modules, monkeypatch):
     monkeypatch.setattr(dfh, "_is_admin", lambda request: True)
     assert client.get("/api/bootstrap/log").json() == {"lines": ["a line"]}
     assert client.get("/api/bootstrap/log/issues").json() == {"lines": ["an issue"]}
+
+
+CHILD = """
+import sys
+from loguru import logger
+logger.remove()
+logger.add(sys.argv[1], level="INFO")   # no diagnose argument, as pyegeria's own file sink: the default comes from LOGURU_DIAGNOSE
+def sign_in():
+    user_pwd = sys.argv[2]
+    return user_pwd + 1
+try:
+    sign_in()
+except TypeError:
+    logger.exception("sign in failed")
+logger.complete()
+"""
+
+
+@by_tree
+def test_a_child_that_logs_a_password_in_scope_does_not_write_it_to_its_own_file_log(tree_modules, monkeypatch, tmp_path):
+    """The dr_egeria child has pyegeria's file sink, which sets no diagnose. The child's environment must turn it off."""
+    import bootstrap_batches as bb
+    monkeypatch.setenv("EGERIA_BOOTSTRAP_PASSWORD_SOMEUSER", PW)
+    doc = tmp_path / "a.md"
+    doc.write_text("## x\n")
+    for userid in ("someuser", None):                       # the declared-user path and the no-user path
+        _, _, env = bb.run_command(doc, userid)
+        log = tmp_path / f"child-{userid}.log"
+        subprocess.run([sys.executable, "-c", CHILD, str(log), PW], env=env, check=True, capture_output=True)
+        text = log.read_text()
+        assert "sign in failed" in text and "TypeError" in text
+        assert PW not in text
+
+
+def test_without_the_environment_the_child_would_have_leaked(tmp_path):
+    """The guard is meaningful: the same child with the loguru default (diagnose on) does write it."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("LOGURU_")}
+    log = tmp_path / "child.log"
+    subprocess.run([sys.executable, "-c", CHILD, str(log), PW], env=env, check=True, capture_output=True)
+    assert PW in log.read_text()
+
+
+@pytest.mark.parametrize("tree,file", [("egeria-quickstart", "egeria-quickstart.yaml"), ("egeria-freshstart", "egeria-freshstart.yaml")])
+def test_the_portal_service_sets_loguru_diagnose_and_backtrace_off(tree, file):
+    text = (ROOT / "compose-configs" / tree / file).read_text(encoding="utf-8")
+    service = "  pyegeria-web:\n" if tree == "egeria-quickstart" else "  freshstart-pyegeria-web:\n"
+    block = text[text.index(service):]
+    env = block[block.index("    environment:"):][:1500]   # the service's own environment block, near its top
+    assert 'LOGURU_DIAGNOSE: "false"' in env and 'LOGURU_BACKTRACE: "false"' in env
