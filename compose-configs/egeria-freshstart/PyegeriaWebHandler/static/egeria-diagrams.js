@@ -12,7 +12,7 @@
  *
  * Pele's answer goes to Kroki when it throws, comes back empty, is a placeholder ("Maximum text size", "Syntax error"),
  * or draws no text for a source that has nodes. Every SVG, Pele's or Kroki's, is passed through DOMPurify before it is
- * returned, and Egeria's names are escaped before Kroki's mermaid.js reads them (escapeShapeLabels).
+ * returned. Egeria's names are escaped for each renderer before it reads them (escapePeleLabels, escapeShapeLabels).
  *
  * Plain JS with no DOM or React at load, so the non-React pages use it too, and it is tested under node
  * (tests/test_egeria_diagrams_js.py). The same file is in quickstart and freshstart (shared-portal-files.txt).
@@ -34,18 +34,44 @@
     '.egeria-diagram-note{font-size:11px;opacity:.7;margin:2px 0 0}';
 
   // Mermaid reads a node's @{ shape: …, label: "…" } block as YAML and then as markdown, and Egeria writes names into that
-  // label as raw text. A directory layout's name pattern such as run_{n:\d+} is then an unknown YAML escape and the whole
-  // diagram fails; markdown would also drop the backslash of \. , the * of *.log and the underscores of __init__.py, and
-  // <id> would vanish as a tag. Escape the label so it draws as sent. Needed only where mermaid.js reads the text (Kroki).
+  // label as text: "*Type*\n**name**", sometimes followed by "\nproperty: value" lines. Since odpi/egeria#9500 it writes
+  // a backslash as the entity code #92; (and a backtick as #96;); an older Egeria writes the backslash itself. Unescaped,
+  // a raw backslash (a directory layout pattern such as run_{n:\d+}) is an unknown YAML escape and the whole diagram fails;
+  // markdown drops the * of *.log, takes the underscores of __init__.py as bold, and <id> vanishes as a tag.
+  // Pele and mermaid.js need different escapes, so each renderer gets its own; both keep Egeria's #code; entities.
+  var LABEL_BLOCK = /(@\{[^"\n]*\blabel:\s*")([\s\S]*?)("\s*\})/g;
+  var NAME_CHARS = /[\\*_]|<(?!br\s*\/?>)/g;
+
+  /** {head: '*Type*\n**', name, tail: '\nproperty: value…'} for Egeria's label form, or null for any other text. */
+  function splitLabel(text) {
+    var m = /^(\*[^\n*]*\*\s*\*\*)([^\n]*)\*\*(\n[\s\S]*)?$/.exec(text);   // the type and name: a newline or a space apart
+    return m ? { head: m[1], name: m[2], tail: m[3] || '' } : null;
+  }
+
+  // Pele reads YAML, then markdown with no backslash escapes, and turns #code; into the character after its markdown.
+  // So each character it would act on is written as its own entity code; checked against the vendored Pele 1.13.0.
+  function escapePeleLabels(code) {
+    var entity = function (c) { return '#' + c.charCodeAt(0) + ';'; };
+    return String(code).replace(LABEL_BLOCK, function (_, open, text, close) {
+      var p = splitLabel(text);
+      if (!p) return open + text + close;   // not Egeria's name form: Pele reads it as written (YAML escapes included)
+      return open + p.head + p.name.replace(NAME_CHARS, entity) + '**' + p.tail.replace(NAME_CHARS, entity) + close;
+    });
+  }
+
+  // mermaid.js (Kroki) turns #code; into the character BEFORE its markdown, so Egeria's #92; would then escape the next
+  // character (\. draws as "."). Turn it back into a backslash and escape for YAML (halves backslashes) then markdown
+  // (halves them again, and \* \_ keep * and _): a backslash takes four. Checked with mermaid 11 through Kroki.
   function escapeShapeLabels(code) {
     var slashes = function (s) { return s.replace(/\\/g, '\\\\\\\\'); };
-    return String(code).replace(/(@\{[^"\n]*\blabel:\s*")([\s\S]*?)("\s*\})/g, function (_, open, text, close) {
-      var m = /^([\s\S]*?\*\*)([\s\S]*)(\*\*)$/.exec(text);   // *Type* then the element's **name**
-      if (!m) return open + slashes(text) + close;
-      var name = m[2].replace(/[\\*_]|<(?!br\s*\/?>)/g, function (c) {
-        return c === '\\' ? '\\\\\\\\' : c === '<' ? '&lt;' : '\\\\' + c;
-      });
-      return open + slashes(m[1]) + name + m[3] + close;
+    var name = function (s) {
+      return s.replace(NAME_CHARS, function (c) { return c === '\\' ? '\\\\\\\\' : c === '<' ? '&lt;' : '\\\\' + c; });
+    };
+    return String(code).replace(LABEL_BLOCK, function (_, open, text, close) {
+      text = text.replace(/#92;/g, '\\');
+      var p = splitLabel(text);
+      if (!p) return open + slashes(text) + close;
+      return open + slashes(p.head) + name(p.name) + '**' + name(p.tail) + close;
     });
   }
 
@@ -81,7 +107,7 @@
 
     function viaPele(source) {
       return Promise.resolve().then(function () { return deps.loadPele(); }).then(function (pele) {
-        var out = pele.render(source, PELE_LIMITS);
+        var out = pele.render(escapePeleLabels(source), PELE_LIMITS);
         var svg = out && out.svg;
         var bad = problemWith(svg, source);
         if (bad) throw new Error(bad);
@@ -148,7 +174,7 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: source })
         }).then(function (r) {
           return r.json().catch(function () { return {}; }).then(function (b) {
-            if (!r.ok) throw new Error(b.detail || ('HTTP ' + r.status));
+            if (!r.ok) throw new Error(b.detail || b.error || ('HTTP ' + r.status));   // slowapi's 429 says "error"
             return b.svg;
           });
         });
@@ -202,7 +228,8 @@
   }
 
   var api = {
-    create: create, escapeShapeLabels: escapeShapeLabels, problemWith: problemWith, renderInto: renderInto,
+    create: create, escapePeleLabels: escapePeleLabels, escapeShapeLabels: escapeShapeLabels, problemWith: problemWith,
+    renderInto: renderInto,
     PELE_LIMITS: PELE_LIMITS, PELE_SRC: PELE_SRC,
     render: function (source, opts) {
       api._default = api._default || create(browserDeps());

@@ -971,6 +971,17 @@ def discover_batches() -> list[dict]:
     return batches
 
 
+def _auto_heal_status(batch_id: str):
+    """The monitor's auto-heal state for this batch (healed / healed with failures / backing off /
+    needs attention), or None when auto-heal has not acted on it. Imported lazily: the monitor
+    imports this module too."""
+    try:
+        import bootstrap_monitor_handler as mon
+        return mon.heal_status(f"batch:{batch_id}")
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def batches_with_selection() -> list[dict]:
     """Discovered batches merged with saved selection state, run ledger and
     validation. A folder with no saved selection yet falls back to its
@@ -1002,6 +1013,7 @@ def batches_with_selection() -> list[dict]:
             "enabled": bool(sel.get("enabled", batch.get("defaultEnabled", False))),
             "files": files,
             "warnings": warnings,
+            "autoHeal": _auto_heal_status(batch["id"]),
             "run": _batch_run_summary(batch["id"], files),
         })
     return result
@@ -1063,8 +1075,8 @@ async def run_batch(batch: dict, timeout_seconds: int = _BATCH_TIMEOUT,
                     seen: Optional[set] = None) -> list[dict]:
     """Run a batch's files in order via `dr_egeria --process`. Every
     Dr.Egeria doc is upsert-safe, so this is always safe to re-run. Unlike
-    bootstrap_monitor_handler.py's _heal_family (which stops at the first
-    failure since it's healing a known-good sequence), this keeps going and
+    bootstrap_monitor_handler.py's _heal_family (which stops on a failure
+    that is not about the one file -- see its _exit_action), this keeps going and
     reports per-file results -- an admin manually running a batch wants to
     see everything that happened, not just where it stopped.
 

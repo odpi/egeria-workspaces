@@ -48,6 +48,10 @@ jobs:
       run: |
         pytest tests/test_airflow_log_pruner.py
 
+    - name: WB2 clinical trials waits for the processes set-up-clinical-trial creates, and stops loudly if one never comes
+      run: |
+        pytest tests/test_wb2_clinical_trials_helpers.py
+
     - name: Guard that every served page initialises mermaid with securityLevel 'strict'
       run: |
         pytest tests/test_mermaid_security_level.py

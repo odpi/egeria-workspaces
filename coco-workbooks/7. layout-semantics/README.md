@@ -6,6 +6,10 @@
 Workbooks that show what the layout recognizer in pyegeria, [`pyegeria.layout`](https://github.com/odpi/egeria-python/blob/main/docs/layout-recognition.md) (pinned to pyegeria 6.3.11) can say about a folder tree, by names
 (and a few named manifest fields) only.
 
+Which layout profiles ship with pyegeria, which notebook here covers each, and what Egeria can validate of each, is
+listed in [Layout standards and formats](https://github.com/odpi/egeria-python/blob/main/docs/layout-standards-and-formats.md),
+a page generated from the profiles themselves.
+
 - [05 Conformance and drift](05%20conformance-and-drift.ipynb): does a study still follow its agreed layout, and what changed since the last
   survey? Generate a synthetic BIDS-shaped tree, check it against the `bids-dataset` profile, inject deviations, survey again (95% conformant;
   13 findings), report drift (13 new since last survey), then the real ds000117 file list, reported and not scored. That part runs locally with

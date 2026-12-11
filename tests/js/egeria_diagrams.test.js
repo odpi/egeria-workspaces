@@ -180,3 +180,84 @@ test('escapeShapeLabels keeps a directory layout pattern and escapes markup in n
   assert.ok(out.includes('&lt;id>'));
   assert.ok(out.includes('run\\\\_'), 'underscore escaped for markdown');
 });
+
+// ── Egeria's names drawn as sent, by each renderer ──────────────────────────────────────────────────────────────────
+// Egeria writes "*Type*\n**name**" (sometimes "\nproperty: value" lines after it). Since odpi/egeria#9500 a backslash in a
+// name arrives as #92;; an older Egeria sends the backslash itself. Pele reads YAML, then markdown with no backslash
+// escapes, so without the Portal's escape * and _ vanish or turn bold and a raw backslash fails the whole diagram.
+const NAMES = [
+  ['run_{n:#92;d+}', 'run_{n:\\d+}'],                                            // Egeria since #9500
+  ['dp={n:[0-9]{3}}_pressure={p:[0-9]+(#92;.[0-9]+)?}', 'dp={n:[0-9]{3}}_pressure={p:[0-9]+(\\.[0-9]+)?}'],
+  ['run_{n:\\d+}', 'run_{n:\\d+}'],                                              // an older Egeria: the raw backslash
+  ['*.log', '*.log'],
+  ['__init__.py', '__init__.py'],
+  ['load__retention_period_assignments__retention_period_assignment', 'load__retention_period_assignments__retention_period_assignment'],
+  ['(?<id>x)', '(?<id>x)'],
+  ['trial-Data Folder', 'trial-Data Folder'],
+];
+const layoutNode = (name, tail = '') =>
+  `flowchart TD\n4@{ shape: rect, label: "*Path Segment Attribute*\n**${name}**${tail}"}\n1==>|"Schema"|4`;
+const drawnText = (svg) => svg.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]*>/g, ' ')
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+  .replace(/\s+/g, ' ');
+
+for (const [sent, shown] of NAMES) {
+  test(`Pele draws the name ${JSON.stringify(shown)} exactly`, async () => {
+    const pele = realPele();
+    const { r, calls } = make({ loadPele: () => Promise.resolve(pele) });
+    const res = await r.render(layoutNode(sent));
+    assert.strictEqual(res.via, 'pele', res.note);
+    assert.strictEqual(calls.kroki.length, 0);
+    assert.ok(drawnText(calls.sanitize[0]).includes(` ${shown} `), drawnText(calls.sanitize[0]));
+  });
+}
+
+test('without the escape Pele mangles these names (the reason for it)', () => {
+  const pele = realPele();
+  assert.throws(() => pele.render(layoutNode('run_{n:\\d+}')), /not valid YAML/);
+  assert.ok(!drawnText(pele.render(layoutNode('*.log')).svg).includes('*.log'));
+  assert.ok(!drawnText(pele.render(layoutNode('__init__.py')).svg).includes('__init__.py'));
+});
+
+test('Pele draws property lines after the name as sent', async () => {
+  const pele = realPele();
+  const { r, calls } = make({ loadPele: () => Promise.resolve(pele) });
+  await r.render(layoutNode('runs', '\npattern - run_{n:#92;d+}_*.csv'));
+  const text = drawnText(calls.sanitize[0]);
+  assert.ok(text.includes(' runs '), text);
+  assert.ok(text.includes('pattern - run_{n:\\d+}_*.csv'), text);
+});
+
+test('the real lineage diagram: Pele draws every name with its underscores', async () => {
+  const src = fixture('flowchart_isc.mmd');
+  const names = [...src.matchAll(/label:\s*"\*[^*\n]*\*\s*\*\*([^\n]*)\*\*"/g)].map((m) => m[1]);
+  assert.ok(names.some((n) => n.includes('__')), 'the fixture has names with double underscores');
+  const pele = realPele();
+  const { r, calls } = make({ loadPele: () => Promise.resolve(pele) });
+  await r.render(src);
+  const text = drawnText(calls.sanitize[0]);
+  for (const n of names) assert.ok(text.includes(n), n);
+});
+
+test('escapePeleLabels leaves text that is not an Egeria name as written', () => {
+  const src = 'flowchart TD\n2@{ shape: rect, label: "a \\"quoted\\" word" }\nA["x_y"] --> B';
+  assert.strictEqual(D.escapePeleLabels(src), src);
+});
+
+test('Kroki: Egeria\'s #92; is escaped as the raw backslash is (mermaid.js reads #92; before its markdown)', () => {
+  assert.strictEqual(D.escapeShapeLabels(layoutNode('run_{n:#92;d+}')), D.escapeShapeLabels(layoutNode('run_{n:\\d+}')));
+  const out = D.escapeShapeLabels(layoutNode('runs', '\npattern - *_a.csv'));
+  assert.ok(out.includes('pattern - \\\\*\\\\_a.csv'), out);   // property lines are escaped like the name
+});
+
+test('over the Kroki rate limit, the reason is the server\'s sentence, not "HTTP 429"', async () => {
+  const saved = globalThis.fetch;
+  globalThis.fetch = (url) => Promise.resolve(url === '/api/platform/diagram-renderer'
+    ? { ok: true, json: () => Promise.resolve({ renderer: 'kroki' }) }
+    : { ok: false, status: 429, json: () => Promise.resolve({ error: 'Rate limit exceeded: 60 per 1 minute' }) });
+  try {
+    await assert.rejects(D.render('flowchart TD\nA --> B'), /Rate limit exceeded: 60 per 1 minute/);
+  } finally {
+    globalThis.fetch = saved;
+  }
+});

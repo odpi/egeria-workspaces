@@ -12,6 +12,7 @@ Portal needs no extra route from the user's machine.
 Endpoints:
   GET  /api/platform/diagram-renderer   -> {"renderer": "pele"|"kroki", "source": "admin"|"env"|"default"}
   POST /api/diagrams/mermaid            {"source": "<mermaid text>"} -> {"svg": "..."}  (through Kroki)
+                                        limited to DIAGRAM_LIMIT per client: Kroki costs the host CPU per call
 
 The renderer setting ("pele", the default: Pele first with Kroki as the backup; or "kroki": Kroki always) is the
 `diagram_renderer` key of the Portal Admin config store (demo and freshstart, where the admin Config tab edits it).
@@ -22,10 +23,12 @@ import os
 from typing import Tuple
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from loguru import logger
 from pydantic import BaseModel
+
+from rate_limiter import DIAGRAM_LIMIT, limiter  # per real client IP (PO-83)
 
 router = APIRouter(tags=["diagrams"])
 
@@ -78,7 +81,8 @@ def get_diagram_renderer():
 
 
 @router.post("/api/diagrams/mermaid", summary="Draw Mermaid source to SVG through the self-hosted Kroki")
-def draw_mermaid(req: MermaidRequest):
+@limiter.limit(DIAGRAM_LIMIT)   # any signed-in user can send source; each draw is a headless-browser render
+def draw_mermaid(request: Request, req: MermaidRequest):
     source = req.source or ""
     if not source.strip():
         raise HTTPException(status_code=400, detail="There is no diagram source to draw.")

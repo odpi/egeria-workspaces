@@ -61,6 +61,11 @@ services:
     command: ["start-notebook.py", "--ServerApp.base_url=/jupyter/"]
     environment:
       JUPYTER_TOKEN: "${WORKBENCH_SECRET:?WORKBENCH_SECRET must be set -- quick-start-local --demo generates it}"
+      # On the isolated workbench network egeria-main doesn't resolve; host.docker.internal
+      # is the gateway, which forwards 9443 to Egeria.
+      EGERIA_PLATFORM_URL: "https://host.docker.internal:9443"
+      EGERIA_VIEW_SERVER_URL: "https://host.docker.internal:9443"
+      EGERIA_INTEGRATION_DAEMON_URL: "https://host.docker.internal:9443"
     # Start as jovyan rather than root: JupyterLab already ran as jovyan (the
     # image's start script dropped privileges), and jovyan owns /opt/conda, so
     # `pip install --upgrade pyegeria` still works. Nothing in the container

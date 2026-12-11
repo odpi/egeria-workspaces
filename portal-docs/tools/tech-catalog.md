@@ -118,3 +118,4 @@ The persona selected in the portal determines which Egeria user identity is used
 - [Lineage Explorer](lineage-explorer.md) — full-featured lineage tracing tool
 - [Egeria Explorer](egeria-explorer.md) — type system, governance, digital products, and ISC views
 - [Coco Pharmaceuticals scenarios](../quickstart/coco/scenarios.md) — guided catalog walk-throughs
+- [Layout standards and formats](layout-standards.md) — the folder layouts pyegeria recognises and what Egeria can validate of each
