@@ -46,11 +46,15 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
       - name: Generate SBOM
         run: |
+          uv export --frozen --no-dev --no-hashes --format requirements-txt --output-file requirements.lock.txt
           pip install cyclonedx-bom
-          cyclonedx-py poetry --output-format json --output-file bom.json
-          cyclonedx-py poetry --output-format xml --output-file bom.xml
+          cyclonedx-py requirements requirements.lock.txt --output-format json --output-file bom.json
+          cyclonedx-py requirements requirements.lock.txt --output-format xml --output-file bom.xml
 
       - name: Create release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
