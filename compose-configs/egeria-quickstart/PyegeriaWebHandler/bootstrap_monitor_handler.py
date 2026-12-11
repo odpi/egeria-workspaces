@@ -187,6 +187,134 @@ async def _canary_present(family: dict) -> tuple[bool, bool]:
 _active_procs: set = set()
 
 
+# ── dr_egeria exit codes and per-family back-off (2026-12-10) ────────────────
+# pyegeria #676 makes `dr_egeria` exit non-zero when a command fails; before it, every run exited 0.
+# Its codes: 0 all succeeded; 1 some commands failed or never ran; 2 input not found/unreadable;
+# 3 no Dr.Egeria command in the file; 4 the run could not complete (sign-in, connection, batch).
+# 1 and 3 are about that one file, so the heal records it and carries on with the family; 2 and 4
+# (and any code it does not know, and every non-zero notebook exit) are about the environment, so
+# going on would only repeat them, and the family stops. Before this, any non-zero exit stopped the
+# family, and the monitor re-healed every _CHECK_INTERVAL with no back-off -- with #676 a single
+# failing command would have re-run the family's earlier files (and added their journal notes)
+# every 10 minutes forever.
+_DR_EGERIA_EXIT_WORDS = {
+    1: "some commands failed or never ran",
+    2: "the input was not found or could not be read",
+    3: "the file holds no Dr.Egeria command",
+    4: "the run could not complete (sign-in, connection or batch failure)",
+}
+# A family whose heal ends without its canary waits twice as long each time, up to this cap; a
+# pass that brings the canary back resets it. After _HEAL_MAX_STALLED_PASSES passes in a row that
+# fail the same way, healing stops and the family shows "needs attention" until its canary is
+# back (a manual run from the Data Initialization page, say).
+_HEAL_BACKOFF_CAP = int(os.environ.get("BOOTSTRAP_HEAL_BACKOFF_CAP_SECONDS", str(6 * 3600)))
+_HEAL_MAX_STALLED_PASSES = int(os.environ.get("BOOTSTRAP_HEAL_MAX_STALLED_PASSES", "4"))
+
+
+def _is_dr_egeria_doc(doc) -> bool:
+    return Path(doc).suffix.lower() == ".md"
+
+
+def _exit_action(doc, code) -> str:
+    """"ok", "continue" (dr_egeria 1 or 3: this file only) or "stop" (anything else non-zero)."""
+    if code == 0:
+        return "ok"
+    if _is_dr_egeria_doc(doc) and code in (1, 3):
+        return "continue"
+    return "stop"
+
+
+def _exit_words(doc, code) -> str:
+    if _is_dr_egeria_doc(doc) and code in _DR_EGERIA_EXIT_WORDS:
+        return f"exit {code}: {_DR_EGERIA_EXIT_WORDS[code]}"
+    return f"exit {code}"
+
+
+class _HealResult(str):
+    """A heal pass's outcome. Still a string -- lastHealResult is read as one by the status endpoint
+    and bin/egeria_upgrade_reset.py -- carrying the files that failed and whether the family stopped."""
+
+    def __new__(cls, text, failed_files=(), stopped=False):
+        obj = super().__new__(cls, text)
+        obj.failed_files = list(failed_files)
+        obj.stopped = stopped
+        return obj
+
+
+def _clock() -> float:
+    """Wall-clock seconds; patched in tests."""
+    return time.time()
+
+
+def _iso_at(seconds: float) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(seconds))
+
+
+def _heal_blocked(fam: dict) -> Optional[str]:
+    """Why a family with a missing canary is not healed this pass, or None when it is due."""
+    if fam.get("healState") == "needs attention":
+        return "needs attention"
+    nxt = fam.get("nextHealAt")
+    if nxt is not None and _clock() < nxt:
+        return f"backing off until {_iso_at(nxt)}Z"
+    return None
+
+
+def _canary_back(fam: dict) -> None:
+    """The canary is present (confirmed, not fail-open): clear any back-off."""
+    for key in ("failedPasses", "stalledPasses", "lastFailKey", "nextHealAt", "nextHealAtIso"):
+        fam.pop(key, None)
+    if fam.get("healState") in ("backing off", "needs attention", "canary not re-checked"):
+        fam["healState"] = "healed"
+        fam["healDetail"] = "the canary is back"
+
+
+def _after_heal(fam: dict, result: str, canary_back: Optional[bool]) -> None:
+    """Record a heal pass's outcome and set the family's back-off.
+
+    canary_back: the canary re-checked straight after the heal -- True/False, or None when Egeria
+    could not be reached for the re-check (then nothing is concluded and the next pass heals again)."""
+    failed = list(getattr(result, "failed_files", []))
+    fam["failedFiles"] = failed
+    if str(result).startswith("skipped"):
+        return  # a manual run had the batch; that run's own outcome is on the page
+    if canary_back is True:
+        _canary_back(fam)
+        fam["healState"] = "healed with failures" if failed else "healed"
+        fam["healDetail"] = (f"{len(failed)} file{'s' if len(failed) != 1 else ''} failed: {', '.join(failed)}"
+                             if failed else "the canary is back")
+        return
+    if canary_back is None:
+        fam["healState"] = "canary not re-checked"
+        fam["healDetail"] = f"{result}; Egeria did not answer the re-check, so the next pass decides"
+        return
+    passes = fam.get("failedPasses", 0) + 1
+    key = "|".join(sorted(failed)) + ("|stopped:" + str(result) if getattr(result, "stopped", False) else "")
+    stalled = fam.get("stalledPasses", 0) + 1 if fam.get("lastFailKey") == key else 1
+    wait = min(_CHECK_INTERVAL * 2 ** passes, _HEAL_BACKOFF_CAP)
+    fam.update({"failedPasses": passes, "stalledPasses": stalled, "lastFailKey": key})
+    if stalled >= _HEAL_MAX_STALLED_PASSES:
+        fam.pop("nextHealAt", None)
+        fam.pop("nextHealAtIso", None)
+        fam["healState"] = "needs attention"
+        fam["healDetail"] = (f"{stalled} heal passes in a row ended the same way, without the canary "
+                             f"({result}); auto-heal has stopped for this family until its canary is back")
+        return
+    fam["nextHealAt"] = _clock() + wait
+    fam["nextHealAtIso"] = _iso_at(fam["nextHealAt"]) + "Z"
+    fam["healState"] = "backing off"
+    fam["healDetail"] = f"the heal ended without the canary ({result}); next try in {wait // 60} min"
+
+
+def heal_status(family_name: str) -> Optional[dict]:
+    """A family's auto-heal state for the admin page (sync: a plain read, no awaits)."""
+    fam = _state["families"].get(family_name)
+    if not fam or not fam.get("healState"):
+        return None
+    return {k: fam.get(k) for k in ("healState", "healDetail", "failedFiles", "nextHealAtIso",
+                                    "lastHealedAt", "lastHealResult", "present")}
+
+
 async def _manual_step_state(step: dict) -> dict:
     """One manual step's state, read-only: look the step's element up by qualifiedName and read
     one of its additionalProperties. `done` when the property is set, `pending` when the element
@@ -290,9 +418,11 @@ async def _kill_proc(proc) -> None:
 
 async def _heal_family(family: dict, seen: Optional[set] = None) -> str:
     """Re-run every doc in this family's list, in order, via `dr_egeria
-    --process`. Stops at the first failing doc (later docs in the same
-    family typically depend on earlier ones' output). Every doc is
-    upsert-safe, so re-running is always the correct fix.
+    --process`. A Dr.Egeria doc that exits 1 or 3 (some commands failed;
+    no commands) is recorded and the family carries on; any other failure
+    stops it (later docs typically depend on earlier ones' output, and an
+    environment problem would only repeat) -- see _exit_action. Every doc
+    is upsert-safe, so re-running is always the correct fix.
 
     `seen` (resolved paths) is shared across the families healed in one
     check_and_heal_all pass, so a doc two families both reach runs once."""
@@ -337,6 +467,7 @@ def _bb_call(name: str, *args, **kwargs) -> None:
 
 async def _heal_family_docs(family: dict, seen: set, batch_id: Optional[str]) -> str:
     total = len(family["docs"])
+    failed: list = []
     for index, doc in enumerate(family["docs"], start=1):
         if batch_id:
             _bb_call("set_progress", batch_id, Path(doc).name, index, total, source="auto-heal")
@@ -357,12 +488,18 @@ async def _heal_family_docs(family: dict, seen: set, batch_id: Optional[str]) ->
             )
             _active_procs.add(proc)
             stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=_DR_EGERIA_TIMEOUT)
-            if proc.returncode != 0:
+            action = _exit_action(doc, proc.returncode)
+            if action != "ok":
                 tail = stdout.decode(errors="replace")[-800:] if stdout else ""
-                logger.error(f"bootstrap monitor: heal failed for {family['name']} on {doc}: {tail}")
-                _bb_call("record_result", Path(doc), "failed", f"auto-heal exit {proc.returncode}: {tail}",
-                         source="auto-heal")
-                return f"failed on {Path(doc).name}"
+                why = _exit_words(doc, proc.returncode)
+                failed.append(Path(doc).name)
+                _bb_call("record_result", Path(doc), "failed", f"auto-heal {why}: {tail}", source="auto-heal")
+                if action == "stop":
+                    logger.error(f"bootstrap monitor: heal of {family['name']} stopped on {doc} ({why}): {tail}")
+                    return _HealResult(f"stopped on {Path(doc).name} ({why})", failed, stopped=True)
+                logger.warning(f"bootstrap monitor: {family['name']} -- {Path(doc).name}: {why}; "
+                               f"carrying on with the family: {tail}")
+                continue
             _record_run(doc)
             logger.info(f"bootstrap monitor: healed {family['name']} via {Path(doc).name}")
         except asyncio.TimeoutError:
@@ -372,7 +509,7 @@ async def _heal_family_docs(family: dict, seen: set, batch_id: Optional[str]) ->
                 await _kill_proc(proc)
             _bb_call("record_result", Path(doc), "failed", f"auto-heal timed out after {_DR_EGERIA_TIMEOUT}s",
                      source="auto-heal")
-            return f"timed out on {Path(doc).name}"
+            return _HealResult(f"timed out on {Path(doc).name}", failed + [Path(doc).name], stopped=True)
         except asyncio.CancelledError:
             # App shutdown/reload mid-heal (stop_scheduler()) -- kill the
             # child before letting the cancellation propagate, same reason
@@ -383,11 +520,14 @@ async def _heal_family_docs(family: dict, seen: set, batch_id: Optional[str]) ->
         except Exception as exc:  # noqa: BLE001
             logger.error(f"bootstrap monitor: heal error for {family['name']} on {doc}: {exc}")
             _bb_call("record_result", Path(doc), "failed", f"auto-heal error: {exc}", source="auto-heal")
-            return f"error on {Path(doc).name}: {exc}"
+            return _HealResult(f"error on {Path(doc).name}: {exc}", failed + [Path(doc).name], stopped=True)
         finally:
             if proc is not None:
                 _active_procs.discard(proc)
-    return "ok"
+    if failed:
+        return _HealResult(f"healed, {len(failed)} file{'s' if len(failed) != 1 else ''} failed: {', '.join(failed)}",
+                           failed)
+    return _HealResult("ok")
 
 
 def _run_command(doc: str, userid: Optional[str]) -> tuple[list[str], Optional[str], Optional[dict]]:
@@ -475,8 +615,15 @@ async def check_and_heal_all() -> bool:
         if not reachable:
             any_unreachable = True
         async with _mu:
-            _state["families"][family["name"]]["present"] = present
+            fam = _state["families"][family["name"]]
+            fam["present"] = present
+            if present and reachable:
+                _canary_back(fam)
+            blocked = None if present else _heal_blocked(fam)
         if not present:
+            if blocked:
+                logger.info(f"bootstrap monitor: {family['name']} canary missing, not healing this pass: {blocked}")
+                continue
             to_heal.append(family)
 
     async with _mu:
@@ -500,6 +647,10 @@ async def check_and_heal_all() -> bool:
             async with _mu:
                 _state["families"][family["name"]]["lastHealedAt"] = _now_iso()
                 _state["families"][family["name"]]["lastHealResult"] = result
+            # Re-check straight away: a heal that ends without the canary backs the family off.
+            back, reachable = await _canary_present(family)
+            async with _mu:
+                _after_heal(_state["families"][family["name"]], result, back if reachable else None)
     finally:
         _bb_call("clear_queued", queued)  # a crash/cancel mustn't leave batches showing "queued"
         async with _mu:
