@@ -48,6 +48,11 @@ services:
       # (shared-infra.yaml) and falls back to rendering client-side in the
       # browser if it's absent/unreachable — no dependency on kroki.io.
       EGERIA_KROKI_URL: "http://egeria-shared-kroki:8000"
+      # pyegeria's own default is https://localhost:9443, which inside this container is
+      # nothing. Point notebooks at Egeria directly (the demo overlay uses its gateway).
+      EGERIA_PLATFORM_URL: "https://egeria-main:9443"
+      EGERIA_VIEW_SERVER_URL: "https://egeria-main:9443"
+      EGERIA_INTEGRATION_DAEMON_URL: "https://egeria-main:9443"
     extra_hosts:
       - "${HOST_FQDN}:${HOST_GATEWAY_IP:-host-gateway}"
       - "host.docker.internal:${HOST_GATEWAY_IP:-host-gateway}"
@@ -284,10 +289,16 @@ services:
       # A traceback in any log must never print variable values (a password may be in scope): loguru reads these.
       LOGURU_DIAGNOSE: "false"
       LOGURU_BACKTRACE: "false"
-      EGERIA_PLATFORM_URL: https://host.docker.internal:9443
+      # Egeria directly, by its container name on egeria_network (since 2026-12-10). Through
+      # host.docker.internal every call crossed Docker Desktop's port forwarder twice, which
+      # piled up ~2,900 dead sockets on 9443 in a week. Certificate checks are off for the
+      # Portal's pyegeria (ssl_verify False), so the certificate's names don't matter here.
+      EGERIA_PLATFORM_URL: https://egeria-main:9443
       EGERIA_VIEW_SERVER: qs-view-server
-      EGERIA_VIEW_SERVER_URL: https://host.docker.internal:9443
-      EGERIA_INTEGRATION_DAEMON_URL: https://host.docker.internal:9443
+      EGERIA_VIEW_SERVER_URL: https://egeria-main:9443
+      EGERIA_INTEGRATION_DAEMON_URL: https://egeria-main:9443
+      # Browsers that signed in before the change still send the old address; keep it allowed.
+      PORTAL_ALLOWED_PLATFORM_URLS: "https://host.docker.internal:9443"
       EGERIA_ROOT_PATH: "/"
       EGERIA_INBOX_PATH: "."
       EGERIA_OUTBOX_PATH: "dr-egeria-outbox"
@@ -456,7 +467,7 @@ services:
         max-size: "10m"
         max-file: "3"
     environment:
-      EGERIA_PLATFORM_URL:  "https://host.docker.internal:9443"
+      EGERIA_PLATFORM_URL:  "https://egeria-main:9443"   # direct, not via host.docker.internal
       EGERIA_VIEW_SERVER:   "qs-view-server"
       # peterprofile loads cleanly; erinoverview/garygeeke currently 401 on the
       # /my-profile endpoint despite a valid token (see ME-7 follow-up note).
