@@ -407,6 +407,32 @@
       '</ul></details>';
   }
 
+  // Auto-heal's own state for this batch (bootstrap_monitor_handler._after_heal): healed, healed
+  // with files failed, backing off (with the next try), or stopped and needing attention. Shown only
+  // once auto-heal has acted on the batch; never "ok" for a heal whose files failed.
+  function _autoHealLine(b) {
+    var h = b.autoHeal;
+    if (!h || !h.healState) return '';
+    var n = (h.failedFiles || []).length;
+    var when = function(iso) {
+      if (!iso) return '';
+      var d = new Date(iso);
+      return isNaN(d) ? iso : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    };
+    var map = {
+      'healed':                ['auto-heal: healed', 'var(--success,#16a34a)'],
+      'healed with failures':  ['auto-heal: healed, ' + n + ' file' + (n === 1 ? '' : 's') + ' failed', 'var(--warning,#d97706)'],
+      'backing off':           ['auto-heal: backing off, next try ' + when(h.nextHealAtIso), 'var(--warning,#d97706)'],
+      'needs attention':       ['auto-heal stopped: needs attention', 'var(--error,#dc2626)'],
+      'canary not re-checked': ['auto-heal ran; canary not re-checked', 'var(--muted)']
+    };
+    var m = map[h.healState] || ['auto-heal: ' + h.healState, 'var(--muted)'];
+    var title = (h.healDetail || '') + (n ? ' — failed: ' + h.failedFiles.join(', ') : '');
+    return '<div style="margin-top:0.3rem;font-size:0.75rem" title="' + esc(title) + '">' +
+      '<span style="font-weight:600;color:' + m[1] + ';border:1px solid currentColor;border-radius:999px;padding:0.05rem 0.5rem">' +
+      esc(m[0]) + '</span> <span style="color:var(--muted)">' + esc(h.healDetail || '') + '</span></div>';
+  }
+
   function renderBatches() {
     var el = document.getElementById('batchList');
     if (!_batches.length) {
@@ -435,6 +461,7 @@
           '<span style="display:flex;align-items:center;gap:0.5rem">' + canaryBadge + warnBadge +
             '<button class="btn-xs" onclick="runBatch(' + bi + ')">▶ Run Now</button></span>' +
         '</div>' +
+        _autoHealLine(b) +
         (b.description ? '<p style="font-size:0.78rem;color:var(--muted);margin-top:0.3rem">' + esc(b.description) + '</p>' : '') +
         '<div style="margin-top:0.5rem;padding-left:1.6rem">' + files + '</div>' + _batchWarnings(b) +
         '<div id="batchResult-' + bi + '" style="font-size:0.78rem;color:var(--muted);margin-top:0.5rem;display:none"></div>' +
