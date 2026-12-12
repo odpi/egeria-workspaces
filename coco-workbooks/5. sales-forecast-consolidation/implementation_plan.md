@@ -85,7 +85,7 @@ We will build an interactive local AI setup showing how both analytical and gene
 
 ### Automated Tests
 - Run `1. generate-sales-data.ipynb` to verify data generation.
-- Run `poetry run pytest` to ensure Dr. Egeria parses the organizational, blueprint, and supply chain commands correctly.
+- Run `uv run pytest` to ensure Dr. Egeria parses the organizational, blueprint, and supply chain commands correctly.
 
 ### Manual Verification
 1.  Verify the PostgreSQL schemas and tables exist in the docker container.

@@ -1,53 +1,56 @@
-[tool.poetry]
+[project]
 name = "egeria-workspaces"
 version = "6.0"
-description = ""
-authors = ["Dan Wolfson <dwolfson@users.noreply.github.com>"]
+description = "Developer environment for the Egeria workspaces notebooks, Portal and DAGs"
+authors = [{ name = "Dan Wolfson", email = "dwolfson@users.noreply.github.com" }]
 readme = "README.md"
-
-[tool.poetry.dependencies]
-python = ">=3.12.3,<3.15 || >3.15,<4.0"
-jupyter = "*"
-rich = "*"
-pyegeria = ">=6.3.9"
-unitycatalog = "*"
-textual = "*"
-apache-airflow = ">=3.3.1"
-apache-airflow-providers-postgres = "*"
-starlette = ">=1.3.1"
-werkzeug = ">=3.1.6"
-dash = "^3.1"
-matplotlib = "==3.10.0"
-requests = "^2.32.4"
-pandas = "^2.2.3"
-jupyter-notebook-parser = "^0.1.4"
-marko = "^2.1.2"
-fastapi = ">=0.135.0"
-pyspark = "3.5.3"
-pydantic = "*"
-uvicorn = { extras = ["standard"], version = "*" }
-httpx = "*"
-nest_asyncio = "*"
-email-validator = "*"
-click = "*"
-mcp = ">=2.1.1"
-sqlalchemy = "*"
-bcrypt = "*"
-python-jose = { extras = ["cryptography"], version = "*" }
-python-multipart = "*"
-slowapi = "*"
-apscheduler = "*"
-docker = "*"
-resend = "*"
-pytest = "*"
-pytest-asyncio = "*"
-
-
-[build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+requires-python = ">=3.12.3,<3.15"  # pyegeria requires <3.15
+dependencies = [
+    "jupyter",
+    "rich",
+    "pyegeria>=6.3.12",
+    "unitycatalog",
+    "textual",
+    "apache-airflow>=3.3.1",
+    "apache-airflow-providers-postgres",
+    "starlette>=1.3.1",
+    "werkzeug>=3.1.6",
+    "dash>=3.1,<4",
+    "matplotlib==3.10.0",
+    "requests>=2.32.4,<3",
+    "pandas>=2.2.3,<3",
+    "jupyter-notebook-parser>=0.1.4,<0.2",
+    "marko>=2.1.2,<3",
+    "fastapi>=0.135.0",
+    "pyspark==3.5.3",
+    "pydantic",
+    "uvicorn[standard]",
+    "httpx",
+    "nest_asyncio",
+    "email-validator",
+    "click",
+    "mcp>=2.1.1",
+    "sqlalchemy",
+    "bcrypt",
+    "python-jose[cryptography]",
+    "python-multipart",
+    "slowapi",
+    "apscheduler",
+    "docker",
+    "resend",
+]
 
 [dependency-groups]
 dev = [
     "loguru>=0.7.3",
+    "pytest",
+    "pytest-asyncio",
 ]
+
+[tool.uv]
+# Not an installable package: this file only describes the developer environment.
+package = false
+# Lock for macOS and Linux only (Airflow does not run on native Windows). Without this, textual-web 0.4.2
+# (via pyegeria) asks for uvloop ^0.17 under the never-true marker sys_platform == 'windows', and the
+# universal lock pins uvloop 0.17.0 everywhere, which does not build on Python 3.12+.
+environments = ["sys_platform == 'darwin'", "sys_platform == 'linux'"]

@@ -82,6 +82,8 @@ exchange-quickstart/.obsidian/workspace.json
 
 # exclude temporary lock files
 *.lock
+# ...but keep uv's lock file for the root pyproject.toml
+!/uv.lock
 log
 
 # m2 repo used by linux foundation build
