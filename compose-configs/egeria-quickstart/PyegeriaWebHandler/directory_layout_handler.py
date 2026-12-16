@@ -211,6 +211,12 @@ def _brief(el: dict) -> dict:
             "qualifiedName": p.get("qualifiedName") or "", "description": p.get("description") or ""}
 
 
+def _folder_brief(el: dict) -> dict:
+    """A folder as the screen's lists need it: `_brief`, and its path where Egeria holds one ("" when it doesn't)."""
+    p = e64.props(el)
+    return {**_brief(el), "path": p.get("pathName") or p.get("resourceName") or ""}
+
+
 def _by_qn(elements: list) -> list:
     return sorted(elements, key=lambda e: e64.props(e).get("qualifiedName") or "")
 
@@ -584,10 +590,12 @@ async def _effective_layout(reader: _Reader, folder_guid: str) -> tuple:
 
 
 async def _layout_use(reader: _Reader, schema_guid: str) -> dict:
-    """{rules, folders: [{... , via}], private, shared} for one DirectorySchemaType."""
+    """{rules, folders: [{... , via}], alsoLinked, private, shared} for one DirectorySchemaType. `folders` are those
+    Egeria applies this layout to; `alsoLinked` are linked to one of its rules, but another layout is applied to them."""
     rules = _by_qn([e for e in await reader.related(schema_guid, "ImplementedBy", 2) if _is_a(e, "LayoutStandardRule")])
     owners = [e for e in await reader.related(schema_guid, "Schema", 2) if _is_folder(e)]
-    folders = {e64.hdr(e).get("guid"): {**_brief(e), "via": "Schema"} for e in owners}
+    folders = {e64.hdr(e).get("guid"): {**_folder_brief(e), "via": "Schema"} for e in owners}
+    also: list = []
     candidates: dict = {}
     for governed in await asyncio.gather(*(reader.related(e64.hdr(r).get("guid"), "GovernedBy") for r in rules)):
         for e in governed:
@@ -596,9 +604,11 @@ async def _layout_use(reader: _Reader, schema_guid: str) -> dict:
     resolved = await asyncio.gather(*(_effective_layout(reader, g) for g in candidates))
     for (guid, el), (layout_guid, via) in zip(candidates.items(), resolved):
         if layout_guid == schema_guid:
-            folders[guid] = {**_brief(el), "via": via}
+            folders[guid] = {**_folder_brief(el), "via": via}
+        else:
+            also.append(_folder_brief(el))
     return {"rules": [rule_view(r) for r in rules], "private": bool(owners), "shared": bool(rules),
-            "folders": sorted(folders.values(), key=lambda f: (f["displayName"] or "").lower())}
+            "folders": sorted(folders.values(), key=lambda f: (f["displayName"] or "").lower()), "alsoLinked": also}
 
 
 def _viewer(request: Request) -> str:
@@ -624,18 +634,21 @@ async def _cached_use(reader: _Reader, key: tuple, guid: str, fresh: bool = Fals
 
 def _use_fields(use: Optional[dict], read_at: Optional[float] = None, remembered: bool = False) -> dict:
     """The list row's use fields. None (the links could not be read) is `useRead: False` and unknown counts, never 0.
-    `useReadAt` (epoch seconds) and `useRemembered` say when the counts were read and whether an earlier request did."""
+    `useReadAt` (epoch seconds) and `useRemembered` say when the counts were read and whether an earlier request did.
+    `folders` (name, GUID, path) are what this viewer was shown: the memory is per viewer. None when not read."""
     if use is None:
         return {"useRead": False, "private": None, "shared": None, "ruleCount": None, "enforcementMode": None,
-                "folderCount": None}
+                "folderCount": None, "folders": None, "alsoLinked": None}
+    named = lambda fs: [{k: f[k] for k in ("guid", "displayName", "path")} for f in fs]  # noqa: E731
     return {"useRead": True, "private": use["private"], "shared": use["shared"], "ruleCount": len(use["rules"]),
             "enforcementMode": use["rules"][0]["enforcementMode"] if use["rules"] else None,
-            "folderCount": len(use["folders"]), "useReadAt": read_at, "useRemembered": remembered}
+            "folderCount": len(use["folders"]), "folders": named(use["folders"]),
+            "alsoLinked": named(use["alsoLinked"]), "useReadAt": read_at, "useRemembered": remembered}
 
 
 # A row whose use is still being read: `useRead` is null, so the page says "counting", not "0 folders".
 _USE_LOADING = {"useRead": None, "private": None, "shared": None, "ruleCount": None, "enforcementMode": None,
-                "folderCount": None}
+                "folderCount": None, "folders": None, "alsoLinked": None}
 
 
 # ── Routes ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -797,7 +810,7 @@ async def get_folder_layout(guid: str, url: Optional[str] = Query(None), server:
             rule = layout["rule"]
             mode = str(rule.get("enforcementMode") or "").lower()
             rule = {**rule, "enforcementMode": mode}
-        return {"state": "read", "folder": _brief(folder),
+        return {"state": "read", "folder": _folder_brief(folder),
                 "layout": None if layout is None else {
                     **(layout.get("schemaType") or {}), "rule": rule,
                     "binding": [b.get("via") for b in layout.get("binding") or []]},
