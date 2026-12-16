@@ -35,3 +35,9 @@ a page generated from the profiles themselves.
   the recognizer's candidate-copies report, then split each group by file size into equivalent and divergent copies (a notebook step); the
   versions are the known miss. The generator, `copies_gen.py`, sits beside the notebook, and `tests/` holds only its tests. Runs locally with
   Python and PyYAML only; the Egeria and content-hash steps are not wired up yet.
+- [08 One store, many layouts](08%20one-store-many-layouts.ipynb): is a shared store in order, and whose study needs attention? Generate a
+  store with two parameter sweeps and one imaging study, give the store a layout of its own (`research-store-template.txt`) and each study its
+  own, and check them together: the store passes while one sweep has three faults, and a fourth that only the full profile can see. That part
+  runs locally. A second, **trial** part records the three layouts, advisory rules and folder links in an Egeria 6.4 platform and has one survey
+  check all four folders, after first showing that a missing link leaves a study out with no error. It writes elements named `trial-nb08-...`;
+  without an Egeria password those cells do nothing. It needs pyegeria 6.3.13, newer than the other notebooks here.
