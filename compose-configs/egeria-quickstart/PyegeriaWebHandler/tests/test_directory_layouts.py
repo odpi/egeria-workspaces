@@ -606,12 +606,14 @@ def test_back_reaches_this_tab_from_anywhere():
     there = {"section": "data-assets", "tab": "directory-layouts"}
     origin = {"section": "data-assets", "tab": "data-stores", "guid": "g"}
     for state in ({"dl": {"folder": "f"}}, {"dl": {}}):
-        for tab in ("", "data-sets"):                             # Home, or another sub-tab
-            assert run_js(f"dlPlaceInHistory({json.dumps(state)}, {json.dumps(tab)}, null)") == there
-        assert run_js(f"dlPlaceInHistory({json.dumps(state)}, 'directory-layouts', null)") is None
+        for on_screen in ("undefined", "false"):
+            assert run_js(f"dlPlaceInHistory({json.dumps(state)}, {on_screen}, null)") == there
+        assert run_js(f"dlPlaceInHistory({json.dumps(state)}, true, null)") is None
+        # Back from a View goes to where the View was made, also when that entry was first made in this tab.
+        assert run_js(f"dlPlaceInHistory({json.dumps(state)}, false, {json.dumps(origin)})") == origin
     for state in (None, {}, {"egeriaCatalogDepth": 1}):
-        assert run_js(f"dlPlaceInHistory({json.dumps(state)}, '', null)") is None
-        assert run_js(f"dlPlaceInHistory({json.dumps(state)}, '', {json.dumps(origin)})") == origin
+        assert run_js(f"dlPlaceInHistory({json.dumps(state)}, false, null)") is None
+        assert run_js(f"dlPlaceInHistory({json.dumps(state)}, false, {json.dumps(origin)})") == origin
 
 
 def test_the_folder_list_says_when_it_is_incomplete():
@@ -702,7 +704,7 @@ def test_links_and_back_are_wired_in_both_stacks(base):
     deep = html[html.index("var folderLayout ="):]
     assert deep.index("history.replaceState(") < deep.index("setNavTarget({ guid: guid")
     assert "history.go(-1 - (history.state.dlSteps || 0));" in html
-    assert "var place = dlPlaceInHistory(ev.state, window.__egeriaNavTab, r.restore);" in html
+    assert "var place = dlPlaceInHistory(ev.state, window.__egeriaDirectoryLayoutsOnScreen, r.restore);" in html
     if "setUnresolvedNav(" in html:                              # calling it without declaring it breaks Back
         assert "setUnresolvedNav = " in html
 

@@ -243,11 +243,12 @@ function dlIsFolderResultLink(search, tab) {
   return tab === 'data-stores' && new URLSearchParams(search || '').get('view') === 'folder-layout';
 }
 
-// Where the browser's Back or Forward leads, for tech-catalog.html: to this tab when the history entry was made in it (the
-// tab then shows what that entry had open), else to `restore`, the place a View came from. null: nothing to change.
-function dlPlaceInHistory(state, openTab, restore) {
-  if (!state || !state.dl) return restore || null;
-  return openTab === 'directory-layouts' ? null : { section: 'data-assets', tab: 'directory-layouts' };
+// Where the browser's Back or Forward leads, for tech-catalog.html: to `restore`, the place a View came from, when there is
+// one; else to this tab when the history entry was made in it and the tab is not on screen (it then shows what that entry
+// had open). null: nothing to change.
+function dlPlaceInHistory(state, onScreen, restore) {
+  if (restore) return restore;
+  return state && state.dl && !onScreen ? { section: 'data-assets', tab: 'directory-layouts' } : null;
 }
 
 // The address of what is open: a folder's result here (`view` tells it from the folder's own page), or a layout.
@@ -706,8 +707,10 @@ function DirectoryLayoutsView({ creds, navTarget, onNavigate, resolveNav }) {
   React.useEffect(function() {
     function onPop(ev) { show(ev.state && ev.state.dl); }
     window.addEventListener('popstate', onPop);
+    window.__egeriaDirectoryLayoutsOnScreen = true;             // __egeriaNavTab keeps its value in sections without tabs
     return function() {
       window.removeEventListener('popstate', onPop);
+      window.__egeriaDirectoryLayoutsOnScreen = false;
       // Leaving the tab: the address must not go on naming what was open here.
       var st = Object.assign({}, history.state);
       delete st.dl;

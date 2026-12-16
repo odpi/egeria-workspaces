@@ -4006,7 +4006,7 @@ function App() {
       var d = (ev.state && ev.state.egeriaCatalogDepth) || 0;
       var r = CatalogBack.popTo(backRef.current, d);
       if (r.restore) { setBackStack(r.stack); setShowBack(true); }
-      var place = dlPlaceInHistory(ev.state, window.__egeriaNavTab, r.restore);
+      var place = dlPlaceInHistory(ev.state, window.__egeriaDirectoryLayoutsOnScreen, r.restore);
       if (place) restoreOrigin(place);
     }
     window.addEventListener('popstate', onPop);
