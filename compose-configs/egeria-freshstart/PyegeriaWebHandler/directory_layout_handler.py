@@ -484,8 +484,7 @@ def build_findings(layout_qn: Optional[str], conformance: list, violations: list
         latest_key = r["key"]
         latest_item = (a, data, views(a))
         out["status"] = "checked"
-        placed = {c[1].get("guid") for c in ordered}
-        unplaced = sum(1 for a2, _, _ in current if a2.get("guid") not in placed)
+        unplaced = sum(1 for _, _, reps in current if not any(e64_time(r["date"]) is not None for r in reps))
         if unplaced:
             out["notes"].append(f"{unplaced} other result(s) have no readable, dated survey report, "
                                 "so they can't be placed in time.")
@@ -557,7 +556,8 @@ def _result_key(annotation: dict) -> Optional[tuple]:
 def build_folder_findings(standards: list, conformance: list, violations: list, reports: dict) -> dict:
     """{sections, earlierLayouts, proposed, notes}: one section per layout standard of the folder, each with its own
     findings. A result belongs to the standard with its layout; where several rules share that layout, to the one with
-    its rule as well. Results of no current standard are `earlierLayouts`."""
+    its rule as well. A result its layout was given under another rule (renamed, or since removed) is used only when there
+    is none under the standard's own rule. Results of no current standard are `earlierLayouts`."""
     def owner(key):
         same = [i for i, st in enumerate(standards) if st["qualifiedName"] == key[0]]
         if len(same) > 1:
@@ -581,6 +581,11 @@ def build_folder_findings(standards: list, conformance: list, violations: list, 
     for a in violations:
         i = owner(_result_key(a) or ("", ""))
         (left_violations if i is None else parts[i][1]).append(a)
+    for i, st in enumerate(standards):
+        rule = (st["rule"] or {}).get("qualifiedName") or ""
+        own = [a for a in parts[i][0] if _result_key(a)[1] == rule]
+        if own:
+            parts[i] = (own, [a for a in parts[i][1] if _result_key(a)[1] == rule])
 
     sections = []
     for st, (mine, actions) in zip(standards, parts):

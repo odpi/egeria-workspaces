@@ -623,12 +623,12 @@ def test_the_folder_list_says_when_it_is_incomplete():
     assert run_js(f"dlFoldersIncomplete({json.dumps(LAYOUTS[:2])}, false)") == []
 
 
-def section(count, status="checked", **kw):
-    return {"guid": "L", "displayName": "L", "findings": {"status": status, "latest": {"violationCount": count}}, **kw}
+def section(count, status="checked", guid="L", **kw):
+    return {"guid": guid, "displayName": guid, "findings": {"status": status, "latest": {"violationCount": count}}, **kw}
 
 
 def checked(*counts):
-    return {"state": "read", "layouts": [section(c) for c in counts]}
+    return {"state": "read", "layouts": [section(c, guid=f"L{i}") for i, c in enumerate(counts)]}
 
 
 def unchecked(status):
@@ -1159,6 +1159,43 @@ def test_two_rules_with_one_layout_keep_their_results_apart():
 def test_a_result_for_a_renamed_rule_still_belongs_to_its_layout():
     f = dlh.build_folder_findings([standard(LAYOUT_QN, "renamed")], [CONF], [], linked([CONF], R1))
     assert f["sections"][0]["findings"]["status"] == "checked" and f["earlierLayouts"] == []
+
+
+def test_a_removed_rules_result_is_not_shown_for_the_rule_that_remains():
+    """One survey checked the layout under two rules, and one rule has since been taken off the folder."""
+    removed = changed(CONF, "conf-removed", rule="removed", enforcementMode="enforced")
+    mine = changed(CONF, "conf-mine", enforcementMode="advisory")
+    actions = [copy.deepcopy(v) for v in VIOLATIONS]
+    for a in actions:
+        a["properties"]["ruleViolated"] = "removed"
+    for order in ([removed, mine], [mine, removed]):
+        f = dlh.build_folder_findings([standard(LAYOUT_QN, RULE_QN)], order, actions, linked([*order, *actions], R1))
+        got = f["sections"][0]["findings"]
+        assert (got["latest"]["rule"], got["latest"]["enforcementMode"]) == (RULE_QN, "advisory")
+        assert not any(v["action"] for v in got["violations"]) and got["notes"] == [] and got["resolved"] == []
+
+
+def test_two_results_in_one_dated_report_are_not_called_undated():
+    f = dlh.build_findings(LAYOUT_QN, [CONF, changed(CONF, "conf-b", rule="b")], [], linked([CONF, {"guid": "conf-b"}], R1))
+    assert f["status"] == "checked" and f["notes"] == []
+    f = dlh.build_findings(LAYOUT_QN, [CONF, changed(CONF, "conf-b", rule="b")], [], linked([CONF], R1))
+    assert "1 other result(s) have no readable, dated survey report" in f["notes"][0]
+
+
+def test_a_layout_used_by_two_rules_counts_its_problems_once():
+    def under(rule, count, when):
+        return {"guid": "L", "displayName": "Landing", "via": "GovernedBy", "rule": {"displayName": rule, "qualifiedName": rule}, "notCheckedBy": None,
+                "findings": {"status": "checked", "notes": [], "violations": [], "history": [], "resolved": [], "violationsKnown": True, "latest": {
+                    "violationCount": count, "lastConfirmed": when, "conformingCount": None, "checkedCount": None, "violationsListed": True}}}
+    two = [under("Rule A", 2, "2026-12-16T10:00:00Z"), under("Rule B", 2, "2026-12-16T10:00:00Z")]
+    words = lambda layouts: run_js(f"dlProblemState({json.dumps({'state': 'read', 'layouts': layouts})}).words")  # noqa: E731
+    assert words(two) == "2 problems"
+    assert words([two[0], under("Rule B", 1, "2026-12-17T10:00:00Z")]) == "1 problem"       # as it was last checked
+    assert words([section(None, "not-checked"), two[0]]) == "2 problems"
+    assert words([*two, section(1, guid="M")]) == "3 problems in 2 layouts"
+    text = card_text(layouts=two)
+    assert "This folder follows one layout under 2 rules, with a result for each." in text
+    assert "Landing · Rule A" in text and "Landing · Rule B" in text
 
 
 def test_a_layout_the_folder_no_longer_has_is_an_earlier_one():

@@ -256,12 +256,26 @@ function dlSectionState(section) {
   return typeof n === 'number' ? { count: n, words: n + (n === 1 ? ' problem' : ' problems') } : { count: null, words: 'problems not recorded' };
 }
 
+// A folder's sections by layout: [[section, ...], ...]. Two rules may use one layout, each with a section.
+function dlByLayout(sections) {
+  var by = {}, out = [];
+  (sections || []).forEach(function(x) {
+    if (!by[x.guid]) out.push(by[x.guid] = []);
+    by[x.guid].push(x);
+  });
+  return out;
+}
+
 // A folder's problem count, from its own result: undefined while it is being read. With several layouts it is all of their
-// problems, and says when some of them have no count.
+// problems, and says when some of them have no count. A layout used by two rules counts once, as it was last checked.
 function dlProblemState(r) {
   if (r === undefined) return { kind: 'counting', count: null, partial: false, words: 'counting…' };
   if (!r || r.state !== 'read') return { kind: 'unknown', count: null, partial: false, words: 'problems not read' };
-  var all = (r.layouts || []).map(dlSectionState), known = all.filter(function(x) { return x.count !== null; });
+  var when = function(x) { return Date.parse((x.findings.latest || {}).lastConfirmed) || 0; };
+  var all = dlByLayout(r.layouts).map(function(same) {
+    var counted = same.filter(function(x) { return dlSectionState(x).count !== null; }).sort(function(a, b) { return when(b) - when(a); });
+    return dlSectionState(counted[0] || same[0]);
+  }), known = all.filter(function(x) { return x.count !== null; });
   if (!known.length) return { kind: 'unknown', count: null, partial: false, words: (all[0] || { words: 'not yet checked' }).words };
   var n = known.reduce(function(t, x) { return t + x.count; }, 0), missing = all.length - known.length;
   var words = (n ? n + (n === 1 ? ' problem' : ' problems') : 'no problems') +
@@ -593,7 +607,7 @@ function _dlFold(open, toggle, title, body) {
     open && body);
 }
 
-// How a folder follows one of its layouts. `titled`: one of several, so each starts with the layout's name. `children` (for a
+// How a folder follows one of its layouts. `titled`: one of several, so each starts with this title. `children` (for a
 // folder with one layout) go between its result and its history; `earlier` are results against layouts it no longer has.
 function _DlLayoutResult({ section, titled, nav, children, earlier }) {
   var _o = React.useState(''), openRow = _o[0], setOpenRow = _o[1];
@@ -603,7 +617,7 @@ function _DlLayoutResult({ section, titled, nav, children, earlier }) {
   var status = dlFindingsStatusText(f.status), notBy = dlNotCheckedByText(section);
   return React.createElement('div', { 'data-dl-section': section.guid, style: titled ? { marginBottom: 22 } : undefined },
     titled && React.createElement('div', { style: { fontSize: 14, fontWeight: 700, marginTop: 14, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
-      name, _dlBadge(dlSectionState(section).words, dlSectionState(section).count ? '#fbbf24' : null),
+      titled, _dlBadge(dlSectionState(section).words, dlSectionState(section).count ? '#fbbf24' : null),
       _dlViewButton({ guid: section.guid, typeName: 'DirectorySchemaType', displayName: name }, nav)),
     React.createElement('div', { 'data-dl-follows': '', style: { padding: '6px 0', fontSize: 12 } },
       'Follows ', React.createElement('strong', null, name), '. ' + dlModeSentence(dlSectionMode(section), !!rule),
@@ -666,7 +680,11 @@ function FolderLayoutCard({ folderGuid, creds, embedded, onNavigate, resolveNav,
     React.createElement('button', { onClick: function() { setAttempt(attempt + 1); } }, '↻ Try again'));
   var d = s.data;
   if (d.state !== 'read') return _dlNote(d.words, '#fbbf24');
-  var layouts = d.layouts, only = layouts.length === 1 ? layouts[0] : null;
+  var layouts = d.layouts, only = layouts.length === 1 ? layouts[0] : null, distinct = dlByLayout(layouts);
+  function titleOf(x) {
+    var shared = layouts.filter(function(y) { return y.guid === x.guid; }).length > 1;
+    return (x.displayName || x.qualifiedName) + (shared ? ' · ' + (x.rule ? x.rule.displayName || x.rule.qualifiedName : 'no rule') : '');
+  }
   var about = React.createElement(React.Fragment, null,
     (d.notes || []).map(function(n) { return React.createElement(React.Fragment, { key: n }, _dlNote(n, '#fbbf24')); }),
     d.proposed && React.createElement('div', null,
@@ -687,13 +705,14 @@ function FolderLayoutCard({ folderGuid, creds, embedded, onNavigate, resolveNav,
     embedded && only && only.guid && React.createElement('div', { style: { display: 'flex', justifyContent: 'flex-end' } },
       _dlViewButton({ guid: only.guid, typeName: 'DirectorySchemaType', displayName: only.displayName || only.qualifiedName }, nav)),
     !layouts.length && _dlNote('This folder follows no directory layout.'),
-    layouts.length > 1 && _dlNote('This folder follows ' + layouts.length + ' layouts, and is checked against each.', 'var(--text)'),
+    layouts.length > 1 && _dlNote(distinct.length > 1 ? 'This folder follows ' + distinct.length + ' layouts, and is checked against each.'
+      : 'This folder follows one layout under ' + layouts.length + ' rules, with a result for each.', 'var(--text)'),
     (d.rulesWithoutLayout || []).map(function(r) {
       return React.createElement(React.Fragment, { key: r.guid }, _dlNote('The rule ' + r.displayName + ' also governs this folder, but has no layout, so it checks nothing.', '#fbbf24'));
     }),
     only ? React.createElement(_DlLayoutResult, { section: only, nav: nav, earlier: d.earlierLayouts }, about)
       : layouts.map(function(x) {
-          return React.createElement(_DlLayoutResult, { key: x.guid + '|' + ((x.rule || {}).guid || ''), section: x, titled: true, nav: nav });
+          return React.createElement(_DlLayoutResult, { key: x.guid + '|' + ((x.rule || {}).guid || ''), section: x, titled: titleOf(x), nav: nav });
         }),
     !only && about,
     !only && d.earlierLayouts.length > 0 && _dlFold(showEarlier, function() { setShowEarlier(!showEarlier); }, 'Earlier layouts', _dlEarlierLayouts(d.earlierLayouts)),
@@ -921,6 +940,7 @@ function DirectoryLayoutsView({ creds, navTarget, onNavigate, resolveNav }) {
   }, [selected || '', openName]);
   var q = filter.trim().toLowerCase();
   var foundFolders = dlShownNodes(tree, q, false, problems).filter(function(n) { return !n.dim; }).map(function(n) { return n.row; });
+  var narrowed = !!q || onlyProblems;                  // a closed row must not hide a match, so nothing is closed then
   var shownFolders = dlShownNodes(tree, q, onlyProblems, problems);
   function placeOf(guid) {
     var node = tree.filter(function(n) { return n.row.guid === guid; })[0];
@@ -965,7 +985,7 @@ function DirectoryLayoutsView({ creds, navTarget, onNavigate, resolveNav }) {
           return React.createElement('div', { key: w, style: { padding: '0 10px' } }, _dlNote(w, '#fbbf24'));
         }),
         !isFolders && data && data.capped && _dlNote('Showing the first ' + items.length + ': the list is incomplete.', '#fbbf24'),
-        isFolders ? dlOpenNodes(shownFolders, closed).map(function(n, i, all) {
+        isFolders ? dlOpenNodes(shownFolders, narrowed ? {} : closed).map(function(n, i, all) {
             var f = n.row, p = dlProblemState(problems[f.guid]), below = dlBelowState(n.below, problems, readingFolders);
             // The folders in between, which follow no layout: named once above those they hold.
             var j = i - 1, path = n.between.join('/');
@@ -976,7 +996,7 @@ function DirectoryLayoutsView({ creds, navTarget, onNavigate, resolveNav }) {
               _dlListRow(f.guid, selected, function() { go({ folder: f.guid, name: f.displayName }); }, f.displayName,
                 [f.path, dlFolderLayoutsText(f, problems[f.guid]), { text: p.words + (below ? ' (' + below.words + ')' : ''), color: p.count || (below && below.count) ? '#fbbf24' : null },
                   dlByPathText(n)],
-                { depth: n.depth, dim: n.dim, toggle: !n.below.length ? null : { open: !closed[f.guid], flip: function() {
+                { depth: n.depth, dim: n.dim, toggle: !n.below.length || narrowed ? null : { open: !closed[f.guid], flip: function() {
                   setClosed(function(c) { var m = Object.assign({}, c); if (m[f.guid]) delete m[f.guid]; else m[f.guid] = true; return m; });
                 } } }));
           })
