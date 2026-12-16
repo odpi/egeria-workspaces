@@ -173,8 +173,9 @@ class Fake:
     def get_element_by_guid(self, action):
         return {"properties": {"activityStatus": "COMPLETED"}}
 
-    def get_layout_conformance(self, folder, page_size):
-        return [{"guid": g, "properties": p} for g, (_, about, p) in self.reports.items() if about == folder]
+    def get_layout_conformance(self, folder, start_from, page_size):
+        found = [{"guid": g, "properties": p} for g, (_, about, p) in self.reports.items() if about == folder]
+        return found[start_from:start_from + page_size]
 
     def get_path_violations(self, survey_report_guid, page_size):
         return []
@@ -196,6 +197,17 @@ def test_a_missing_link_leaves_a_study_out_and_a_second_run_adds_nothing(monkeyp
     writes = len(fake.writes)
     names, out = run(monkeypatch, shared=tmp_path, egeria=fake)
     assert len(fake.writes) == writes and "linked by an earlier run" in out and all(names["first"].values())
+
+
+def test_every_page_of_results_is_read():
+    class Pages:
+        def get_layout_conformance(self, folder, start_from, page_size):
+            return {0: ["a"] * 99, 100: [], 200: ["newest"]}.get(start_from, [])
+
+    egeria = type("E", (), {"discovery": Pages()})
+    assert le._conformance(egeria, "f")[-1] == "newest", "a short or an empty page is not the end"
+    with pytest.raises(RuntimeError, match="partial"):
+        le._conformance(egeria, "f", most=3)
 
 
 def test_a_folder_with_another_parent_is_left_alone():

@@ -252,10 +252,23 @@ def ensure_link(egeria, outer_guid, inner_guid, what, say=print):
         raise RuntimeError(f"{what}: expected one parent folder, {outer_guid}; Egeria has {found}")
 
 
+def _conformance(egeria, folder_guid, page_size=100, most=200):
+    """Every layout result of a folder. A page can be short, or empty, before the end, because Egeria leaves out what you may not see after
+    it has cut the page; two empty pages in a row are the end."""
+    found, empty = [], 0
+    for page in range(most):
+        got = egeria.discovery.get_layout_conformance(folder_guid, start_from=page * page_size, page_size=page_size) or []
+        found += got
+        empty = 0 if got else empty + 1
+        if empty == 2:
+            return found
+    raise RuntimeError(f"the folder's layout results did not end after {most} pages; not using a partial list")
+
+
 def _reports(egeria, folder_guid, layout_qn=LAYOUT_QN):
     """{report guid: annotation} for this folder's conformance results against the layout."""
     out = {}
-    for annotation in egeria.discovery.get_layout_conformance(folder_guid, page_size=100) or []:
+    for annotation in _conformance(egeria, folder_guid):
         properties = annotation.get("properties") or {}
         if properties.get("annotationType") != CONFORMANCE or layout_qn not in (properties.get("jsonProperties") or ""):
             continue
