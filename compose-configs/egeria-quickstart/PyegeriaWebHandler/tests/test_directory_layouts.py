@@ -258,8 +258,10 @@ def platform(monkeypatch):
 @pytest.fixture(autouse=True)
 def _empty_use_cache():
     dlh._use_cache.clear()
+    dlh._parent_cache.clear()
     yield
     dlh._use_cache.clear()
+    dlh._parent_cache.clear()
 
 
 @pytest.fixture
@@ -310,9 +312,9 @@ def test_use_is_remembered_briefly_and_fresh_reads_again(platform, api, monkeypa
     reads = []
     real = dlh._layout_use
 
-    async def counting(reader, guid):
+    async def counting(reader, guid, *scope):
         reads.append(guid)
-        return await real(reader, guid)
+        return await real(reader, guid, *scope)
     monkeypatch.setattr(dlh, "_layout_use", counting)
     api.get(LIST); api.get(f"{LIST}/{SCHEMA_GUID}"); api.get(f"{LIST}/{SCHEMA_GUID}/use")
     assert len(reads) == 1, "the list, the layout page and its use share one read"
@@ -328,7 +330,7 @@ def test_the_forlineage_toggle_never_shares_remembered_counts(monkeypatch):
     from egeria_auth import lineage_scope
     seen = []
 
-    async def layout_use(reader, guid):
+    async def layout_use(reader, guid, *scope):
         on = dlh.lineage_key() == "|fl"
         seen.append(on)
         return {"rules": [], "private": True, "shared": False,
@@ -384,9 +386,9 @@ def test_use_is_remembered_per_viewer(platform, api, monkeypatch):
     reads = []
     real = dlh._layout_use
 
-    async def counting(reader, guid):
+    async def counting(reader, guid, *scope):
         reads.append(guid)
-        return await real(reader, guid)
+        return await real(reader, guid, *scope)
     monkeypatch.setattr(dlh, "_layout_use", counting)
     api.get(LIST, headers={"X-Egeria-Token": "a"}); api.get(LIST, headers={"X-Egeria-Token": "b"})
     api.get(LIST, headers={"X-Egeria-Token": "a"})
@@ -412,11 +414,6 @@ def test_list_private_layout(platform, api):
     platform.related = {(guid, "Schema"): [el("data-folder", "DataFolder", ["FileFolder"])]}
     row = api.get(LIST).json()["items"][0]
     assert (row["private"], row["shared"], row["ruleCount"], row["folderCount"]) == (True, False, 0, 1)
-
-
-def test_folder_with_its_own_layout_is_not_counted_under_the_rules(platform, api):
-    platform.related[(FOLDER_GUID, "Schema")] = [el("own", "DirectorySchemaType")]
-    assert api.get(LIST).json()["items"][0]["folderCount"] == 0
 
 
 def test_list_unread_links_are_not_zero(platform, api):
@@ -473,8 +470,10 @@ def test_folder_card(platform, api):
     for a in [CONF, *VIOLATIONS]:
         platform.related[(a["guid"], "ReportedAnnotation")] = [REPORT]
     d = api.get(CARD).json()
-    assert d["layout"]["binding"] == ["GovernedBy"] and d["layout"]["rule"]["enforcementMode"] == "enforced"
-    assert d["findings"]["latest"]["score"] == 66 and len(d["findings"]["violations"]) == 3
+    [x] = d["layouts"]
+    assert x["via"] == "GovernedBy" and x["rule"]["enforcementMode"] == "enforced" and x["qualifiedName"] == LAYOUT_QN
+    assert x["findings"]["latest"]["score"] == 66 and len(x["findings"]["violations"]) == 3
+    assert x["notCheckedBy"] is None and d["earlierLayouts"] == [] and d["rulesWithoutLayout"] == []
 
 
 def test_annotation_merged_away_while_reading_is_dropped(platform, api):
@@ -496,7 +495,7 @@ def test_annotation_merged_away_while_reading_is_dropped(platform, api):
         d = api.get(CARD).json()
     finally:
         dlh._all_pages = original
-    assert d["findings"]["status"] == "checked" and d["findings"]["notes"] == []
+    assert d["layouts"][0]["findings"]["status"] == "checked" and d["layouts"][0]["findings"]["notes"] == []
 
 
 def test_routes_take_no_user_or_password():
@@ -551,41 +550,41 @@ def test_the_use_route_names_the_folders_and_their_paths(platform, api):
                                                    el("f2", "FileFolder", displayName="No path")]
     platform.related[("f1", "GovernedBy")] = platform.related[("f2", "GovernedBy")] = [RULE_EL]
     row = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
-    assert row["folders"] == [{"guid": "f2", "displayName": "No path", "path": ""},
-                              {"guid": "f1", "displayName": "Sweep", "path": "/data/sweep"}]
-    assert row["folderCount"] == 2 and row["alsoLinked"] == []
+    assert row["folders"] == [{"guid": "f2", "displayName": "No path", "path": "", "parents": [], "parentsRead": True},
+                              {"guid": "f1", "displayName": "Sweep", "path": "/data/sweep", "parents": [], "parentsRead": True}]
+    assert row["folderCount"] == 2
 
 
-def test_a_folder_checked_against_another_layout_is_named_apart(platform, api):
+def test_a_folder_with_a_layout_of_its_own_is_still_checked_against_the_rules_one(platform, api):
     platform.related[(FOLDER_GUID, "Schema")] = [el("own", "DirectorySchemaType")]
     row = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
-    assert row["folders"] == [] and [f["guid"] for f in row["alsoLinked"]] == [FOLDER_GUID]
+    assert [f["guid"] for f in row["folders"]] == [FOLDER_GUID]
 
 
 def test_folders_not_read_are_not_an_empty_list(platform, api):
     platform.fail_related = True
     row = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
-    assert row["folders"] is None and row["alsoLinked"] is None
+    assert row["folders"] is None
 
 
-LAYOUTS = [{"guid": "a", "displayName": "A layout", "ruleCount": 1, "enforcementMode": "advisory", "useRead": True, "alsoLinked": [],
+LAYOUTS = [{"guid": "a", "displayName": "A layout", "ruleCount": 1, "enforcementMode": "advisory", "useRead": True,
             "folders": [{"guid": "1", "displayName": "zeta", "path": "/z"}, {"guid": "2", "displayName": "Alpha", "path": ""}]},
-           {"guid": "b", "displayName": "B layout", "ruleCount": 0, "enforcementMode": None, "useRead": True, "folders": [],
-            "alsoLinked": [{"guid": "1", "displayName": "zeta", "path": "/z"}]},
-           {"displayName": "C layout", "useRead": False, "folders": None, "alsoLinked": None},
+           {"guid": "b", "displayName": "B layout", "ruleCount": 0, "enforcementMode": None, "useRead": True,
+            "folders": [{"guid": "1", "displayName": "zeta", "path": "/z"}]},
+           {"displayName": "C layout", "useRead": False, "folders": None},
            {"displayName": "D layout", "useRead": None}]
 
 
-def test_a_folder_has_one_row_naming_every_layout_it_is_linked_to():
+def test_a_folder_has_one_row_naming_every_layout_it_has():
     rows = run_js(f"dlFolderRows({json.dumps(LAYOUTS)})")
     assert [r["displayName"] for r in rows] == ["Alpha", "zeta"]
     assert run_js(f"dlFolderRows({json.dumps(LAYOUTS)}).map(function(r) {{ return dlFolderLayoutsText(r); }})") == [
-        "A layout", "A layout · also linked to B layout"]        # no mode before the folder's own answer is read
+        "A layout", "A layout · B layout"]        # no mode before the folder's own answer is read
 
 
 def answer(layout="a", rule=None, latest=None):
-    return {"state": "read", "findings": {"status": "checked" if latest else "not-checked", "latest": latest},
-            "layout": {"guid": layout, "displayName": "A layout", "rule": rule}}
+    return {"state": "read", "layouts": [{"guid": layout, "displayName": "A layout", "rule": rule, "findings": {
+        "status": "checked" if latest else "not-checked", "latest": latest}}]}
 
 
 @pytest.mark.parametrize("got, text", [
@@ -598,7 +597,7 @@ def answer(layout="a", rule=None, latest=None):
     (answer(layout="other", rule={"enforcementMode": "enforced"}), "A layout")],
     ids=["not-read", "absent", "advisory", "enforced", "as-checked", "not-recorded", "direct", "other-layout"])
 def test_a_folders_mode_is_its_own_never_the_layouts_first_rule(got, text):
-    row = {"applied": [{"guid": "a", "displayName": "A layout"}], "also": []}
+    row = {"applied": [{"guid": "a", "displayName": "A layout"}]}
     assert run_js(f"dlFolderLayoutsText({json.dumps(row)}, {json.dumps(got)})") == text
 
 
@@ -624,21 +623,33 @@ def test_the_folder_list_says_when_it_is_incomplete():
     assert run_js(f"dlFoldersIncomplete({json.dumps(LAYOUTS[:2])}, false)") == []
 
 
-def checked(count):
-    return {"state": "read", "findings": {"status": "checked", "latest": {"violationCount": count}}}
+def section(count, status="checked", **kw):
+    return {"guid": "L", "displayName": "L", "findings": {"status": status, "latest": {"violationCount": count}}, **kw}
+
+
+def checked(*counts):
+    return {"state": "read", "layouts": [section(c) for c in counts]}
+
+
+def unchecked(status):
+    return {"state": "read", "layouts": [section(None, status)]}
 
 
 @pytest.mark.parametrize("answer, kind, words", [
     ("undefined", "counting", "counting…"),
     (None, "unknown", "problems not read"),
     ({"state": "not-available"}, "unknown", "problems not read"),
-    ({"state": "read", "findings": {"status": "not-checked"}}, "unknown", "not yet checked"),
-    ({"state": "read", "findings": {"status": "not-known", "latest": None}}, "unknown", "latest result not known"),
+    (unchecked("not-checked"), "unknown", "not yet checked"),
+    (unchecked("order-not-known"), "unknown", "latest result not known"),
     (checked(None), "unknown", "problems not recorded"),
-    (checked(0), "none", "no problems"), (checked(1), "problems", "1 problem"), (checked(3), "problems", "3 problems")])
+    (checked(0), "none", "no problems"), (checked(1), "problems", "1 problem"), (checked(3), "problems", "3 problems"),
+    (checked(2, 1), "problems", "3 problems in 2 layouts"), (checked(0, 0), "none", "no problems in 2 layouts"),
+    (checked(2, None), "problems", "2 problems in 1 of 2 layouts; the other has no count"),
+    (checked(0, None), "unknown", "no problems in 1 of 2 layouts; the other has no count")])
 def test_a_problem_count_is_shown_only_when_measured(answer, kind, words):
     arg = answer if answer == "undefined" else json.dumps(answer)
-    assert run_js(f"dlProblemState({arg})") == {"kind": kind, "words": words}
+    got = run_js(f"dlProblemState({arg})")
+    assert (got["kind"], got["words"]) == (kind, words)
 
 
 def test_only_with_problems_says_what_it_cannot_judge():
@@ -686,7 +697,7 @@ def test_what_the_enforcement_mode_means():
     assert run_js("dlModeSentence('advisory', true)") == "Advisory: problems are reported, and nobody is asked to act."
     assert "request for action" in run_js("dlModeSentence('enforced', true)")
     assert run_js("dlModeSentence('', true)") == "Whether anyone is asked to act is not recorded."
-    assert run_js("dlModeSentence('', false)").startswith("No rule applies to this folder")
+    assert run_js("dlModeSentence('', false)").startswith("No rule applies this layout")
 
 
 def test_a_name_is_the_stored_one_or_the_whole_qualified_name():
@@ -749,17 +760,22 @@ function egeriaFetch(url, creds) {
     assert state == {"loading": False, "data": {"state": "read"} if ok else None, "error": "" if ok else "Sign in"}
 
 
-def card_text(findings):
-    """The folder card's strings, in render order, with React and the fetch stubbed."""
+def card_text(findings=None, layouts=None, place=None, **answer):
+    """The folder card's strings, in render order, with React and the fetch stubbed. `findings`: of a folder with one
+    layout; or give `layouts`."""
     node = shutil.which("node")
     if not node:
         pytest.skip("node is not installed")
     src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
-    data = {"state": "read", "folder": {"displayName": "F"}, "findings": findings,
-            "layout": {"displayName": "L", "binding": ["Schema"], "rule": None}}
+    if layouts is None:
+        layouts = [{"guid": "l", "displayName": "L", "via": "Schema", "rule": None, "findings": findings}]
+    data = {"state": "read", "folder": {"displayName": "F"}, "layouts": layouts, "rulesWithoutLayout": [], "earlierLayouts": [],
+            "proposed": None, "notes": [], **answer}
     stub = """
 var React = { Fragment: 'f', useState: function(v) { return [v, function() {}]; },
-  createElement: function(type, props) { return { children: [].slice.call(arguments, 2) }; } };
+  createElement: function(type, props) {
+    var kids = [].slice.call(arguments, 2);
+    return typeof type === 'function' ? type(Object.assign({}, props, { children: kids })) : { children: kids }; } };
 function makeResizableCols() { return {}; }
 function resizableColgroup() { return null; }
 function colResizeHandle() { return null; }
@@ -771,7 +787,7 @@ var out = [];
   if (typeof n === 'string') out.push(n);
   else if (Array.isArray(n)) n.forEach(walk);
   else if (n && n.children) walk(n.children);
-}})(FolderLayoutCard({{ folderGuid: 'g', creds: null }}));
+}})(FolderLayoutCard({{ folderGuid: 'g', creds: null, place: {json.dumps(place)} }}));
 console.log(JSON.stringify(out));
 """
     out = subprocess.run([node, "-e", stub + src + run], capture_output=True, text=True, check=True)
@@ -783,7 +799,7 @@ def test_unmarked_violations_say_when_current_actions_are_not_known(known):
     latest = {"score": 50, "checkedCount": 2, "conformingCount": 1, "violationCount": 1, "violationsListed": True}
     row = {"violationType": "UNEXPECTED_FILE", "path": "a.txt", "action": None}
     text = card_text({"status": "checked", "latest": latest, "violations": [row], "violationsKnown": known,
-                      "history": [], "resolved": [], "earlierLayouts": [], "notes": [], "proposed": None})
+                      "history": [], "resolved": [], "notes": []})
     warning = [i for i, s in enumerate(text) if "does not mean none were raised" in s]
     assert bool(warning) is (not known)
     if warning:
@@ -796,7 +812,7 @@ def test_the_action_column_shows_when_an_action_was_requested():
     latest = {"score": 50, "checkedCount": 2, "conformingCount": 1, "violationCount": 2, "violationsListed": True}
     rows = [{"violationType": "UNEXPECTED_FILE", "path": p, "action": a} for p, a in (("a.txt", {"guid": "x"}), ("b.txt", None))]
     text = card_text({"status": "checked", "latest": latest, "violations": rows, "violationsKnown": True,
-                      "history": [], "resolved": [], "earlierLayouts": [], "notes": [], "proposed": None})
+                      "history": [], "resolved": [], "notes": []})
     assert "Action" in text and any("action requested" in t for t in text)
     assert not any("No action was requested" in t for t in text)
 
@@ -1019,7 +1035,7 @@ def test_folder_rows_carry_their_type_for_view(platform, api):
     row = api.get(f"{LIST}/{SCHEMA_GUID}").json()["folders"][0]
     assert row["typeName"] == "FileFolder" and row["superTypeNames"] == []
     card = api.get(CARD).json()
-    assert card["folder"]["typeName"] == "FileFolder" and card["layout"]["guid"] == SCHEMA_GUID
+    assert card["folder"]["typeName"] == "FileFolder" and card["layouts"][0]["guid"] == SCHEMA_GUID
 
 
 @pytest.mark.parametrize("base", [MODULE, FRESH], ids=["quickstart", "freshstart"])
@@ -1040,9 +1056,9 @@ def test_the_layout_page_says_when_its_rules_and_folders_were_remembered_and_fre
     reads = []
     real = dlh._layout_use
 
-    async def counting(reader, guid):
+    async def counting(reader, guid, *scope):
         reads.append(guid)
-        return await real(reader, guid)
+        return await real(reader, guid, *scope)
     monkeypatch.setattr(dlh, "_layout_use", counting)
     first = api.get(f"{LIST}/{SCHEMA_GUID}").json()
     second = api.get(f"{LIST}/{SCHEMA_GUID}").json()
@@ -1065,3 +1081,282 @@ def test_the_layout_page_shows_as_of_and_a_refresh_button():
     assert "data-dl-refresh" in src and "'?fresh=true'" in src and "dlRememberedText(d)" in src
     assert "as of" in run_js("dlRememberedText({useRemembered: true, useReadAt: 1796864400})")
     assert run_js("dlRememberedText({useRemembered: false, useReadAt: 1796864400})") == ""
+
+
+# ── Every layout a folder has (odpi/egeria#9507) ─────────────────────────────────────────────────────────
+
+L2_QN, RULE2_QN = "Example::DirectorySchemaType::second::1.0", "Example::LayoutStandardRule::second::1.0"
+L2_EL = el("layout-2", "DirectorySchemaType", qualifiedName=L2_QN, displayName="Second layout")
+RULE2_EL = el("rule-2", "LayoutStandardRule", enforcementMode="advisory", qualifiedName=RULE2_QN)
+
+
+def second(guid="conf-second", **data):
+    return changed(CONF, guid, **{"layoutStandard": L2_QN, "rule": RULE2_QN, "enforcementMode": "advisory",
+                                  "violationCount": 0, "violations": [], **data})
+
+
+def governed(platform, *rules, own=None):
+    platform.related[(FOLDER_GUID, "GovernedBy")] = list(rules)
+    platform.related[("rule-2", "ImplementedBy")] = [L2_EL]
+    if own:
+        platform.related[(FOLDER_GUID, "Schema")] = [own]
+
+
+def names(answer):
+    return [(x["qualifiedName"], (x["rule"] or {}).get("qualifiedName"), x["via"]) for x in answer["layouts"]]
+
+
+OWN = el("own", "DirectorySchemaType", qualifiedName="Example::own")
+RULE_QN = SHARED["rule"]["qualifiedName"]
+
+
+def test_the_layouts_are_in_the_order_egeria_checks_them(platform, api):
+    governed(platform, RULE2_EL, RULE_EL, RULE_EL, own=OWN)          # the same rule may be linked twice
+    assert names(api.get(CARD).json()) == [("Example::own", None, "Schema"), (LAYOUT_QN, RULE_QN, "GovernedBy"),
+                                           (L2_QN, RULE2_QN, "GovernedBy")]
+
+
+def test_a_rule_with_no_layout_uses_the_folders_own_which_is_then_not_listed_again(platform, api):
+    governed(platform, el("bare", "LayoutStandardRule", qualifiedName="Z::bare", enforcementMode="enforced"), own=OWN)
+    d = api.get(CARD).json()
+    assert names(d) == [("Example::own", "Z::bare", "Schema")] and d["rulesWithoutLayout"] == []
+
+
+def test_a_rule_with_no_layout_anywhere_is_named_and_checks_nothing(platform, api):
+    governed(platform, el("bare", "LayoutStandardRule", qualifiedName="Z::bare", displayName="Bare rule"))
+    d = api.get(CARD).json()
+    assert d["layouts"] == [] and [r["displayName"] for r in d["rulesWithoutLayout"]] == ["Bare rule"]
+    assert any("Bare rule" in t and "has no layout" in t for t in card_text(
+        layouts=[], rulesWithoutLayout=d["rulesWithoutLayout"]))
+
+
+def test_each_layout_has_its_own_result_and_neither_is_an_earlier_one(platform, api):
+    governed(platform, RULE_EL, RULE2_EL)
+    platform.conformance, platform.violations = [CONF, second()], VIOLATIONS
+    for a in [CONF, second(), *VIOLATIONS]:
+        platform.related[(a["guid"], "ReportedAnnotation")] = [REPORT]
+    d = api.get(CARD).json()
+    assert [(x["displayName"], x["findings"]["latest"]["violationCount"], len(x["findings"]["violations"])) for x in d["layouts"]] == [
+        (SCHEMA_GUID, 3, 3), ("Second layout", 0, 0)]
+    assert d["earlierLayouts"] == [] and [x["notCheckedBy"] for x in d["layouts"]] == [None, None]
+
+
+def standard(qn, rule=None):
+    return {"guid": qn, "qualifiedName": qn, "displayName": qn, "via": "GovernedBy",
+            "rule": {"qualifiedName": rule} if rule else None}
+
+
+def test_two_rules_with_one_layout_keep_their_results_apart():
+    strict = changed(CONF, "conf-strict", rule="strict", violationCount=1)
+    actions = [copy.deepcopy(VIOLATIONS[0])]
+    actions[0]["properties"]["ruleViolated"] = "strict"
+    f = dlh.build_folder_findings([standard(LAYOUT_QN, RULE_QN), standard(LAYOUT_QN, "strict")], [CONF, strict], actions,
+                                  linked([CONF, strict, *actions], R1))
+    assert [x["findings"]["latest"]["violationCount"] for x in f["sections"]] == [3, 1]
+    assert [sum(1 for v in x["findings"]["violations"] if v["action"]) for x in f["sections"]] == [0, 1]
+
+
+def test_a_result_for_a_renamed_rule_still_belongs_to_its_layout():
+    f = dlh.build_folder_findings([standard(LAYOUT_QN, "renamed")], [CONF], [], linked([CONF], R1))
+    assert f["sections"][0]["findings"]["status"] == "checked" and f["earlierLayouts"] == []
+
+
+def test_a_layout_the_folder_no_longer_has_is_an_earlier_one():
+    f = dlh.build_folder_findings([standard(L2_QN)], [CONF, second()], VIOLATIONS,
+                                  linked([CONF, second(), *VIOLATIONS], R1))
+    assert [e["layoutStandard"] for e in f["earlierLayouts"]] == [LAYOUT_QN]
+    assert f["sections"][0]["findings"]["resolved"] == []
+
+
+def test_a_survey_that_checked_one_layout_says_so_for_the_other():
+    """An Egeria that checks only one layout, or a layout given since the survey."""
+    both = [standard(LAYOUT_QN, RULE_QN), standard(L2_QN, RULE2_QN)]
+    first, other = dlh.build_folder_findings(both, [CONF], [], linked([CONF], R2))["sections"]
+    assert first["notCheckedBy"] is None and other["findings"]["status"] == "not-checked"
+    assert other["notCheckedBy"] == {"date": R2["properties"]["completionTime"], "layout": LAYOUT_QN}
+    assert run_js(f"dlSectionState({json.dumps(other)})")["count"] is None
+    assert "Not checked by the latest survey (2026-12-07 20:00 UTC)" in run_js(f"dlNotCheckedByText({json.dumps(other)})")
+    # Checked before, but not by the latest survey: the earlier result stays, and is called that.
+    other = dlh.build_folder_findings(both, [CONF, second()], [], {CONF["guid"]: [R1, R2], "conf-second": [R1]})["sections"][1]
+    assert other["findings"]["status"] == "checked"
+    assert run_js(f"dlNotCheckedByText({json.dumps(other)})").endswith("The result below is from an earlier one.")
+
+
+def test_a_proposal_older_than_the_latest_check_is_not_shown():
+    prop = PROPOSAL["conformance"]
+    for when, shown in ((R1, False), (R3, True)):
+        f = dlh.build_folder_findings([standard(LAYOUT_QN)], [CONF, *prop], [], {**linked([CONF], R2), **linked(prop, when)})
+        assert bool(f["proposed"]) is shown
+
+
+def test_the_card_shows_one_section_for_each_layout_and_one_layout_as_before():
+    f = dlh.build_folder_findings([standard("First"), standard("Second")], [], [], {})["sections"]
+    text = card_text(layouts=f)
+    assert text.count("Follows ") == 2 and any("follows 2 layouts" in t for t in text)
+    text = card_text(layouts=f[:1])
+    assert text.count("Follows ") == 1 and not any("layouts, and is checked" in t for t in text)
+
+
+# ── Whose survey it was ──────────────────────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("surveyed, shown, says", [
+    (FOLDER_GUID, True, " in a survey of this folder."), ("above", True, " in the survey of Top store."), ("above", False, "."), (None, True, ".")],
+    ids=["own", "folder-above", "hidden-folder", "not-recorded"])
+def test_the_card_says_whose_survey_it_was_unless_that_folder_is_hidden(platform, api, surveyed, shown, says):
+    r = report("r", "2026-12-17T10:00:00+00:00")
+    r["elementHeader"]["anchor"]["classificationProperties"]["anchorGUID"] = surveyed
+    platform.conformance = [CONF]
+    platform.related[(CONF["guid"], "ReportedAnnotation")] = [r]
+    if shown:
+        platform.elements["above"] = el("above", "FileFolder", displayName="Top store")
+    got = api.get(CARD)
+    latest = got.json()["layouts"][0]["findings"]["latest"]
+    assert run_js(f"dlCheckedText({json.dumps(latest)})") == "Checked 2026-12-17 10:00 UTC" + says
+    assert "surveyed" not in latest and (shown or "above" not in got.text)
+
+
+def test_a_child_checked_later_on_its_own_shows_that_check(platform, api):
+    parents, own = report("p", "2026-12-16T10:00:00+00:00"), report("o", "2026-12-17T10:00:00+00:00")
+    parents["elementHeader"]["anchor"]["classificationProperties"]["anchorGUID"] = "above"
+    own["elementHeader"]["anchor"]["classificationProperties"]["anchorGUID"] = FOLDER_GUID
+    platform.conformance = [CONF]
+    platform.related[(CONF["guid"], "ReportedAnnotation")] = [own, parents]
+    latest = api.get(CARD).json()["layouts"][0]["findings"]["latest"]
+    assert latest["surveyOf"] == {"own": True} and latest["lastConfirmed"].startswith("2026-12-17")
+
+
+# ── The tree ─────────────────────────────────────────────────────────────────────────────────────────────
+
+def folder_el(guid, path=""):
+    return el(guid, "FileFolder", displayName=guid, pathName=path)
+
+
+def use_folders(platform, api, parents, *guids):
+    """The use route's folders, by GUID, with `parents` {child: parent} as the FolderHierarchy links."""
+    platform.related[(RULE_GUID, "GovernedBy")] = [folder_el(g) for g in guids]
+    for child, parent in parents.items():
+        platform.related[(child, "FolderHierarchy")] = [folder_el(parent)]
+    return {f["guid"]: f for f in api.get(f"{LIST}/{SCHEMA_GUID}/use").json()["folders"]}
+
+
+def test_the_folders_above_are_read_through_the_links_nearest_first(platform, api):
+    got = use_folders(platform, api, {"run": "batches", "batches": "store"}, "store", "run")
+    assert [p["guid"] for p in got["run"]["parents"]] == ["batches", "store"] and got["store"]["parents"] == []
+
+
+def test_a_loop_of_links_ends(platform, api):
+    got = use_folders(platform, api, {"a": "b", "b": "a"}, "a", "b")
+    assert [p["guid"] for p in got["a"]["parents"]] == ["b"] and [p["guid"] for p in got["b"]["parents"]] == ["a"]
+
+
+def test_a_folder_above_several_is_read_once_and_remembered(platform, api, monkeypatch):
+    asked, dl = [], dlh._pyegeria()["dl"]
+    real = type(dl).async_related
+
+    async def counting(self, client, guid, relationship, start_at_end=1):
+        if relationship == "FolderHierarchy":
+            assert start_at_end == 2                                 # the nested folder is at end 2
+            asked.append(guid)
+        return await real(self, client, guid, relationship, start_at_end)
+    monkeypatch.setattr(type(dl), "async_related", counting)
+    parts = dlh._pyegeria()
+    monkeypatch.setattr(dlh, "_pyegeria", lambda: {**parts, "dl": dl})
+    use_folders(platform, api, {"a": "top", "b": "top", "c": "top"}, "a", "b", "c")
+    assert sorted(asked) == ["a", "b", "c", "top"]
+    dlh._use_cache.clear()                                           # as when another layout has the same folders
+    api.get(f"{LIST}/{SCHEMA_GUID}/use")
+    assert len(asked) == 4
+    api.get(f"{LIST}/{SCHEMA_GUID}/use?fresh=true")
+    assert len(asked) == 8
+
+
+def test_links_that_cannot_be_read_are_said_never_taken_as_no_folder_above(platform, api):
+    platform.fail_relationships.add("FolderHierarchy")
+    got = use_folders(platform, api, {}, "a")
+    assert got["a"]["parentsRead"] is False
+    layouts = [{"displayName": "A", "guid": "l", "useRead": True, "folders": list(got.values())}]
+    assert "could not be read, so they may be in the wrong place: a." in run_js(f"dlFoldersIncomplete({json.dumps(layouts)}, false)")[0]
+
+
+def row(name, *parents, path="", read=True):
+    return {"guid": name, "displayName": name, "path": path, "parentsRead": read, "applied": [{"guid": "l", "displayName": "L"}],
+            "parents": [{"guid": p, "displayName": p, "path": ""} for p in parents]}
+
+
+def tree(rows, pick="[n.row.guid, n.depth, n.between.join('/')]"):
+    return run_js(f"dlFolderTree({json.dumps(rows)}).map(function(n) {{ return {pick}; }})")
+
+
+NESTED = [row("alpha", "batches", "store"), row("beta", "batches", "store"), row("other"), row("store")]
+
+
+def test_nothing_nested_is_the_flat_list():
+    assert tree([row("a"), row("b", "not-listed")]) == [["a", 0, ""], ["b", 0, ""]]
+    assert run_js("dlBelowState([], {}, true)") is None              # no second number on a row with nothing under it
+
+
+def test_folders_with_no_layout_in_between_are_text_not_rows():
+    assert tree(NESTED) == [["other", 0, ""], ["store", 0, ""], ["alpha", 1, "batches"], ["beta", 1, "batches"]]
+
+
+def test_three_levels_count_each_folder_once():
+    rows = [row("a"), row("b", "a"), row("c", "b", "a")]
+    assert tree(rows, "[n.row.guid, n.depth, n.below.map(function(r) { return r.guid; }), n.above.map(function(r) { return r.guid; })]") == [
+        ["a", 0, ["b", "c"], []], ["b", 1, ["c"], ["a"]], ["c", 2, [], ["b", "a"]]]
+
+
+@pytest.mark.parametrize("rows", [[row("a", "b"), row("b", "a")], [row("a", "b", "c"), row("b", "c", "a"), row("c", "a", "b")]])
+def test_in_a_loop_each_folder_appears_once(rows):
+    assert sorted(g for g, *_ in tree(rows)) == [r["guid"] for r in rows]
+
+
+def test_nested_by_path_but_not_linked_is_shown_apart_with_a_note_that_fits_a_hidden_folder_too():
+    rows = [row("child", path="/s/hidden/child"), row("near", path="/s/nearby"), row("store", path="/s/")]
+    got = run_js(f"dlFolderTree({json.dumps(rows)}).map(function(n) {{ return [n.row.guid, n.depth, dlByPathText(n)]; }})")
+    note = "inside store by its path, but Egeria shows no link between them, so a survey of store may not check this one"
+    assert got == [["child", 0, note], ["near", 0, note], ["store", 0, ""]]
+    linked_row = [row("child", "store", path="/s/child"), rows[2]]
+    assert run_js(f"dlFolderTree({json.dumps(linked_row)}).map(dlByPathText)") == ["", ""]
+    assert run_js(f"dlFolderTree({json.dumps([row('x', path='/s/x', read=False), rows[2]])}).map(dlByPathText)") == ["", ""]
+
+
+@pytest.mark.parametrize("results, reading, words", [
+    ({"a": checked(3), "b": checked(0)}, False, "3 below"), ({"a": checked(0), "b": checked(0)}, False, "none below"),
+    ({"a": checked(3)}, False, "3 below, still counting"), ({"a": checked(0)}, False, "counting below…"),
+    ({"a": checked(0), "b": checked(0)}, True, "counting below…"),
+    ({"a": checked(0), "b": None}, False, "1 folder below with no full count"),
+    ({"a": checked(2, None), "b": unchecked("not-checked")}, False, "2 below, 2 folders below with no full count")])
+def test_the_number_below_is_never_zero_before_it_is_counted(results, reading, words):
+    assert run_js(f"dlBelowState([{{guid: 'a'}}, {{guid: 'b'}}], {json.dumps(results)}, {json.dumps(reading)})")["words"] == words
+
+
+def shown(q, only, results):
+    return run_js(f"dlShownNodes(dlFolderTree({json.dumps(NESTED)}), {json.dumps(q)}, {json.dumps(only)}, {json.dumps(results)})"
+                  ".map(function(n) { return [n.row.guid, n.dim]; })")
+
+
+def test_a_match_keeps_the_folders_above_it_in_sight():
+    assert shown("beta", False, {}) == [["store", True], ["beta", False]]
+    assert shown("", False, {}) == [["other", False], ["store", False], ["alpha", False], ["beta", False]]
+
+
+def test_only_with_problems_keeps_a_clean_folder_above_one_with_problems():
+    results = {"other": checked(0), "store": checked(0), "alpha": checked(0), "beta": checked(3)}
+    assert [g for g, _ in shown("", True, results)] == ["store", "beta"]
+
+
+def test_closing_a_row_hides_everything_under_it():
+    nodes = f"dlFolderTree({json.dumps([row('a'), row('b', 'a'), row('c', 'b', 'a'), row('d')])})"
+    assert run_js(f"dlOpenNodes({nodes}, {{a: true}}).map(function(n) {{ return n.row.guid; }})") == ["a", "d"]
+
+
+def test_the_card_links_to_the_folder_above_and_the_folders_inside():
+    place = {"inside": {"guid": "s", "displayName": "store"}, "note": "", "folders": [{"guid": "b", "displayName": "beta", "words": "3 problems"}]}
+    text = card_text(layouts=[standard("L") | {"findings": dlh.build_findings("L", [], [], {})}], place=place)
+    assert "store" in text[text.index("Inside "):text.index("Folders inside with their own layout: ")]
+    assert "beta" in text and " (3 problems)" in text
+
+
+def test_rows_open_and_close_from_the_keyboard():
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert "'aria-expanded': flip.open" in src and "ArrowLeft" in src and "tabIndex: 0" in src

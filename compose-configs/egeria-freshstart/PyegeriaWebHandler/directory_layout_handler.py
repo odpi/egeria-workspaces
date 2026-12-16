@@ -9,7 +9,14 @@ Endpoints:
   GET /api/tech-catalog/directory-layouts          -> the layouts, shared and private, with their rule and folder count
   GET /api/tech-catalog/directory-layouts/{guid}   -> expected structure, rule and its details, folders following it
                                                       with their totals, mermaid graph
-  GET /api/tech-catalog/folders/{guid}/layout      -> the folder card: binding, latest findings, history
+  GET /api/tech-catalog/folders/{guid}/layout      -> the folder card: each layout the folder has, with its latest
+                                                      findings and history
+
+A folder's layouts (Egeria's LayoutStandardReader): one for each LayoutStandardRule governing it, by qualifiedName, with
+the layout that rule is ImplementedBy, or the folder's own (Schema) when it has none; and the folder's own layout first,
+with no rule, when no rule uses it. Egeria's folder survey checks all of them (since odpi/egeria#9507; before, only one).
+It also checks the folders inside, following FolderHierarchy, so a folder's result may come from a survey of a folder
+above it.
 
 Every answer carries `state`: read | needs-6.4 | not-known | not-read, and `words` when it is not "read", so
 an answer that could not be had is never shown as an empty list.
@@ -59,6 +66,7 @@ _CONCURRENCY = 5
 # lineage_key(): with the Promise/Memento toggle on, Egeria also returns the elements it hides by default.
 _USE_TTL_SECONDS = 60.0
 _use_cache: dict = {}
+_parent_cache: dict = {}   # the same memory for which folder each folder is inside (FolderHierarchy)
 
 CONFORMANCE = "Directory Layout Conformance"
 PROPOSED = "Proposed Directory Layout"
@@ -352,14 +360,16 @@ _SERVICE = re.compile(r"\bby the (.+?) survey action service\b")
 
 
 def report_view(el: dict) -> dict:
-    """{key, date, producer} of one SurveyReport; None where the report doesn't say."""
+    """{key, date, producer, surveyed} of one SurveyReport; None where the report doesn't say. `surveyed` is the GUID of
+    the element surveyed (the report's anchor): for the handler only, because the viewer may not be shown that element."""
     p = e64.props(el)
     m = _SERVICE.search(p.get("description") or "")
     authors = p.get("authors")
     producer = m.group(1) if m else (", ".join(a for a in authors if a) if isinstance(authors, list) else "")
     return {"key": e64.hdr(el).get("guid", ""),
             "date": p.get("completionTime") or p.get("startTime") or p.get("createdTime") or None,
-            "producer": producer or None}
+            "producer": producer or None,
+            "surveyed": ((e64.hdr(el).get("anchor") or {}).get("classificationProperties") or {}).get("anchorGUID")}
 
 
 def _when(report: dict):
@@ -494,7 +504,8 @@ def build_findings(layout_qn: Optional[str], conformance: list, violations: list
 
     if latest_item:
         a, data, reps = latest_item
-        out["latest"] = {**conformance_view(a, data), **_span(reps)}
+        dated = max(reps, key=_when) if reps else None
+        out["latest"] = {**conformance_view(a, data), **_span(reps), "surveyed": (dated or {}).get("surveyed")}
         open_actions = [v for v, keys, _ in same_layout if latest_key and latest_key in keys]
         out["violationsKnown"] = latest_key is not None
         out["violations"] = violation_rows(data, open_actions)
@@ -533,6 +544,70 @@ def build_findings(layout_qn: Optional[str], conformance: list, violations: list
     return out
 
 
+def _result_key(annotation: dict) -> Optional[tuple]:
+    """(layout, rule) qualified names a conformance or path violation annotation was made for; None when it doesn't say."""
+    p = annotation.get("properties") or {}
+    ap = p.get("actionProperties")
+    if ap is not None:
+        return (ap.get("layoutStandard") or "", p.get("ruleViolated") or "")
+    data = _json_props(annotation) or {}
+    return (data["layoutStandard"], data.get("rule") or "") if data.get("layoutStandard") else None
+
+
+def build_folder_findings(standards: list, conformance: list, violations: list, reports: dict) -> dict:
+    """{sections, earlierLayouts, proposed, notes}: one section per layout standard of the folder, each with its own
+    findings. A result belongs to the standard with its layout; where several rules share that layout, to the one with
+    its rule as well. Results of no current standard are `earlierLayouts`."""
+    def owner(key):
+        same = [i for i, st in enumerate(standards) if st["qualifiedName"] == key[0]]
+        if len(same) > 1:
+            same = [i for i in same if ((standards[i]["rule"] or {}).get("qualifiedName") or "") == key[1]]
+        return same[0] if same else None
+
+    parts: list = [([], []) for _ in standards]
+    left, left_violations, unreadable = [], [], 0
+    for a in conformance:
+        p = a.get("properties") or {}
+        if p.get("annotationType") != CONFORMANCE:
+            left.append(a)                                     # a proposal: the folder's, not one layout's
+            continue
+        key = _result_key(a)
+        if key is None:
+            unreadable += 1
+            left.append(a)
+            continue
+        i = owner(key)
+        (left if i is None else parts[i][0]).append(a)
+    for a in violations:
+        i = owner(_result_key(a) or ("", ""))
+        (left_violations if i is None else parts[i][1]).append(a)
+
+    sections = []
+    for st, (mine, actions) in zip(standards, parts):
+        f = build_findings(st["qualifiedName"], mine, actions, reports)
+        if unreadable and f["status"] == "not-checked":
+            f["status"] = "unreadable"
+        sections.append({**st, "findings": f})
+
+    # A survey that checked one layout and not another: an Egeria that checks only one, or a layout given since.
+    checked = [x for x in sections if x["findings"]["status"] == "checked" and x["findings"]["latest"]["lastConfirmed"]]
+    newest = max(checked, key=lambda x: e64_time(x["findings"]["latest"]["lastConfirmed"])) if checked else None
+    newest_reports = {r["key"] for a in (parts[sections.index(newest)][0] if newest else [])
+                      for r in map(report_view, reports.get(a.get("guid"), []))
+                      if r["date"] == newest["findings"]["latest"]["lastConfirmed"]}
+    for x, (mine, _) in zip(sections, parts):
+        seen = {report_view(r)["key"] for a in mine for r in reports.get(a.get("guid"), [])}
+        x["notCheckedBy"] = {"date": newest["findings"]["latest"]["lastConfirmed"], "layout": newest["displayName"]} \
+            if newest_reports and not newest_reports & seen else None
+
+    rest = build_findings(None, left, left_violations, reports)
+    proposed = rest["proposed"]
+    if proposed and newest and (e64_time(proposed["lastConfirmed"]) or 0) < e64_time(
+            newest["findings"]["latest"]["lastConfirmed"]):
+        proposed = None                                        # older than the latest check of a layout the folder has
+    return {"sections": sections, "earlierLayouts": rest["earlierLayouts"], "proposed": proposed, "notes": rest["notes"]}
+
+
 # ── Reads ────────────────────────────────────────────────────────────────────────────────────────────────
 
 async def _all_pages(read) -> tuple:
@@ -548,7 +623,8 @@ async def _all_pages(read) -> tuple:
     return rows, True
 
 
-async def _folder_findings(reader: _Reader, folder_guid: str, layout_qn: Optional[str]) -> dict:
+async def _folder_annotations(reader: _Reader, folder_guid: str) -> tuple:
+    """(conformance, violations, {annotation GUID: its SurveyReports}, capped) of one folder."""
     async def conformance_page(start, size):
         return await reader.find(lambda: reader.discovery._async_get_layout_conformance(folder_guid, start_from=start, page_size=size))
 
@@ -569,46 +645,96 @@ async def _folder_findings(reader: _Reader, folder_guid: str, layout_qn: Optiona
                  for a in page[0]}
         conformance = [a for a in conformance if a["guid"] in still or reports[a["guid"]]]
         violations = [a for a in violations if a["guid"] in still or reports[a["guid"]]]
-    out = build_findings(layout_qn, conformance, violations, reports)
-    if c_capped or v_capped:
-        out["notes"].append("This folder has more findings than were read, so the history may be incomplete.")
+    return conformance, violations, reports, c_capped or v_capped
+
+
+async def _standards(reader: _Reader, folder_guid: str) -> tuple:
+    """(the folder's layout standards, its rules with no layout), in the order Egeria's survey checks them
+    (LayoutStandardReader.getLayoutStandards): the folder's own layout first when no rule uses it, then one for each
+    rule by qualifiedName, with the rule's layout or else the folder's own. A rule with neither checks nothing."""
+    own, rules = await asyncio.gather(reader.related(folder_guid, "Schema", 1), reader.related(folder_guid, "GovernedBy"))
+    own = next((e for e in own if _is_a(e, "DirectorySchemaType")), None)
+    rules = _by_qn(list({e64.hdr(e).get("guid"): e for e in rules if _is_a(e, "LayoutStandardRule")}.values()))
+    out, no_layout, own_used = [], [], False
+
+    def standard(layout, via, rule):
+        return {**_brief(layout), "via": via, "rule": rule_view(rule) if rule else None}
+
+    for rule, layout in zip(rules, await asyncio.gather(*(_rule_layout(reader, e64.hdr(r).get("guid")) for r in rules))):
+        via = "GovernedBy" if layout else "Schema"
+        layout = layout or own
+        if layout is None:
+            no_layout.append(_brief(rule))
+            continue
+        own_used = own_used or (own is not None and e64.hdr(own).get("guid") == e64.hdr(layout).get("guid"))
+        out.append(standard(layout, via, rule))
+    return ([standard(own, "Schema", None)] if own is not None and not own_used else []) + out, no_layout
+
+
+async def _rule_layout(reader: _Reader, rule_guid: str) -> Optional[dict]:
+    return next((e for e in await reader.related(rule_guid, "ImplementedBy", 1) if _is_a(e, "DirectorySchemaType")), None)
+
+
+async def _parents(reader: _Reader, guids: list, scope: tuple, fresh: bool = False) -> dict:
+    """{folder GUID: {"parents": the folders it is inside, nearest first, "read": whether all of them were read}}, by
+    Egeria's FolderHierarchy links (a folder has at most one parent), one level of every folder at a time, so a folder
+    above several is read once. Remembered as the layouts' use is. A loop ends. A folder the viewer can't see isn't
+    returned by Egeria, so the chain ends there, as it does at the top."""
+    now, known = time.monotonic(), {}
+    for k in [k for k, v in _parent_cache.items() if now - v[0] >= _USE_TTL_SECONDS]:
+        del _parent_cache[k]
+
+    async def parent_of(guid):
+        hit = _parent_cache.get((*scope, guid))
+        if hit and not fresh:
+            return guid, hit[1], True
+        try:
+            found = _by_qn([e for e in await reader.related(guid, "FolderHierarchy", 2) if _is_folder(e)])
+        except Exception as e:  # noqa: BLE001 -- "not read", never "inside no folder"
+            logger.warning(f"Directory layouts: the folder above {guid} not read: {e}")
+            return guid, None, False
+        parent = {k: v for k, v in _folder_brief(found[0]).items() if k in ("guid", "displayName", "path")} if found else None
+        _parent_cache[(*scope, guid)] = (now, parent)
+        return guid, parent, True
+
+    frontier = set(guids)
+    while frontier:
+        for guid, parent, read in await asyncio.gather(*(parent_of(g) for g in frontier)):
+            known[guid] = (parent, read)
+        frontier = {parent["guid"] for parent, _ in known.values() if parent} - known.keys()
+
+    out = {}
+    for guid in guids:
+        chain, seen, (parent, read) = [], {guid}, known[guid]
+        while parent and parent["guid"] not in seen:
+            chain.append(parent)
+            seen.add(parent["guid"])
+            parent, read = known[parent["guid"]]
+        out[guid] = {"parents": chain, "read": read}
     return out
 
 
-async def _effective_layout(reader: _Reader, folder_guid: str) -> tuple:
-    """(schema type GUID or None, "Schema" | "GovernedBy" | None): Egeria's own order, the folder's own
-    schema first, then its first rule by qualifiedName."""
-    own = [e for e in await reader.related(folder_guid, "Schema", 1) if _is_a(e, "DirectorySchemaType")]
-    if own:
-        return e64.hdr(own[0]).get("guid"), "Schema"
-    rules = _by_qn([e for e in await reader.related(folder_guid, "GovernedBy") if _is_a(e, "LayoutStandardRule")])
-    if not rules:
-        return None, None
-    shared = [e for e in await reader.related(e64.hdr(rules[0]).get("guid"), "ImplementedBy", 1)
-              if _is_a(e, "DirectorySchemaType")]
-    return (e64.hdr(shared[0]).get("guid"), "GovernedBy") if shared else (None, None)
-
-
-async def _layout_use(reader: _Reader, schema_guid: str) -> dict:
-    """{rules, folders: [{... , via}], alsoLinked, private, shared} for one DirectorySchemaType. `folders` are those
-    Egeria applies this layout to; `alsoLinked` are linked to one of its rules, but another layout is applied to them."""
+async def _layout_use(reader: _Reader, schema_guid: str, scope: tuple = (), fresh: bool = False) -> dict:
+    """{rules, folders: [{... , via, parents, parentsRead}], private, shared} for one DirectorySchemaType. `folders` are
+    those Egeria checks against this layout: the folders it is linked to, and the folders governed by its rules."""
     rules = _by_qn([e for e in await reader.related(schema_guid, "ImplementedBy", 2) if _is_a(e, "LayoutStandardRule")])
     owners = [e for e in await reader.related(schema_guid, "Schema", 2) if _is_folder(e)]
     folders = {e64.hdr(e).get("guid"): {**_folder_brief(e), "via": "Schema"} for e in owners}
-    also: list = []
-    candidates: dict = {}
-    for governed in await asyncio.gather(*(reader.related(e64.hdr(r).get("guid"), "GovernedBy") for r in rules)):
+
+    async def governed_by(rule):
+        guid = e64.hdr(rule).get("guid")
+        layout, found = await asyncio.gather(_rule_layout(reader, guid), reader.related(guid, "GovernedBy"))
+        return found if layout and e64.hdr(layout).get("guid") == schema_guid else []   # Egeria uses a rule's first layout
+
+    for governed in await asyncio.gather(*(governed_by(r) for r in rules)):
         for e in governed:
-            if _is_folder(e) and e64.hdr(e).get("guid") not in folders:
-                candidates[e64.hdr(e).get("guid")] = e
-    resolved = await asyncio.gather(*(_effective_layout(reader, g) for g in candidates))
-    for (guid, el), (layout_guid, via) in zip(candidates.items(), resolved):
-        if layout_guid == schema_guid:
-            folders[guid] = {**_folder_brief(el), "via": via}
-        else:
-            also.append(_folder_brief(el))
+            if _is_folder(e):
+                folders.setdefault(e64.hdr(e).get("guid"), {**_folder_brief(e), "via": "GovernedBy"})
+    inside = await _parents(reader, list(folders), scope, fresh)
+    for guid, f in folders.items():
+        f["parents"], f["parentsRead"] = inside[guid]["parents"], inside[guid]["read"]
     return {"rules": [rule_view(r) for r in rules], "private": bool(owners), "shared": bool(rules),
-            "folders": sorted(folders.values(), key=lambda f: (f["displayName"] or "").lower()), "alsoLinked": also}
+            "folders": sorted(folders.values(), key=lambda f: (f["displayName"] or "").lower())}
 
 
 def _viewer(request: Request) -> str:
@@ -624,7 +750,7 @@ async def _cached_use(reader: _Reader, key: tuple, guid: str, fresh: bool = Fals
     hit = _use_cache.get(key)
     if hit and not fresh and now - hit[0] < _USE_TTL_SECONDS:
         return hit[1], hit[2], True
-    use = await _layout_use(reader, guid)
+    use = await _layout_use(reader, guid, key[:3], fresh)
     for k in [k for k, v in _use_cache.items() if now - v[0] >= _USE_TTL_SECONDS]:   # keep the cache small
         del _use_cache[k]
     read_at = time.time()
@@ -638,17 +764,31 @@ def _use_fields(use: Optional[dict], read_at: Optional[float] = None, remembered
     `folders` (name, GUID, path) are what this viewer was shown: the memory is per viewer. None when not read."""
     if use is None:
         return {"useRead": False, "private": None, "shared": None, "ruleCount": None, "enforcementMode": None,
-                "folderCount": None, "folders": None, "alsoLinked": None}
-    named = lambda fs: [{k: f[k] for k in ("guid", "displayName", "path")} for f in fs]  # noqa: E731
+                "folderCount": None, "folders": None}
+    named = [{k: f[k] for k in ("guid", "displayName", "path", "parents", "parentsRead")} for f in use["folders"]]
     return {"useRead": True, "private": use["private"], "shared": use["shared"], "ruleCount": len(use["rules"]),
             "enforcementMode": use["rules"][0]["enforcementMode"] if use["rules"] else None,
-            "folderCount": len(use["folders"]), "folders": named(use["folders"]),
-            "alsoLinked": named(use["alsoLinked"]), "useReadAt": read_at, "useRemembered": remembered}
+            "folderCount": len(use["folders"]), "folders": named, "useReadAt": read_at, "useRemembered": remembered}
 
 
 # A row whose use is still being read: `useRead` is null, so the page says "counting", not "0 folders".
 _USE_LOADING = {"useRead": None, "private": None, "shared": None, "ruleCount": None, "enforcementMode": None,
-                "folderCount": None, "folders": None, "alsoLinked": None}
+                "folderCount": None, "folders": None}
+
+
+async def _surveyed(reader: _Reader, folder_guid: str, guid: Optional[str]) -> Optional[dict]:
+    """Whose survey a result came from: {"own": True}, or the folder surveyed, or None when the report doesn't say or
+    the viewer isn't shown that folder (the page then says nothing about it)."""
+    if not guid:
+        return None
+    if guid == folder_guid:
+        return {"own": True}
+    try:
+        el = await reader.element(guid)
+    except Exception as e:  # noqa: BLE001 -- left out of the words, not an error
+        logger.warning(f"Directory layouts: a surveyed folder was not read: {type(e).__name__}")
+        return None
+    return {"own": False, **{k: v for k, v in _folder_brief(el).items() if k in ("guid", "displayName")}} if el else None
 
 
 # ── Routes ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -740,17 +880,19 @@ async def get_directory_layout(guid: str, request: Request, response: Response, 
         layout_qn = (layout.get("schemaType") or {}).get("qualifiedName")
 
         async def with_findings(index, folder):
+            shown = {k: v for k, v in folder.items() if k not in ("parents", "parentsRead")}
             if index >= _MAX_FOLDERS_WITH_FINDINGS:
-                return {**folder, "findings": {"status": "not-read"}}
+                return {**shown, "findings": {"status": "not-read"}}
             try:
-                f = await _folder_findings(reader, folder["guid"], layout_qn)
+                conformance, violations, reports, _ = await _folder_annotations(reader, folder["guid"])
+                f = build_findings(layout_qn, conformance, violations, reports)
             except Exception as e:  # noqa: BLE001 -- shown as "not read" on the row, never as no violations
                 logger.warning(f"Directory layouts: findings of folder {folder['guid']} not read: {e}")
-                return {**folder, "findings": {"status": "not-read"}}
+                return {**shown, "findings": {"status": "not-read"}}
             latest = f["latest"] or {}
             # Violations over time: the checks before the latest, newest first (their counts are not recorded).
             earlier = [{"date": h["date"], "violationCount": h.get("violationCount")} for h in f.get("history") or []]
-            return {**folder, "findings": {"status": f["status"], "score": latest.get("score"),
+            return {**shown, "findings": {"status": f["status"], "score": latest.get("score"),
                                            "violationCount": latest.get("violationCount"),
                                            "lastConfirmed": latest.get("lastConfirmed"), "earlier": earlier}}
 
@@ -800,21 +942,24 @@ async def get_folder_layout(guid: str, url: Optional[str] = Query(None), server:
         if folder is None:
             raise HTTPException(status_code=404, detail=f"No folder {guid!r} is visible to you. It may not exist, "
                                                         "or zone security may hide it.")
-        layout = await reader.schema._async_get_folder_layout(guid)
-        layout_qn = ((layout or {}).get("schemaType") or {}).get("qualifiedName")
-        findings = await _folder_findings(reader, guid, layout_qn)
-        if layout is None and not known and findings["status"] == "no-layout" and not findings["proposed"]:
+        (standards, no_layout), (conformance, violations, reports, capped) = await asyncio.gather(
+            _standards(reader, guid), _folder_annotations(reader, guid))
+        found = build_folder_findings(standards, conformance, violations, reports)
+        if not (standards or no_layout or known or conformance):
             return _absent("not-known", NOT_KNOWN_WORDS)
-        rule = None
-        if layout and layout.get("rule"):
-            rule = layout["rule"]
-            mode = str(rule.get("enforcementMode") or "").lower()
-            rule = {**rule, "enforcementMode": mode}
-        return {"state": "read", "folder": _folder_brief(folder),
-                "layout": None if layout is None else {
-                    **(layout.get("schemaType") or {}), "rule": rule,
-                    "binding": [b.get("via") for b in layout.get("binding") or []]},
-                "findings": findings}
+        surveyed: dict = {}
+        for section in found["sections"]:
+            latest = section["findings"]["latest"]
+            if latest is not None:
+                key = latest.pop("surveyed")
+                if key not in surveyed:
+                    surveyed[key] = await _surveyed(reader, guid, key)
+                latest["surveyOf"] = surveyed[key]
+        if capped:
+            found["notes"].append("This folder has more findings than were read, so the history may be incomplete.")
+        return {"state": "read", "folder": _folder_brief(folder), "layouts": found["sections"],
+                "rulesWithoutLayout": no_layout, "earlierLayouts": found["earlierLayouts"],
+                "proposed": found["proposed"], "notes": found["notes"]}
     except HTTPException:
         raise
     except Exception as exc:  # noqa: BLE001
