@@ -3,6 +3,8 @@
 Fixtures in fixtures/directory_layouts/ are real answers from a 6.4 platform (2026-12-06): pyegeria's layout
 dicts (01, 08, 09), the annotations of one folder survey (07, 13) and a SurveyReport element (10). Annotation
 reuse cases (odpi/egeria#9499) are those shapes linked to more than one report.
+14 is every answer Egeria 6.4 gave for one store with two folders of its own inside it, each under a layout, after
+one survey of the store: only the fields the handler reads, with made-up names, paths and dates.
 
 No platform is needed: the routes run against a fake pyegeria.
 """
@@ -1397,3 +1399,70 @@ def test_the_card_links_to_the_folder_above_and_the_folders_inside():
 def test_rows_open_and_close_from_the_keyboard():
     src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
     assert "'aria-expanded': flip.open" in src and "ArrowLeft" in src and "tabIndex: 0" in src
+
+
+# ── One real survey of a store with nested folders ───────────────────────────────────────────────────────
+
+NESTED_SURVEY = fixture("14-nested-survey.json")
+
+
+@pytest.fixture
+def nested(platform, monkeypatch):
+    """Answers each read with what Egeria answered. A read that wasn't recorded fails, also one from the wrong end."""
+    class DL:
+        async def async_related(self, client, guid, relationship, start_at_end=1):
+            return NESTED_SURVEY["related"][f"{guid} {relationship} {start_at_end}"]
+
+        async def async_retrieve(self, client, path, **guids):
+            return NESTED_SURVEY["elements"][next(iter(guids.values()))]
+
+    parts = dlh._pyegeria()
+
+    class Discovery(parts["DataDiscovery"]):
+        async def _async_get_layout_conformance(self, guid, start_from=0, page_size=100):
+            return NESTED_SURVEY["conformance"][guid][start_from:start_from + page_size]
+
+        async def _async_get_path_violations(self, guid, start_from=0, page_size=100):
+            return NESTED_SURVEY["violations"][guid][start_from:start_from + page_size]
+
+    platform.layouts = NESTED_SURVEY["layouts"]
+    monkeypatch.setattr(dlh, "_pyegeria", lambda: {**parts, "DataDiscovery": Discovery, "dl": DL()})
+
+
+def folder_result(api, guid):
+    return api.get(f"/api/tech-catalog/folders/{guid}/layout").json()
+
+
+def test_a_real_nested_store_is_shown_as_a_tree_with_its_own_number_and_the_one_below(nested, api):
+    listed = api.get(f"{LIST}?counts=false").json()["items"]
+    layouts = [{**x, **api.get(f"{LIST}/{x['guid']}/use").json()} for x in listed]
+    results = {g: folder_result(api, g) for g in ("store", "campaign-a", "campaign-b")}
+    got = run_js(f"dlFolderTree(dlFolderRows({json.dumps(layouts)})).map(function(n) {{ var r = {json.dumps(results)}, b = dlBelowState(n.below, r, false);"
+                 " return [n.row.displayName, n.depth, n.between.join('/'), dlFolderLayoutsText(n.row), dlProblemState(r[n.row.guid]).words, b && b.words]; })")
+    assert got == [["Shared store", 0, "", "Store layout", "no problems", "3 below"],
+                   ["Campaign A", 1, "Campaigns", "Campaign layout 2", "3 problems", None],
+                   ["Campaign B", 1, "Campaigns", "Campaign layout 2", "no problems", None]]
+
+
+@pytest.mark.parametrize("guid, checked_count, count, says", [
+    ("store", 18, 0, "in a survey of this folder."), ("campaign-a", 117, 3, "in the survey of Shared store."),
+    ("campaign-b", 49, 0, "in the survey of Shared store.")])
+def test_one_real_survey_of_the_store_gives_each_folder_its_own_result(nested, api, guid, checked_count, count, says):
+    got = folder_result(api, guid)
+    [section] = got["layouts"]
+    latest = section["findings"]["latest"]
+    assert (latest["checkedCount"], latest["violationCount"], len(section["findings"]["violations"])) == (checked_count, count, count)
+    assert run_js(f"dlCheckedText({json.dumps(latest)})") == "Checked 2026-11-06 19:31 UTC " + says
+    assert section["notCheckedBy"] is None and got["notes"] == []
+
+
+def test_a_result_the_stores_survey_confirmed_keeps_the_date_of_the_folders_own_survey(nested, api):
+    findings = folder_result(api, "campaign-a")["layouts"][0]["findings"]
+    assert findings["latest"]["found"].startswith("2026-11-06T18:32") and findings["latest"]["lastConfirmed"].startswith("2026-11-06T19:31")
+    assert [h["same"] for h in findings["history"]] == [True]
+
+
+def test_a_result_against_the_layout_before_is_history_and_not_counted(nested, api):
+    got = folder_result(api, "campaign-b")
+    assert [(e["layoutStandard"], e["violationCount"]) for e in got["earlierLayouts"]] == [("DirectorySchemaType::campaign::1", 4)]
+    assert run_js(f"dlProblemState({json.dumps(got)})")["words"] == "no problems"
