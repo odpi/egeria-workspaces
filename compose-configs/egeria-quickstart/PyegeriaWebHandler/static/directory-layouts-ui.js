@@ -95,11 +95,18 @@ function dlNameOf(qualifiedName, known) {
   return hit ? hit.displayName : (qualifiedName || '');
 }
 
-// What the rule means for someone reading the result. `mode` is the one the check recorded, else the rule's own now.
+// How problems in a folder are treated, from its own answer: the mode its latest check recorded, else its rule's own now;
+// '' when neither says.
+function dlFolderMode(answer) {
+  var latest = ((answer && answer.findings) || {}).latest, rule = ((answer && answer.layout) || {}).rule;
+  return (latest && latest.enforcementMode) || (rule && rule.enforcementMode) || '';
+}
+
+// What the rule means for someone reading the result. `mode` is dlFolderMode's.
 function dlModeSentence(mode, hasRule) {
   if (mode === 'advisory') return 'Advisory: problems are reported, and nobody is asked to act.';
   if (mode === 'enforced') return 'Enforced: each problem also becomes a request for action.';
-  if (!hasRule && !mode) return 'No rule uses it: problems are reported, and nobody is asked to act.';
+  if (!hasRule && !mode) return 'No rule applies to this folder: problems are reported, and nobody is asked to act.';
   return mode ? 'Enforcement mode “' + mode + '” is not one this page knows.' : 'Whether anyone is asked to act is not recorded.';
 }
 
@@ -135,6 +142,12 @@ function dlWildcard(regex) {
   return out || null;
 }
 
+// A layout published from a profile accepts the names the profile never judges as one {ignored:…} entry for folders and one for files (pyegeria).
+function dlIgnoredWords(pattern) {
+  var m = /^\{ignored(?:_file)?:.*\}(\/?)$/.exec(pattern || '');
+  return m ? (m[1] ? 'folder' : 'file') + ' names that aren’t checked' : null;
+}
+
 function dlReadableName(pattern) {
   return String(pattern || '').replace(/\{([^{}:]+)(?::((?:[^{}]|\{[^{}]*\})*))?\}/g, function(all, name, regex) {
     return (regex && dlWildcard(regex)) || '{' + name + '}';
@@ -144,9 +157,9 @@ function dlReadableName(pattern) {
 // [{shown, full}], one per allowed name. Two that would read the same are shown in full, so they stay apart.
 function dlAllowedNames(expected) {
   var full = dlSplitExpected(expected);
-  var shown = full.map(dlReadableName);
+  var shown = full.map(function(f) { return dlIgnoredWords(f) || dlReadableName(f); });
   return full.map(function(f, i) {
-    var twin = shown.some(function(s, j) { return j !== i && s === shown[i] && full[j] !== f; });
+    var twin = !dlIgnoredWords(f) && shown.some(function(s, j) { return j !== i && s === shown[i] && full[j] !== f; });
     return { shown: twin ? f : shown[i], full: f };
   });
 }
@@ -164,14 +177,20 @@ function dlFolderRows(layouts) {
     return by[f.guid];
   }
   (layouts || []).forEach(function(l) {
-    (l.folders || []).forEach(function(f) { row(f).applied.push({ displayName: l.displayName, mode: l.ruleCount ? l.enforcementMode : 'no rule' }); });
+    (l.folders || []).forEach(function(f) { row(f).applied.push({ guid: l.guid, displayName: l.displayName }); });
     (l.alsoLinked || []).forEach(function(f) { row(f).also.push({ displayName: l.displayName }); });
   });
   return rows.sort(function(a, b) { return a.displayName.toLowerCase() < b.displayName.toLowerCase() ? -1 : 1; });
 }
 
-function dlFolderLayoutsText(row) {
-  var out = row.applied.map(function(l) { return l.displayName + ' · ' + (l.mode || 'enforcement mode not recorded'); });
+// The folder's layouts. The mode is from the folder's own answer, so it is left out until that is read: a layout may have
+// several rules, each with its own mode, and a folder linked directly has none.
+function dlFolderLayoutsText(row, answer) {
+  var read = answer && answer.state === 'read' && answer.layout;
+  var out = row.applied.map(function(l) {
+    if (!read || read.guid !== l.guid) return l.displayName;
+    return l.displayName + ' · ' + (dlFolderMode(answer) || (read.rule ? 'enforcement mode not recorded' : 'no rule'));
+  });
   if (row.also.length) out.push('also linked to ' + row.also.map(function(l) { return l.displayName; }).join(', '));
   return out.join(' · ');
 }
@@ -222,6 +241,13 @@ function dlFirstFolders(item) {
 // Whether an address is a link to a folder's result; `tab` is where its type would otherwise open.
 function dlIsFolderResultLink(search, tab) {
   return tab === 'data-stores' && new URLSearchParams(search || '').get('view') === 'folder-layout';
+}
+
+// Where the browser's Back or Forward leads, for tech-catalog.html: to this tab when the history entry was made in it (the
+// tab then shows what that entry had open), else to `restore`, the place a View came from. null: nothing to change.
+function dlPlaceInHistory(state, openTab, restore) {
+  if (!state || !state.dl) return restore || null;
+  return openTab === 'directory-layouts' ? null : { section: 'data-assets', tab: 'directory-layouts' };
 }
 
 // The address of what is open: a folder's result here (`view` tells it from the folder's own page), or a layout.
@@ -451,7 +477,7 @@ function FolderLayoutCard({ folderGuid, creds, embedded, onNavigate, resolveNav 
   if (d.state !== 'read') return _dlNote(d.words, '#fbbf24');
   var layout = d.layout, f = d.findings, latest = f.latest;
   var rule = layout && layout.rule;
-  var mode = (latest && latest.enforcementMode) || (rule && rule.enforcementMode) || '';
+  var mode = dlFolderMode(d);
   var bound = layout && (layout.binding || []).map(function(v) {
     return v === 'Schema' ? 'directly (Schema)' : 'through the rule (GovernedBy)';
   });
@@ -657,12 +683,14 @@ function DirectoryLayoutsView({ creds, navTarget, onNavigate, resolveNav }) {
   var _o = React.useState(null), open = _o[0], setOpen = _o[1];
   var _v = React.useState('folders'), view = _v[0], setView = _v[1];
   function show(o) {
-    setOpen(o || null);
+    setOpen(o && (o.folder || o.layout) ? o : null);
     if (o && (o.layout || o.from)) setView('layouts'); else if (o && o.folder) setView('folders');
   }
   // Open something from a click: a history entry of its own, so Back returns here. It keeps The Catalog's own depth.
+  // The entry it starts from is marked as this tab's too (dl: {}, nothing open), so Back reaches it from anywhere.
   function go(o) {
     var st = history.state || {};
+    if (!st.dl) history.replaceState(Object.assign({}, st, { dl: {} }), '');
     history.pushState(Object.assign({}, st, { dl: o, dlSteps: (st.dlSteps || 0) + 1 }), '', dlLinkTo(window.location.pathname, o));
     show(o);
   }
@@ -765,7 +793,7 @@ function DirectoryLayoutsView({ creds, navTarget, onNavigate, resolveNav }) {
         isFolders ? shownFolders.map(function(f) {
             var p = dlProblemState(problems[f.guid]);
             return _dlListRow(f.guid, selected, function() { go({ folder: f.guid, name: f.displayName }); }, f.displayName,
-              [f.path, dlFolderLayoutsText(f), { text: p.words, color: p.kind === 'problems' ? '#fbbf24' : null }]);
+              [f.path, dlFolderLayoutsText(f, problems[f.guid]), { text: p.words, color: p.kind === 'problems' ? '#fbbf24' : null }]);
           })
           : shownLayouts.map(function(i) {
             var names = dlFirstFolders(i);

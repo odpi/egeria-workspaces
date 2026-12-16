@@ -568,9 +568,9 @@ def test_folders_not_read_are_not_an_empty_list(platform, api):
     assert row["folders"] is None and row["alsoLinked"] is None
 
 
-LAYOUTS = [{"displayName": "A layout", "ruleCount": 1, "enforcementMode": "advisory", "useRead": True, "alsoLinked": [],
+LAYOUTS = [{"guid": "a", "displayName": "A layout", "ruleCount": 1, "enforcementMode": "advisory", "useRead": True, "alsoLinked": [],
             "folders": [{"guid": "1", "displayName": "zeta", "path": "/z"}, {"guid": "2", "displayName": "Alpha", "path": ""}]},
-           {"displayName": "B layout", "ruleCount": 0, "enforcementMode": None, "useRead": True, "folders": [],
+           {"guid": "b", "displayName": "B layout", "ruleCount": 0, "enforcementMode": None, "useRead": True, "folders": [],
             "alsoLinked": [{"guid": "1", "displayName": "zeta", "path": "/z"}]},
            {"displayName": "C layout", "useRead": False, "folders": None, "alsoLinked": None},
            {"displayName": "D layout", "useRead": None}]
@@ -579,8 +579,39 @@ LAYOUTS = [{"displayName": "A layout", "ruleCount": 1, "enforcementMode": "advis
 def test_a_folder_has_one_row_naming_every_layout_it_is_linked_to():
     rows = run_js(f"dlFolderRows({json.dumps(LAYOUTS)})")
     assert [r["displayName"] for r in rows] == ["Alpha", "zeta"]
-    assert run_js(f"dlFolderRows({json.dumps(LAYOUTS)}).map(dlFolderLayoutsText)") == [
-        "A layout · advisory", "A layout · advisory · also linked to B layout"]
+    assert run_js(f"dlFolderRows({json.dumps(LAYOUTS)}).map(function(r) {{ return dlFolderLayoutsText(r); }})") == [
+        "A layout", "A layout · also linked to B layout"]        # no mode before the folder's own answer is read
+
+
+def answer(layout="a", rule=None, latest=None):
+    return {"state": "read", "findings": {"status": "checked" if latest else "not-checked", "latest": latest},
+            "layout": {"guid": layout, "displayName": "A layout", "rule": rule}}
+
+
+@pytest.mark.parametrize("got, text", [
+    (None, "A layout"), ({"state": "not-available"}, "A layout"),
+    (answer(rule={"enforcementMode": "advisory"}), "A layout · advisory"),
+    (answer(rule={"enforcementMode": "enforced"}), "A layout · enforced"),      # another rule of the same layout
+    (answer(rule={"enforcementMode": "enforced"}, latest={"enforcementMode": "advisory"}), "A layout · advisory"),
+    (answer(rule={"enforcementMode": ""}), "A layout · enforcement mode not recorded"),
+    (answer(), "A layout · no rule"),                                            # linked directly (Schema)
+    (answer(layout="other", rule={"enforcementMode": "enforced"}), "A layout")],
+    ids=["not-read", "absent", "advisory", "enforced", "as-checked", "not-recorded", "direct", "other-layout"])
+def test_a_folders_mode_is_its_own_never_the_layouts_first_rule(got, text):
+    row = {"applied": [{"guid": "a", "displayName": "A layout"}], "also": []}
+    assert run_js(f"dlFolderLayoutsText({json.dumps(row)}, {json.dumps(got)})") == text
+
+
+def test_back_reaches_this_tab_from_anywhere():
+    there = {"section": "data-assets", "tab": "directory-layouts"}
+    origin = {"section": "data-assets", "tab": "data-stores", "guid": "g"}
+    for state in ({"dl": {"folder": "f"}}, {"dl": {}}):
+        for tab in ("", "data-sets"):                             # Home, or another sub-tab
+            assert run_js(f"dlPlaceInHistory({json.dumps(state)}, {json.dumps(tab)}, null)") == there
+        assert run_js(f"dlPlaceInHistory({json.dumps(state)}, 'directory-layouts', null)") is None
+    for state in (None, {}, {"egeriaCatalogDepth": 1}):
+        assert run_js(f"dlPlaceInHistory({json.dumps(state)}, '', null)") is None
+        assert run_js(f"dlPlaceInHistory({json.dumps(state)}, '', {json.dumps(origin)})") == origin
 
 
 def test_the_folder_list_says_when_it_is_incomplete():
@@ -635,8 +666,9 @@ def test_the_address_of_a_folders_result_and_who_answers_it():
     (r"baseline/ | p={p:[0-9]+(\.[0-9]+)?}_n={n:[0-9]{3}}/", ["baseline/", "p={p}_n={n}/"]),
     (r"{f:[^/]*\.step} | {g:a | b}.txt | _refs\.json", ["*.step", "{g}.txt", r"_refs\.json"]),
     (r"{f:job\.inp} | {r:[^/]}.x", ["job.inp", "?.x"]),
+    (r"{ignored:venv|node_modules}/ | {ignored:[^/]*\.log|a{2}} | {ignored_file:b}", ["folder names that aren’t checked"] + 2 * ["file names that aren’t checked"]),
     (r"{n:[0-9]+}/ | {n:[a-z]+}/", [r"{n:[0-9]+}/", r"{n:[a-z]+}/"])],   # would read the same: shown in full
-    ids=["tokens", "wildcard", "literal", "twins"])
+    ids=["tokens", "wildcard", "literal", "ignored", "twins"])
 def test_allowed_names_are_a_readable_list(stored, shown):
     got = run_js(f"dlAllowedNames({json.dumps(stored)})")
     assert [n["shown"] for n in got] == shown
@@ -652,7 +684,7 @@ def test_what_the_enforcement_mode_means():
     assert run_js("dlModeSentence('advisory', true)") == "Advisory: problems are reported, and nobody is asked to act."
     assert "request for action" in run_js("dlModeSentence('enforced', true)")
     assert run_js("dlModeSentence('', true)") == "Whether anyone is asked to act is not recorded."
-    assert run_js("dlModeSentence('', false)").startswith("No rule uses it")
+    assert run_js("dlModeSentence('', false)").startswith("No rule applies to this folder")
 
 
 def test_a_name_is_the_stored_one_or_the_whole_qualified_name():
@@ -670,6 +702,7 @@ def test_links_and_back_are_wired_in_both_stacks(base):
     deep = html[html.index("var folderLayout ="):]
     assert deep.index("history.replaceState(") < deep.index("setNavTarget({ guid: guid")
     assert "history.go(-1 - (history.state.dlSteps || 0));" in html
+    assert "var place = dlPlaceInHistory(ev.state, window.__egeriaNavTab, r.restore);" in html
     if "setUnresolvedNav(" in html:                              # calling it without declaring it breaks Back
         assert "setUnresolvedNav = " in html
 
