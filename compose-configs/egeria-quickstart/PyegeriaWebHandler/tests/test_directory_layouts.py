@@ -537,9 +537,176 @@ def test_zero_violations_carries_the_date():
 
 def test_headline_and_pattern_words():
     latest = {"score": 66, "checkedCount": 9, "conformingCount": 6, "violationCount": 3, "enforcementMode": "enforced"}
-    assert run_js(f"dlHeadline({json.dumps(latest)}, 'L', 'R')") == \
-        "66% conform (6 of 9 checked), 3 violations, against L under R (enforced)"
+    assert run_js(f"dlHeadline({json.dumps(latest)})") == "66% conform (6 of 9 checked), 3 problems"
+    assert run_js("dlHeadline({score: 90, violationCount: 1, checkedCount: null, conformingCount: null})") == "90% conform, 1 problem"
+    assert run_js("dlHeadline({score: null, violationCount: null, checkedCount: null, conformingCount: null})") == \
+        "Conformance score not recorded, problems not recorded"
     assert run_js(r"dlPatternMeaning('run_{n:\\d+}')") == r"A name of this form, where n = any text matching \d+"
+
+
+# ── The Folders view, links and the readable result ───────────────────────────────────────────────────────
+
+def test_the_use_route_names_the_folders_and_their_paths(platform, api):
+    platform.related[(RULE_GUID, "GovernedBy")] = [el("f1", "FileFolder", displayName="Sweep", pathName="/data/sweep"),
+                                                   el("f2", "FileFolder", displayName="No path")]
+    platform.related[("f1", "GovernedBy")] = platform.related[("f2", "GovernedBy")] = [RULE_EL]
+    row = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    assert row["folders"] == [{"guid": "f2", "displayName": "No path", "path": ""},
+                              {"guid": "f1", "displayName": "Sweep", "path": "/data/sweep"}]
+    assert row["folderCount"] == 2 and row["alsoLinked"] == []
+
+
+def test_a_folder_checked_against_another_layout_is_named_apart(platform, api):
+    platform.related[(FOLDER_GUID, "Schema")] = [el("own", "DirectorySchemaType")]
+    row = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    assert row["folders"] == [] and [f["guid"] for f in row["alsoLinked"]] == [FOLDER_GUID]
+
+
+def test_folders_not_read_are_not_an_empty_list(platform, api):
+    platform.fail_related = True
+    row = api.get(f"{LIST}/{SCHEMA_GUID}/use").json()
+    assert row["folders"] is None and row["alsoLinked"] is None
+
+
+LAYOUTS = [{"guid": "a", "displayName": "A layout", "ruleCount": 1, "enforcementMode": "advisory", "useRead": True, "alsoLinked": [],
+            "folders": [{"guid": "1", "displayName": "zeta", "path": "/z"}, {"guid": "2", "displayName": "Alpha", "path": ""}]},
+           {"guid": "b", "displayName": "B layout", "ruleCount": 0, "enforcementMode": None, "useRead": True, "folders": [],
+            "alsoLinked": [{"guid": "1", "displayName": "zeta", "path": "/z"}]},
+           {"displayName": "C layout", "useRead": False, "folders": None, "alsoLinked": None},
+           {"displayName": "D layout", "useRead": None}]
+
+
+def test_a_folder_has_one_row_naming_every_layout_it_is_linked_to():
+    rows = run_js(f"dlFolderRows({json.dumps(LAYOUTS)})")
+    assert [r["displayName"] for r in rows] == ["Alpha", "zeta"]
+    assert run_js(f"dlFolderRows({json.dumps(LAYOUTS)}).map(function(r) {{ return dlFolderLayoutsText(r); }})") == [
+        "A layout", "A layout · also linked to B layout"]        # no mode before the folder's own answer is read
+
+
+def answer(layout="a", rule=None, latest=None):
+    return {"state": "read", "findings": {"status": "checked" if latest else "not-checked", "latest": latest},
+            "layout": {"guid": layout, "displayName": "A layout", "rule": rule}}
+
+
+@pytest.mark.parametrize("got, text", [
+    (None, "A layout"), ({"state": "not-available"}, "A layout"),
+    (answer(rule={"enforcementMode": "advisory"}), "A layout · advisory"),
+    (answer(rule={"enforcementMode": "enforced"}), "A layout · enforced"),      # another rule of the same layout
+    (answer(rule={"enforcementMode": "enforced"}, latest={"enforcementMode": "advisory"}), "A layout · advisory"),
+    (answer(rule={"enforcementMode": ""}), "A layout · enforcement mode not recorded"),
+    (answer(), "A layout · no rule"),                                            # linked directly (Schema)
+    (answer(layout="other", rule={"enforcementMode": "enforced"}), "A layout")],
+    ids=["not-read", "absent", "advisory", "enforced", "as-checked", "not-recorded", "direct", "other-layout"])
+def test_a_folders_mode_is_its_own_never_the_layouts_first_rule(got, text):
+    row = {"applied": [{"guid": "a", "displayName": "A layout"}], "also": []}
+    assert run_js(f"dlFolderLayoutsText({json.dumps(row)}, {json.dumps(got)})") == text
+
+
+def test_back_reaches_this_tab_from_anywhere():
+    there = {"section": "data-assets", "tab": "directory-layouts"}
+    origin = {"section": "data-assets", "tab": "data-stores", "guid": "g"}
+    for state in ({"dl": {"folder": "f"}}, {"dl": {}}):
+        for on_screen in ("undefined", "false"):
+            assert run_js(f"dlPlaceInHistory({json.dumps(state)}, {on_screen}, null)") == there
+        assert run_js(f"dlPlaceInHistory({json.dumps(state)}, true, null)") is None
+        # Back from a View goes to where the View was made, also when that entry was first made in this tab.
+        assert run_js(f"dlPlaceInHistory({json.dumps(state)}, false, {json.dumps(origin)})") == origin
+    for state in (None, {}, {"egeriaCatalogDepth": 1}):
+        assert run_js(f"dlPlaceInHistory({json.dumps(state)}, false, null)") is None
+        assert run_js(f"dlPlaceInHistory({json.dumps(state)}, false, {json.dumps(origin)})") == origin
+
+
+def test_the_folder_list_says_when_it_is_incomplete():
+    assert run_js(f"dlFoldersIncomplete({json.dumps(LAYOUTS)}, true)") == [
+        "Still reading the folders of 1 layout…",
+        "This list is incomplete: the folders of C layout could not be read.",
+        "This list is incomplete: only the first 4 layouts were read."]
+    assert run_js(f"dlFoldersIncomplete({json.dumps(LAYOUTS[:2])}, false)") == []
+
+
+def checked(count):
+    return {"state": "read", "findings": {"status": "checked", "latest": {"violationCount": count}}}
+
+
+@pytest.mark.parametrize("answer, kind, words", [
+    ("undefined", "counting", "counting…"),
+    (None, "unknown", "problems not read"),
+    ({"state": "not-available"}, "unknown", "problems not read"),
+    ({"state": "read", "findings": {"status": "not-checked"}}, "unknown", "not yet checked"),
+    ({"state": "read", "findings": {"status": "not-known", "latest": None}}, "unknown", "latest result not known"),
+    (checked(None), "unknown", "problems not recorded"),
+    (checked(0), "none", "no problems"), (checked(1), "problems", "1 problem"), (checked(3), "problems", "3 problems")])
+def test_a_problem_count_is_shown_only_when_measured(answer, kind, words):
+    arg = answer if answer == "undefined" else json.dumps(answer)
+    assert run_js(f"dlProblemState({arg})") == {"kind": kind, "words": words}
+
+
+def test_only_with_problems_says_what_it_cannot_judge():
+    rows = [{"guid": g} for g in "abcd"]
+    results = {"a": checked(2), "b": checked(0), "c": None}
+    assert run_js(f"dlLeftOutText({json.dumps(rows)}, {json.dumps(results)})") == \
+        "Not shown: 1 folder is still being counted, and 1 folder has no known count."
+    assert run_js(f"dlLeftOutText({json.dumps(rows[:2])}, {json.dumps(results)})") == ""
+
+
+def test_a_layout_row_names_its_first_folders():
+    names = [{"displayName": n} for n in ("one", "two", "three", "four", "five")]
+    assert run_js(f"dlFirstFolders({{folders: {json.dumps(names)}}})") == "one, two, three and 2 more"
+    assert run_js(f"dlFirstFolders({{folders: {json.dumps(names[:3])}}})") == "one, two, three"
+    assert run_js("dlFirstFolders({folders: null})") == ""
+
+
+def test_the_address_of_a_folders_result_and_who_answers_it():
+    assert run_js("dlLinkTo('/tech-catalog', {folder: 'a b'})") == "/tech-catalog?guid=a%20b&view=folder-layout#data-assets"
+    assert run_js("dlLinkTo('/tech-catalog', {layout: 'g'})") == "/tech-catalog?guid=g#data-assets"
+    assert run_js("dlLinkTo('/tech-catalog', null)") == "/tech-catalog#data-assets"
+    assert run_js("[dlIsFolderResultLink('?guid=g&view=folder-layout', 'data-stores'), dlIsFolderResultLink('?guid=g', 'data-stores'),"
+                  " dlIsFolderResultLink('?guid=g&view=folder-layout', 'data-sets')]") == [True, False, False]
+
+
+@pytest.mark.parametrize("stored, shown", [
+    (r"baseline/ | p={p:[0-9]+(\.[0-9]+)?}_n={n:[0-9]{3}}/", ["baseline/", "p={p}_n={n}/"]),
+    (r"{f:[^/]*\.step} | {g:a | b}.txt | _refs\.json", ["*.step", "{g}.txt", r"_refs\.json"]),
+    (r"{f:job\.inp} | {r:[^/]}.x", ["job.inp", "?.x"]),
+    (r"{ignored:venv|node_modules}/ | {ignored:[^/]*\.log|a{2}} | {ignored_file:b}", ["folder names that aren’t checked"] + 2 * ["file names that aren’t checked"]),
+    (r"{n:[0-9]+}/ | {n:[a-z]+}/", [r"{n:[0-9]+}/", r"{n:[a-z]+}/"])],   # would read the same: shown in full
+    ids=["tokens", "wildcard", "literal", "ignored", "twins"])
+def test_allowed_names_are_a_readable_list(stored, shown):
+    got = run_js(f"dlAllowedNames({json.dumps(stored)})")
+    assert [n["shown"] for n in got] == shown
+    assert " | ".join(n["full"] for n in got) == stored      # nothing of what was stored is lost
+
+
+def test_nothing_allowed_is_said_in_words():
+    assert run_js("[dlNothingAllowed('no files'), dlNothingAllowed('no directories'), dlNothingAllowed('a')]") == \
+        ["No files are allowed here", "No folders are allowed here", None]
+
+
+def test_what_the_enforcement_mode_means():
+    assert run_js("dlModeSentence('advisory', true)") == "Advisory: problems are reported, and nobody is asked to act."
+    assert "request for action" in run_js("dlModeSentence('enforced', true)")
+    assert run_js("dlModeSentence('', true)") == "Whether anyone is asked to act is not recorded."
+    assert run_js("dlModeSentence('', false)").startswith("No rule applies to this folder")
+
+
+def test_a_name_is_the_stored_one_or_the_whole_qualified_name():
+    known = [{"qualifiedName": "A::B::cae::0.2.0::abcd", "displayName": "cae"}]
+    assert run_js(f"dlNameOf('A::B::cae::0.2.0::abcd', {json.dumps(known)})") == "cae"
+    assert run_js("dlNameOf('A::B::cae::0.2.0::abcd', [null])") == "A::B::cae::0.2.0::abcd"
+
+
+@pytest.mark.parametrize("base", [MODULE, FRESH], ids=["quickstart", "freshstart"])
+def test_links_and_back_are_wired_in_both_stacks(base):
+    html = (base / "tech-catalog.html").read_text()
+    assert "var folderLayout = dlIsFolderResultLink(window.location.search, tab);" in html
+    assert "displayName: disp, folderLayout: folderLayout });" in html
+    # The address is cleared before the tab opens, because the tab then writes its own.
+    deep = html[html.index("var folderLayout ="):]
+    assert deep.index("history.replaceState(") < deep.index("setNavTarget({ guid: guid")
+    assert "history.go(-1 - (history.state.dlSteps || 0));" in html
+    assert "var place = dlPlaceInHistory(ev.state, window.__egeriaDirectoryLayoutsOnScreen, r.restore);" in html
+    if "setUnresolvedNav(" in html:                              # calling it without declaring it breaks Back
+        assert "setUnresolvedNav = " in html
 
 
 def test_a_layout_still_being_counted_never_says_zero_folders():
@@ -621,6 +788,17 @@ def test_unmarked_violations_say_when_current_actions_are_not_known(known):
     assert bool(warning) is (not known)
     if warning:
         assert warning[0] < text.index("Path")  # above the violations table
+    assert "Action" not in text                 # no row has an action: no empty column
+    assert ("No action was requested for these problems." in text) is known
+
+
+def test_the_action_column_shows_when_an_action_was_requested():
+    latest = {"score": 50, "checkedCount": 2, "conformingCount": 1, "violationCount": 2, "violationsListed": True}
+    rows = [{"violationType": "UNEXPECTED_FILE", "path": p, "action": a} for p, a in (("a.txt", {"guid": "x"}), ("b.txt", None))]
+    text = card_text({"status": "checked", "latest": latest, "violations": rows, "violationsKnown": True,
+                      "history": [], "resolved": [], "earlierLayouts": [], "notes": [], "proposed": None})
+    assert "Action" in text and any("action requested" in t for t in text)
+    assert not any("No action was requested" in t for t in text)
 
 
 def test_only_an_undated_checked_row_gets_a_hint():
