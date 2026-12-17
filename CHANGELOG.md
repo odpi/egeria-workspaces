@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The PyegeriaWebHandler images no longer bake in local leftovers** ([#927](https://github.com/odpi/egeria-workspaces/pull/927)): a `.dockerignore` in the quickstart and freshstart build contexts leaves out `logs/`, `debug_log.log`, `__pycache__/` and `.pytest_cache/`.
 
 ### Fixed
+- **Changing a user's account status on the Audit page works**, quickstart and freshstart. The account was sent without its request body, so Egeria never received it. **Needs an Egeria with odpi/egeria #9513:** an earlier one drops the person's password when an account is saved this way.
 - **Editing a user in freshstart's Admin page can no longer remove groups it didn't show.** The form read roles and groups from the user list, which doesn't have those held through a named list, and sent back what was ticked. Since odpi/egeria #9513, Egeria takes that as the complete list and removes the rest. The form now reads them from Egeria, marks inherited ones, and sends roles or groups only when they were changed. If the account can't be read, they can't be changed.
 - **An Egeria refusal is no longer shown as a success in freshstart's Admin page.** Egeria reports most refusals inside an HTTP 200 answer, which the create, edit, disable and reset-password actions took as saved. They now show Egeria's reason and leave the user file alone.
 - **Freshstart's The Catalog no longer goes blank on "Back"** after a View.
