@@ -523,6 +523,80 @@ _SECURITY_OFFICER_BASE = (
 )
 
 
+def _check_egeria_answer(r: httpx.Response, what: str) -> dict:
+    """The JSON of an Egeria answer, or an HTTPException that says why Egeria refused.
+
+    Egeria reports most refusals inside an HTTP 200 answer (relatedHTTPCode), so the HTTP status alone can't tell a
+    refusal from a success."""
+    try:
+        data = r.json()
+    except ValueError:
+        data = None
+    data = data if isinstance(data, dict) else {}
+    code = r.status_code if r.status_code >= 400 else data.get("relatedHTTPCode") or r.status_code
+    if code in (200, 201, 204):
+        return data
+    reason = data.get("exceptionErrorMessage") or r.text[:300]
+    if _LISTS_REFUSED in r.text:
+        reason = ("Some roles and groups contain others. One that a person gets through another can't be taken away "
+                  "here, and choosing one that is inside others means choosing those too. Egeria says: " + reason)
+    raise HTTPException(status_code=code if 400 <= code <= 599 else 502, detail=f"Egeria {what}. {reason}")
+
+
+# YAMLErrorCode.UNACHIEVABLE_LIST_MEMBERSHIP: the roles or groups sent aren't the ones the person would end up with.
+_LISTS_REFUSED = "YAML-SECRETS-STORE-CONNECTOR-400-001"
+
+
+async def _fetch_account(target_id: str) -> dict:
+    """The account as Egeria has it: roles and groups include the inherited ones, and secrets are left out."""
+    guid = await _get_platform_guid()
+    admin_token = await _get_admin_egeria_token()
+    async with httpx.AsyncClient(verify=False) as client:
+        r = await client.get(
+            f"{_SECURITY_OFFICER_BASE}/platforms/{guid}/user-accounts/{target_id}",
+            headers=_egeria_headers(admin_token),
+            timeout=30,
+        )
+    account = _check_egeria_answer(r, "could not return this account").get("userAccount")
+    if not account:
+        raise HTTPException(status_code=404, detail=f"User {target_id!r} not found in Egeria")
+    return account
+
+
+async def _save_account(body: dict) -> None:
+    """Send a UserAccountRequestBody to Egeria. Since odpi/egeria #9513 the roles and groups in it are the complete
+    list the person should have: any direct membership missing from it is removed."""
+    guid = await _get_platform_guid()
+    admin_token = await _get_admin_egeria_token()
+    async with httpx.AsyncClient(verify=False) as client:
+        r = await client.post(
+            f"{_SECURITY_OFFICER_BASE}/platforms/{guid}/user-accounts",
+            json=body,
+            headers=_egeria_headers(admin_token),
+            timeout=30,
+        )
+    _check_egeria_answer(r, "refused the change")
+
+
+def _inherited(target_id: str, account: dict) -> dict:
+    """Which of the account's roles and groups the person only has because a list they are in is inside another list.
+
+    Egeria's answer doesn't say. The user directory does: a membership is direct if the list names the person, or
+    their own entry names the list. None means it couldn't be worked out."""
+    try:
+        data = _read_omsecrets()
+        entry = _secrets_users(data).get(target_id) or {}
+        direct = {name for name, named in _secrets_named_lists(data).items()
+                  if target_id in ((named or {}).get("userMembers") or [])}
+    except Exception as exc:
+        logger.warning(f"Could not tell direct from inherited roles and groups: {type(exc).__name__}")
+        return {"inheritedRoles": None, "inheritedGroups": None}
+    return {
+        key: [n for n in account.get(field) or [] if n not in direct and n not in (entry.get(field) or [])]
+        for key, field in (("inheritedRoles", "securityRoles"), ("inheritedGroups", "securityGroups"))
+    }
+
+
 def _build_user_account_body(req: CreateUserRequest) -> dict:
     other: dict = {}
     if req.defaultZones:
@@ -574,17 +648,7 @@ async def list_egeria_users(admin: CurrentUser = Depends(require_admin)):
 @router.post("/api/admin/egeria-users")
 async def create_egeria_user(req: CreateUserRequest, admin: CurrentUser = Depends(require_admin)):
     # SecurityOfficer: immediate in-memory effect (user can log in right away)
-    guid = await _get_platform_guid()
-    admin_token = await _get_admin_egeria_token()
-    async with httpx.AsyncClient(verify=False) as client:
-        r = await client.post(
-            f"{_SECURITY_OFFICER_BASE}/platforms/{guid}/user-accounts",
-            json=_build_user_account_body(req),
-            headers=_egeria_headers(admin_token),
-            timeout=30,
-        )
-    if r.status_code not in (200, 201):
-        raise HTTPException(status_code=r.status_code, detail=f"Egeria error: {r.text[:300]}")
+    await _save_account(_build_user_account_body(req))
     # Mirror to YAML so the admin list shows the user immediately
     if _SECRETS_PATH.exists():
         async with _SECRETS_FILE_LOCK:
@@ -607,17 +671,7 @@ async def create_egeria_user(req: CreateUserRequest, admin: CurrentUser = Depend
 @router.get("/api/admin/egeria-users/{target_id}")
 async def get_egeria_user(target_id: str, admin: CurrentUser = Depends(require_admin)):
     """Return full account details for a single user (for populating the admin edit modal)."""
-    guid = await _get_platform_guid()
-    admin_token = await _get_admin_egeria_token()
-    async with httpx.AsyncClient(verify=False) as client:
-        r = await client.get(
-            f"{_SECURITY_OFFICER_BASE}/platforms/{guid}/user-accounts/{target_id}",
-            headers=_egeria_headers(admin_token),
-            timeout=30,
-        )
-    if r.status_code != 200:
-        raise HTTPException(status_code=404, detail=f"User {target_id!r} not found in Egeria")
-    user_account = r.json().get("userAccount") or {}
+    user_account = await _fetch_account(target_id)
     other = user_account.get("otherProperties") or {}
     return {
         "userId":            target_id,
@@ -628,6 +682,7 @@ async def get_egeria_user(target_id: str, admin: CurrentUser = Depends(require_a
         "userAccountType":   user_account.get("userAccountType", "EMPLOYEE"),
         "securityRoles":     user_account.get("securityRoles") or [],
         "securityGroups":    user_account.get("securityGroups") or [],
+        **_inherited(target_id, user_account),
         "otherProperties": {
             "defaultZones": other.get("defaultZones", ""),
             "publishZones":  other.get("publishZones",  ""),
@@ -641,17 +696,7 @@ async def update_egeria_user(
     req: UpdateUserRequest,
     admin: CurrentUser = Depends(require_admin),
 ):
-    guid = await _get_platform_guid()
-    admin_token = await _get_admin_egeria_token()
-    async with httpx.AsyncClient(verify=False) as client:
-        get_r = await client.get(
-            f"{_SECURITY_OFFICER_BASE}/platforms/{guid}/user-accounts/{target_id}",
-            headers=_egeria_headers(admin_token),
-            timeout=30,
-        )
-    if get_r.status_code != 200:
-        raise HTTPException(status_code=404, detail="User not found in Egeria")
-    current = get_r.json().get("userAccount", {})
+    current = await _fetch_account(target_id)
     if req.userName is not None:
         current["userName"] = req.userName
     if req.givenName is not None:
@@ -662,22 +707,15 @@ async def update_egeria_user(
         current["securityRoles"] = req.securityRoles
     if req.securityGroups is not None:
         current["securityGroups"] = req.securityGroups
-    other = current.get("otherProperties", {})
+    other = current.get("otherProperties") or {}
     if req.defaultZones is not None:
         other["defaultZones"] = ",".join(req.defaultZones)
     if req.publishZones is not None:
         other["publishZones"] = ",".join(req.publishZones)
     current["otherProperties"] = other
-    async with httpx.AsyncClient(verify=False) as client:
-        r = await client.post(
-            f"{_SECURITY_OFFICER_BASE}/platforms/{guid}/user-accounts",
-            json={"class": "UserAccountRequestBody", "userAccount": current},
-            headers=_egeria_headers(admin_token),
-            timeout=30,
-        )
-    if r.status_code not in (200, 201):
-        raise HTTPException(status_code=r.status_code, detail=f"Egeria error: {r.text[:300]}")
-    # Mirror changes to YAML so the list reflects them immediately
+    await _save_account({"class": "UserAccountRequestBody", "userAccount": current})
+    # Mirror the names to YAML so the list reflects them immediately. Not the roles and groups: Egeria saves those in
+    # this file itself, and the list here includes inherited ones, which must not end up in the person's own entry.
     if _SECRETS_PATH.exists():
         async with _SECRETS_FILE_LOCK:
             data = _read_omsecrets()
@@ -690,10 +728,6 @@ async def update_egeria_user(
                     entry["givenName"] = req.givenName
                 if req.surname is not None:
                     entry["surname"] = req.surname
-                if req.securityRoles is not None:
-                    entry["securityRoles"] = req.securityRoles
-                if req.securityGroups is not None:
-                    entry["securityGroups"] = req.securityGroups
                 users[target_id] = entry
                 _write_omsecrets(data)
     return {"userId": target_id, "status": "updated"}
@@ -701,27 +735,9 @@ async def update_egeria_user(
 
 @router.post("/api/admin/egeria-users/{target_id}/disable")
 async def disable_egeria_user(target_id: str, admin: CurrentUser = Depends(require_admin)):
-    guid = await _get_platform_guid()
-    admin_token = await _get_admin_egeria_token()
-    async with httpx.AsyncClient(verify=False) as client:
-        get_r = await client.get(
-            f"{_SECURITY_OFFICER_BASE}/platforms/{guid}/user-accounts/{target_id}",
-            headers=_egeria_headers(admin_token),
-            timeout=30,
-        )
-    if get_r.status_code != 200:
-        raise HTTPException(status_code=404, detail="User not found in Egeria")
-    current = get_r.json().get("userAccount", {})
+    current = await _fetch_account(target_id)
     current["userAccountStatus"] = "DISABLED"
-    async with httpx.AsyncClient(verify=False) as client:
-        r = await client.post(
-            f"{_SECURITY_OFFICER_BASE}/platforms/{guid}/user-accounts",
-            json={"class": "UserAccountRequestBody", "userAccount": current},
-            headers=_egeria_headers(admin_token),
-            timeout=30,
-        )
-    if r.status_code not in (200, 201):
-        raise HTTPException(status_code=r.status_code, detail=f"Egeria error: {r.text[:300]}")
+    await _save_account({"class": "UserAccountRequestBody", "userAccount": current})
     if _SECRETS_PATH.exists():
         async with _SECRETS_FILE_LOCK:
             data = _read_omsecrets()
@@ -738,28 +754,10 @@ async def reset_egeria_password(
     req: ResetPasswordRequest,
     admin: CurrentUser = Depends(require_admin),
 ):
-    guid = await _get_platform_guid()
-    admin_token = await _get_admin_egeria_token()
-    async with httpx.AsyncClient(verify=False) as client:
-        get_r = await client.get(
-            f"{_SECURITY_OFFICER_BASE}/platforms/{guid}/user-accounts/{target_id}",
-            headers=_egeria_headers(admin_token),
-            timeout=30,
-        )
-    if get_r.status_code != 200:
-        raise HTTPException(status_code=404, detail="User not found in Egeria")
-    current = get_r.json().get("userAccount", {})
+    current = await _fetch_account(target_id)
     current["userAccountStatus"] = "CREDENTIALS_EXPIRED"
     current["secrets"] = {"clearPassword": req.clearPassword}
-    async with httpx.AsyncClient(verify=False) as client:
-        r = await client.post(
-            f"{_SECURITY_OFFICER_BASE}/platforms/{guid}/user-accounts",
-            json={"class": "UserAccountRequestBody", "userAccount": current},
-            headers=_egeria_headers(admin_token),
-            timeout=30,
-        )
-    if r.status_code not in (200, 201):
-        raise HTTPException(status_code=r.status_code, detail=f"Egeria error: {r.text[:300]}")
+    await _save_account({"class": "UserAccountRequestBody", "userAccount": current})
     if _SECRETS_PATH.exists():
         async with _SECRETS_FILE_LOCK:
             data = _read_omsecrets()
