@@ -15,7 +15,7 @@ a page generated from the profiles themselves.
   13 findings), report drift (13 new since last survey), then the real ds000117 file list, reported and not scored. That part runs locally with
   Python and PyYAML. A second, **trial** part records a hand-written layout (`bids-study-template.txt`) in an Egeria 6.4 platform, has Egeria
   survey the two studies, and compares the findings (`layout_egeria.py`). It needs the network, uses pyegeria 6.3.11, and
-  writes elements named `trial-nb05-...`; without an Egeria password those cells do nothing. The Resource Explorer step is not wired up yet.
+  writes elements named `trial-nb05-...`; those cells do nothing until you set `WRITE_TO_EGERIA = True` in the notebook. The Resource Explorer step is not wired up yet.
   `layout_show.py`, beside the notebooks, draws the trees and tables.
 - [04a Simulation-case layout](04a%20simulation-case-layout.ipynb): which cases of a parametric FEA sweep exist, which ran, which are not part of
   the planned grid, and where are the results? Generate a synthetic CalculiX-shaped sweep, recognize it with `generic-relevance` alone

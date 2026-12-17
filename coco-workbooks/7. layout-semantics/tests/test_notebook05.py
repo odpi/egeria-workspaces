@@ -4,6 +4,8 @@
 generated study, running the Egeria steps twice against a stand-in, and the committed notebook's form.
 
 The tests that need pyegeria's directory-layout code or its layout recognizer skip without it."""
+import contextlib
+import io
 import json
 import re
 import sys
@@ -213,6 +215,74 @@ def test_survey_returns_only_this_runs_report_and_says_when_it_fails():
         le.survey_folder(Fake(None, ["IN_PROGRESS"]), "f", limit_seconds=0.01, every=0.02, say=quiet)
 
 
+# ---- the switch ---------------------------------------------------------------------------------------------------------------------
+
+class Signed(Fake):
+    """The stand-in above, which also remembers who signed in."""
+
+    def __init__(self):
+        super().__init__(None)
+        self.signed_in_as = []
+
+
+def run_notebook(monkeypatch, shared, egeria, switch, user="someone", password="not-a-password"):
+    """Run every code cell but the install, and return its names and what it printed."""
+    monkeypatch.chdir(HERE)
+    for name, value in {"LAYOUT_TRIAL_DIR": str(shared), "EGERIA_USER": user, "EGERIA_USER_PASSWORD": password}.items():
+        monkeypatch.setenv(name, value) if value else monkeypatch.delenv(name, raising=False)
+
+    def sign_in(server, url, as_user, secret):
+        egeria.signed_in_as.append(as_user)
+        return egeria
+
+    def survey(explorer, folder, **kwargs):
+        study = "changed" if folder == names["folders"]["trial-nb05-drifted"] else "clean"
+        return dict(names["offline"][study], requestsForAction=names["offline"][study]["violationCount"])
+
+    monkeypatch.setattr(le, "Egeria", sign_in)
+    monkeypatch.setattr(le, "survey_folder", survey)
+    names, out = {"__name__": "__main__"}, io.StringIO()
+    with contextlib.redirect_stdout(out):
+        for c in json.loads(NB.read_text(encoding="utf-8"))["cells"]:
+            source = "".join(c["source"])
+            if switch:
+                source = source.replace("WRITE_TO_EGERIA = False ", "WRITE_TO_EGERIA = True ")
+            if c["cell_type"] == "code" and not source.startswith("%"):
+                exec(compile(source, c["id"], "exec"), names)
+    return names, out.getvalue()
+
+
+def test_run_all_writes_nothing_until_it_is_switched_on(monkeypatch, tmp_path):
+    pytest.importorskip("pyegeria.layout")
+    egeria = Signed()           # the password is set, as the quickstart does for every notebook
+    names, out = run_notebook(monkeypatch, tmp_path, egeria, switch=False)
+    assert names["egeria"] is None and egeria.signed_in_as == [] and egeria.writes == []
+    assert list(tmp_path.iterdir()) == [], "nothing is copied to the shared folder"
+    assert "WRITE_TO_EGERIA is False" in out and "Signed in" not in out
+    assert out.count("Not run: WRITE_TO_EGERIA is False") == 2 and "Egeria was NOT checked: WRITE_TO_EGERIA is False" in out
+
+
+@pytest.mark.parametrize("user, says", [("someone", "Signed in as someone (from EGERIA_USER)."),
+                                        (None, "Signed in as peterprofile (the default).")])
+def test_switched_on_it_records_and_says_who_is_signed_in(monkeypatch, tmp_path, user, says):
+    pytest.importorskip("pyegeria.core.directory_layout")
+    pytest.importorskip("pyegeria.layout")
+    egeria = Signed()
+    names, out = run_notebook(monkeypatch, tmp_path, egeria, switch=True, user=user)
+    assert says in out and egeria.signed_in_as == [user or "peterprofile"]
+    assert [egeria.writes.count(w) for w in ("layout", "rule", "folder", "governed-by")] == [1, 1, 2, 2]
+    assert sorted(p.name for p in (tmp_path / "trial-nb05-layouts").iterdir()) == ["trial-nb05-clean", "trial-nb05-drifted"]
+    assert "check_layout, the recognizer and Egeria." in out and "not-a-password" not in out
+
+
+def test_switched_on_with_no_password_nobody_is_signed_in(monkeypatch, tmp_path):
+    pytest.importorskip("pyegeria.layout")
+    monkeypatch.setattr("getpass.getpass", lambda *a: "")
+    egeria = Signed()
+    names, out = run_notebook(monkeypatch, tmp_path, egeria, switch=True, password=None)
+    assert egeria.signed_in_as == [] and egeria.writes == [] and "no password was given" in out
+
+
 # ---- the committed notebook ---------------------------------------------------------------------------------------------------------
 
 def test_notebook_is_committed_clean_and_holds_no_secret_or_local_path():
@@ -220,6 +290,7 @@ def test_notebook_is_committed_clean_and_holds_no_secret_or_local_path():
     assert all(not c.get("outputs") and c.get("execution_count") is None for c in cells if c["cell_type"] == "code")
     text = "\n".join("".join(c["source"]) for c in cells) + (HERE / "layout_egeria.py").read_text()
     assert not re.search(r"/Users/|user_pass\s*=\s*['\"]|PASSWORD['\"]\s*,\s*['\"]", text)
+    assert "\nWRITE_TO_EGERIA = False " in text, "committed switched off"
     assert "Not wired up yet" not in text
     assert '%pip install -q "pyegeria==6.3.11"' in text, "the release pin at the top"
     assert not re.search(r"github\.com/odpi/egeria-python@[0-9a-f]{40}", text) and "Trial only" not in text, "no trial install left"
