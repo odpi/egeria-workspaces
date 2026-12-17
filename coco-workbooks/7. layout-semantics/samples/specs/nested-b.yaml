@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright Contributors to the Egeria project.
+# Notebook 08, sweep-b. The first three are faults a layout can see; the last one it can't: the name is well formed, but E999 is not a
+# value of the planned grid.
+mutations:
+  - class: missing-input-deck
+  - class: off-grammar-case-name
+    variant: wrong-case
+  - class: unexpected-top-level-folder
+  - class: off-grid-value
+    variant: E
