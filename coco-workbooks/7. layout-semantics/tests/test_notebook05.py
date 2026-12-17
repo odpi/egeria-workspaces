@@ -165,7 +165,9 @@ class Fake:
             self.reports.append(self.pending)
         return {"properties": {"activityStatus": status}}
 
-    def get_layout_conformance(self, folder, page_size):
+    def get_layout_conformance(self, folder, start_from, page_size):
+        if start_from:
+            return []
         data = {"layoutStandard": le.LAYOUT_QN, "checkedCount": 4, "violationCount": 0, "violations": []}
         return [{"guid": "annotation", "properties": {"annotationType": le.CONFORMANCE, "conformanceScore": 100,
                                                       "jsonProperties": json.dumps(data)}}] if self.reports else []
