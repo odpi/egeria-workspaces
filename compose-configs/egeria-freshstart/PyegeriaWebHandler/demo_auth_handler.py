@@ -836,8 +836,7 @@ async def delete_egeria_user(target_id: str, admin: CurrentUser = Depends(requir
             headers=_egeria_headers(admin_token),
             timeout=30,
         )
-    if r.status_code not in (200, 201, 204):
-        raise HTTPException(status_code=r.status_code, detail=f"Egeria error: {r.text[:300]}")
+    _check_egeria_answer(r, "refused to delete this user")
     if _SECRETS_PATH.exists():
         async with _SECRETS_FILE_LOCK:
             data = _read_omsecrets()

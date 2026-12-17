@@ -104,6 +104,7 @@ class Egeria:
 class Portal:
     def __init__(self, monkeypatch, tmp_path):
         self.get_answer = self.save_answer = None
+        self.delete_answer = {"class": "VoidResponse", "relatedHTTPCode": 200}
         self.saved = []
         self.file = tmp_path / "directory.yaml"
         self.file.write_text(yaml.dump(DIRECTORY))
@@ -113,6 +114,8 @@ class Portal:
             if request.method == "GET":
                 return httpx.Response(200, json=self.get_answer or {
                     "relatedHTTPCode": 200, "userAccount": self.egeria.account(request.url.path.rsplit("/", 1)[1])})
+            if request.method == "DELETE":
+                return httpx.Response(200, json=self.delete_answer)
             body = json.loads(request.content)
             self.saved.append(body)
             return httpx.Response(200, json=self.save_answer or self.egeria.save(body["userAccount"]))
@@ -258,6 +261,22 @@ def test_a_refused_new_user_is_not_added_to_the_list(portal):
     before = portal.file.read_text()
     assert portal.http.post("/api/admin/egeria-users", json={"userId": "new", "clearPassword": "x"}).status_code == 400
     assert portal.file.read_text() == before
+
+
+def test_a_refused_delete_is_reported_and_the_user_stays_in_the_file(portal):
+    portal.delete_answer = {"class": "VoidResponse", "relatedHTTPCode": 403,
+                            "exceptionErrorMessage": "User admin is not authorized to delete accounts"}
+    before = portal.file.read_text()
+    answer = portal.http.delete(URL)
+    assert answer.status_code == 403
+    assert "refused to delete this user" in answer.json()["detail"]
+    assert "not authorized to delete accounts" in answer.json()["detail"]
+    assert portal.file.read_text() == before
+
+
+def test_a_delete_egeria_accepts_takes_the_user_out_of_the_file(portal):
+    assert portal.http.delete(URL).json() == {"userId": "person", "status": "deleted"}
+    assert "person" not in portal.egeria.read()["users"]
 
 
 @pytest.mark.parametrize("answer, status, words", [
