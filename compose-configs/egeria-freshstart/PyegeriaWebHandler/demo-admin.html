@@ -723,8 +723,10 @@
     }).join('');
   }
 
-  // What is ticked now, or undefined (so it isn't sent) when that is what the person already had.
-  function changedSelection(id, before) {
+  // The direct choices ticked now, or undefined (so they aren't sent) when they are what the person already had.
+  // Inherited ones are left out: the Portal works those out from the direct ones.
+  function changedSelection(id, held, inherited) {
+    var before = held.filter(function(n) { return !(inherited || []).includes(n); });
     var now = getSelected(id);
     var same = now.length === before.length && now.every(function(n) { return before.includes(n); });
     return same ? undefined : now;
@@ -732,7 +734,7 @@
 
   function getSelected(id) {
     var container = document.getElementById(id);
-    return Array.from(container.querySelectorAll('input[type="checkbox"]:checked')).map(function(cb) { return cb.value; });
+    return Array.from(container.querySelectorAll('input[type="checkbox"]:not(:disabled):checked')).map(function(cb) { return cb.value; });
   }
 
   function setSelected(id, values) {
@@ -812,7 +814,7 @@
     document.getElementById('modalTitle').textContent = 'Edit User — ' + (u.userId || '');
     document.getElementById('modalSaveBtn').textContent = 'Save Changes';
     // Roles, groups and zones come from Egeria. The user list can't fill them: it doesn't have the roles and groups
-    // held through a named list, and saving sends the complete list.
+    // held through a named list, and saving replaces what the person has.
     document.getElementById('mRoles').textContent = document.getElementById('mGroups').textContent = 'Reading from Egeria…';
     document.getElementById('userModal').classList.add('open');
     fetch('/api/admin/egeria-users/' + encodeURIComponent(u.userId))
@@ -863,8 +865,8 @@
         userName:       document.getElementById('mUserName').value.trim() || undefined,
         givenName:      document.getElementById('mGivenName').value.trim() || undefined,
         surname:        document.getElementById('mSurname').value.trim() || undefined,
-        securityRoles:  account ? changedSelection('mRoles', account.securityRoles) : undefined,
-        securityGroups: account ? changedSelection('mGroups', account.securityGroups) : undefined,
+        securityRoles:  account ? changedSelection('mRoles', account.securityRoles, account.inheritedRoles) : undefined,
+        securityGroups: account ? changedSelection('mGroups', account.securityGroups, account.inheritedGroups) : undefined,
         defaultZones:   account ? defaultZones : undefined,
         publishZones:   account ? publishZones : undefined,
       };

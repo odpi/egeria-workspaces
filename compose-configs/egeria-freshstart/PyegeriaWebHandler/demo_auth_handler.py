@@ -538,8 +538,8 @@ def _check_egeria_answer(r: httpx.Response, what: str) -> dict:
         return data
     reason = data.get("exceptionErrorMessage") or r.text[:300]
     if _LISTS_REFUSED in r.text:
-        reason = ("Some roles and groups contain others. One that a person gets through another can't be taken away "
-                  "here, and choosing one that is inside others means choosing those too. Egeria says: " + reason)
+        reason = ("Some roles and groups contain others, and these choices don't fit together. One that a person gets "
+                  "through another can't be taken away on its own. Egeria says: " + reason)
     raise HTTPException(status_code=code if 400 <= code <= 599 else 502, detail=f"Egeria {what}. {reason}")
 
 
@@ -578,23 +578,78 @@ async def _save_account(body: dict) -> None:
     _check_egeria_answer(r, "refused the change")
 
 
+def _memberships(target_id: str) -> tuple[dict, set, dict]:
+    """(named lists, the ones that name the person, the roles and groups in the person's own entry), from the user
+    directory. Egeria's answer for an account doesn't say which memberships are direct."""
+    data = _read_omsecrets()
+    named = {name: entry or {} for name, entry in (_secrets_named_lists(data) or {}).items()}
+    entry = (_secrets_users(data) or {}).get(target_id) or {}
+    return (named, {name for name, lst in named.items() if target_id in (lst.get("userMembers") or [])},
+            {field: set(entry.get(field) or []) for field in _LIST_TYPES})
+
+
+_LIST_TYPES = {"securityRoles": "SecurityRole", "securityGroups": "SecurityGroup"}
+
+
+def _with_outer_lists(named: dict, members: set) -> set:
+    """The lists in members and every list that contains one of them, at any depth. A role can contain a group."""
+    found, waiting = set(members), list(members)
+    while waiting:
+        inner = waiting.pop()
+        for name, lst in named.items():
+            if name not in found and inner in (lst.get("listMembers") or []):
+                found.add(name)
+                waiting.append(name)
+    return found
+
+
 def _inherited(target_id: str, account: dict) -> dict:
     """Which of the account's roles and groups the person only has because a list they are in is inside another list.
-
-    Egeria's answer doesn't say. The user directory does: a membership is direct if the list names the person, or
-    their own entry names the list. None means it couldn't be worked out."""
+    None means it couldn't be worked out."""
     try:
-        data = _read_omsecrets()
-        entry = _secrets_users(data).get(target_id) or {}
-        direct = {name for name, named in _secrets_named_lists(data).items()
-                  if target_id in ((named or {}).get("userMembers") or [])}
+        _, direct, own = _memberships(target_id)
     except Exception as exc:
         logger.warning(f"Could not tell direct from inherited roles and groups: {type(exc).__name__}")
         return {"inheritedRoles": None, "inheritedGroups": None}
     return {
-        key: [n for n in account.get(field) or [] if n not in direct and n not in (entry.get(field) or [])]
+        key: [n for n in account.get(field) or [] if n not in direct and n not in own[field]]
         for key, field in (("inheritedRoles", "securityRoles"), ("inheritedGroups", "securityGroups"))
     }
+
+
+def _complete_lists(target_id: str, roles: Optional[list], groups: Optional[list]) -> dict:
+    """The roles and groups to send for the ones the admin chose (None: leave those as they are).
+
+    Egeria refuses a save unless it is sent exactly what the person will end up with, inherited ones included, and a
+    change to a group can change the inherited roles. So this follows YAMLSecretsStoreConnector.saveUser: a chosen name
+    the person doesn't have yet makes them a member of that list, and only lists they are a member of bring in outer
+    ones; a name that is only in the person's own entry doesn't. Egeria makes the person a direct member of every name
+    sent that they don't have yet, so outer lists added this way become direct too."""
+    asked = {"securityRoles": roles, "securityGroups": groups}
+    try:
+        named, direct, own = _memberships(target_id)
+    except Exception as exc:
+        logger.warning(f"Could not work out inherited roles and groups: {type(exc).__name__}")
+        return {field: names for field, names in asked.items() if names is not None}   # Egeria may refuse, and say why
+
+    def of_type(names, field):
+        return {n for n in names if named.get(n, {}).get("listTypeName") == _LIST_TYPES[field]}
+
+    before = _with_outer_lists(named, direct)
+    chosen, members = {}, set()
+    for field, names in asked.items():
+        held = of_type(direct, field)
+        chosen[field] = held | own[field] if names is None else set(names)
+        members |= (held & chosen[field]) | (chosen[field] - of_type(before, field) - own[field])
+    after = _with_outer_lists(named, members)
+    result = {}
+    for field in asked:
+        result[field] = sorted(chosen[field] | of_type(after, field))
+        kept = sorted(((of_type(direct, field) | own[field]) - chosen[field]) & set(result[field]))
+        if kept:
+            raise HTTPException(status_code=400, detail=f"Nothing was changed. {', '.join(kept)} can't be removed here: "
+                                                        "this person also gets it through another role or group they are in.")
+    return result
 
 
 def _build_user_account_body(req: CreateUserRequest) -> dict:
@@ -648,7 +703,9 @@ async def list_egeria_users(admin: CurrentUser = Depends(require_admin)):
 @router.post("/api/admin/egeria-users")
 async def create_egeria_user(req: CreateUserRequest, admin: CurrentUser = Depends(require_admin)):
     # SecurityOfficer: immediate in-memory effect (user can log in right away)
-    await _save_account(_build_user_account_body(req))
+    body = _build_user_account_body(req)
+    body["userAccount"].update(_complete_lists(req.userId, req.securityRoles, req.securityGroups))
+    await _save_account(body)
     # Mirror to YAML so the admin list shows the user immediately
     if _SECRETS_PATH.exists():
         async with _SECRETS_FILE_LOCK:
@@ -703,10 +760,8 @@ async def update_egeria_user(
         current["givenName"] = req.givenName
     if req.surname is not None:
         current["surname"] = req.surname
-    if req.securityRoles is not None:
-        current["securityRoles"] = req.securityRoles
-    if req.securityGroups is not None:
-        current["securityGroups"] = req.securityGroups
+    if req.securityRoles is not None or req.securityGroups is not None:
+        current.update(_complete_lists(target_id, req.securityRoles, req.securityGroups))
     other = current.get("otherProperties") or {}
     if req.defaultZones is not None:
         other["defaultZones"] = ",".join(req.defaultZones)
