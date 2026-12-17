@@ -39,8 +39,9 @@ def needs_new_pyegeria():
         pytest.skip("this pyegeria does not carry a profile's ignore rules into a layout")
 
 
-def run(monkeypatch, shared=None, egeria=None):
-    """Run every code cell but the install. Returns (the notebook's variables, what it printed)."""
+def run(monkeypatch, shared=None, egeria=None, switch=True):
+    """Run every code cell but the install, with Part 2 switched on unless `switch` is False. Returns (the notebook's variables, what it
+    printed)."""
     monkeypatch.chdir(HERE)
     for name in [n for n in os.environ if n.startswith(("EGERIA_", "LAYOUT_TRIAL_"))]:
         monkeypatch.delenv(name)
@@ -54,6 +55,8 @@ def run(monkeypatch, shared=None, egeria=None):
     with contextlib.redirect_stdout(out):
         for c in cells():
             source = "".join(c["source"])
+            if switch:
+                source = source.replace("WRITE_TO_EGERIA = False ", "WRITE_TO_EGERIA = True ")
             if c["cell_type"] == "code" and not source.startswith("%"):
                 exec(compile(source, c["id"], "exec"), names)
     return names, out.getvalue()
@@ -72,6 +75,28 @@ def test_it_runs_with_no_egeria_and_matches_the_planted_faults(monkeypatch):
     assert [f["status"] for f in names["only_profile"]["sweep-b"]] == ["off-grid"]
     assert out.count("Not run:") == 3 and "Not compared" in out and "NOT CHECKED" not in out
     assert not names["WORK"].exists()
+
+
+@pytest.mark.usefixtures("needs_new_pyegeria")
+def test_run_all_writes_nothing_until_it_is_switched_on(monkeypatch, tmp_path):
+    monkeypatch.setattr(le, "Egeria", lambda *a: None)
+    fake = Fake(tmp_path)           # with this, run() sets a password, as the quickstart does for every notebook
+    names, out = run(monkeypatch, shared=tmp_path, egeria=fake, switch=False)
+    assert names["egeria"] is None and "WRITE_TO_EGERIA is False" in out and "Signed in" not in out
+    assert fake.writes == [] and list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.usefixtures("needs_new_pyegeria")
+def test_a_real_egeria_found_what_the_notebook_finds(monkeypatch):
+    """tests/fixtures/notebook08_first_run.json: both surveys of the notebook's first run against a real Egeria, without its GUIDs."""
+    real = json.loads((HERE / "tests" / "fixtures" / "notebook08_first_run.json").read_text(encoding="utf-8"))
+    names, _ = run(monkeypatch)
+    assert [n for n, r in real["first"].items() if r is None] == ["sweep-b"], "not linked, so left out"
+    for name, check in names["checks"].items():
+        there = real["second"][name]
+        assert there["checkedCount"] == check["checkedCount"]
+        assert names["problems"](there["findings"]) == names["problems"](check["findings"])
+        assert real["first"][name] in (None, there)
 
 
 @pytest.mark.usefixtures("needs_new_pyegeria")
@@ -190,7 +215,7 @@ def test_a_missing_link_leaves_a_study_out_and_a_second_run_adds_nothing(monkeyp
     assert {n: r["violationCount"] for n, r in names["second"].items()} == {"research-store": 0, "sweep-a": 0, "sweep-b": 3, "study-1": 0}
     assert {w: fake.writes.count(w) for w in ("layout", "rule", "folder", "folder-link")} == {
         "layout": 3, "rule": 3, "folder": 6, "folder-link": 5}, "what Part 2 says it writes"
-    assert fake.modes == {"advisory"}
+    assert fake.modes == {"advisory"} and "Signed in as peterprofile (the default)." in out
     assert all(name.startswith("trial-nb08-") or "/trial-nb08-" in name for name in fake.by_name)
     assert "not-a-password" not in out
 

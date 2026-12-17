@@ -40,5 +40,5 @@ a page generated from the profiles themselves.
   own, and check them together: the store passes while one sweep has three faults, and a fourth that only the full profile can see. That part
   runs locally. A second, **trial** part records the three layouts, advisory rules and folder links in an Egeria 6.4 platform and has one survey
   check all four folders, after first showing that a missing link leaves a study out with no error. It writes elements named `trial-nb08-...`;
-  without an Egeria password those cells do nothing. It needs pyegeria 6.3.13, newer than the
+  those cells do nothing until you set `WRITE_TO_EGERIA = True` in the notebook. It needs pyegeria 6.3.13, newer than the
   other notebooks here, because earlier releases don't carry a profile's list of files to ignore into the layout that Egeria checks.
