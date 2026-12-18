@@ -19,11 +19,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 # Egeria reset redeploys on. 6.3.2 (2026-11-22) brings My Profile's Work with
 # Projects / Find Project (egeria-python #604), mouse clicks that land on the right
 # row and footer keys (#605), and the Project Scope column in its project detail.
+# 6.3.15 (2026-12-18) lets a project's leaders run their projects from My Egeria:
+# full details, edit, record progress, members, project roles and delete (#689).
 # The floor matters:
 # right after a release PyPI's index can still offer the previous version, so a
 # lower floor can silently build without the fix. Textual and
 # textual-serve come with pyegeria -- don't pin them separately.
-ARG PYEGERIA_VERSION=pyegeria>=6.3.9
+ARG PYEGERIA_VERSION=pyegeria>=6.3.15
 ARG PYEGERIA_BUST=0
 RUN echo "pyegeria layer ${PYEGERIA_BUST}" \
     && pip install --no-cache-dir --retries 10 --timeout 60 "${PYEGERIA_VERSION}" --upgrade nest_asyncio

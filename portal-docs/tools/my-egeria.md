@@ -8,7 +8,16 @@ Access it from the portal tile or directly at `/my-egeria/`.
 
 ## What it shows
 
-A profile-centred view of the currently connected Egeria user: personal details, assigned roles, team memberships, and to-do actions, plus a data-catalog browsing view.
+A profile-centred view of the connected Egeria user: personal details, roles (press Enter on a team role to see the team), collections, blogs, journal and to-do actions. From there you can also:
+
+- work with your **projects**, and find others. If you lead a project (your assignment is Leader or ProjectManager), you can also edit it, record its progress, manage its members and its own roles, and delete it;
+- work with **communities**, and find others;
+- browse catalogs and **shop for data**, and see your **subscriptions**;
+- see **My Network**, your **bookmarks**, **technology types** and your **feedback**.
+
+## Who you are in My Egeria
+
+My Egeria starts as the demo persona the portal was set up with (`QUICKSTART_PERSONA_USER`), not as the person signed in to the portal. To act as someone else, use **Change User** and sign in with that persona.
 
 ---
 
