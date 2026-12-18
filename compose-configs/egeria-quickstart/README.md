@@ -490,9 +490,9 @@ License: CC BY 4.0, Copyright Contributors to the ODPi Egeria project.
 
 ## Troubleshooting
 
-### myEgeria fails to load when accessed via hostname (not localhost)
+### My Egeria fails to load when accessed via hostname (not localhost)
 
-**Symptom:** The myEgeria / My Profile page shows a blank screen or the textual app never connects when the browser URL uses a hostname other than `localhost` (e.g. `https://myserver.local:8843/my-egeria`).
+**Symptom:** The My Egeria page shows a blank screen or the textual app never connects when the browser URL uses a hostname other than `localhost` (e.g. `https://myserver.local:8843/my-egeria`).
 
 **Root cause:** `textual-serve` uses the `MY_EGERIA_PUBLIC_URL` environment variable to emit same-origin WebSocket and static-asset URLs. Without it set correctly, it emits `http://0.0.0.0:8020/...` or `https://localhost:8843/...` URLs that the browser blocks under its same-origin policy.
 
