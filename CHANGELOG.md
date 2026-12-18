@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A script to prune old Airflow run log directories** in `optional-associated-runtimes/airflow-marquez/` ([#905](https://github.com/odpi/egeria-workspaces/pull/905)). Airflow keeps no file-log retention of its own.
 
 ### Changed
+- **Both stacks' Egeria platform is pinned to the 6.4-SNAPSHOT build of Egeria main 486eaf83** (odpi/egeria #9519), by digest `sha256:10bd13af…545f1`, in quickstart, freshstart and the Helm chart. It has odpi/egeria #9513, which the Audit page and freshstart Admin fixes above need.
+- **The pyegeria floor is 6.3.15** in both Portal `requirements.txt` files and every `PYEGERIA_VERSION` default (Portal fast-api and portal images, Apache web images, Jupyter, My Egeria), and in `pyproject.toml` (`uv.lock` moves to 6.3.15) and the Dagster and Prefect example requirements. The Airflow/Marquez runtime keeps its own floor.
+- **My Egeria runs on pyegeria 6.3.15**, so a project's leaders can run their projects from it: edit, record progress, manage members and project roles, delete. The My Egeria docs page lists what it offers and says it runs as the persona the portal was set up with, not the signed-in portal user (Change User switches).
 - **Portal auto-heal reads Dr.Egeria's exit codes and backs off a failing family**, quickstart and freshstart. pyegeria #676 makes `dr_egeria` exit non-zero when a command fails; before this change, any non-zero exit stopped a family and the monitor re-healed it every 10 minutes, re-running its earlier files (and adding their journal notes) each pass. Now:
   - exit 1 (some commands failed) and 3 (no commands) are recorded for that file and the family carries on;
   - exit 2, 4, any other code, and a failed notebook still stop the family;
@@ -36,7 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The PyegeriaWebHandler images no longer bake in local leftovers** ([#927](https://github.com/odpi/egeria-workspaces/pull/927)): a `.dockerignore` in the quickstart and freshstart build contexts leaves out `logs/`, `debug_log.log`, `__pycache__/` and `.pytest_cache/`.
 
 ### Fixed
-- **Changing a user's account status on the Audit page works**, quickstart and freshstart. The account was sent without its request body, so Egeria never received it. **Needs an Egeria with odpi/egeria #9513:** an earlier one drops the person's password when an account is saved this way.
+- **Changing a user's account status on the Audit page works**, quickstart and freshstart. The account was sent without its request body, so Egeria never received it. **Needs an Egeria with odpi/egeria #9513**, which the platform pin below has.
 - **Editing a user in freshstart's Admin page can no longer remove groups it didn't show.** The form read roles and groups from the user list, which doesn't have those held through a named list, and sent back what was ticked. Since odpi/egeria #9513, Egeria takes that as the complete list and removes the rest. The form now reads them from Egeria, marks inherited ones, and sends roles or groups only when they were changed. The Portal adds the ones a choice brings with it through lists inside other lists, because Egeria refuses a list that leaves them out. If the account can't be read, they can't be changed.
 - **An Egeria refusal is no longer shown as a success in freshstart's Admin page.** Egeria reports most refusals inside an HTTP 200 answer, which the create, edit, disable, reset-password and delete actions took as done. They now show Egeria's reason and leave the user file alone.
 - **Freshstart's The Catalog no longer goes blank on "Back"** after a View.
