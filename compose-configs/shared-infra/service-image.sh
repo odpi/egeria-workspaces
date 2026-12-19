@@ -16,7 +16,8 @@ service_image_exists() {
 }
 
 # ensure_service_image SERVICE IMAGE [REQUIRED=1] [FORCE_REBUILD=0] [BUILT_ABOVE=0]
-#   REQUIRED       1: a failure stops the start (returns 1); 0: it warns (returns 2)
+#   REQUIRED       1: a failure stops the start (returns 1); 0: it warns, then returns 0 and the
+#                  existing image starts, or returns 2 when there is no image to start
 #   FORCE_REBUILD  1: build with --pull too (--refresh-platform)
 #   BUILT_ABOVE    1: the caller has just built this image itself (the pyegeria layer, with its
 #                  version arguments), or chose to keep the existing one (--no-refresh-pyegeria);

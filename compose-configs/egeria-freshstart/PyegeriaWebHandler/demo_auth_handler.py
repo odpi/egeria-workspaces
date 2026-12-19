@@ -380,8 +380,16 @@ def _credentials_expired(text: str) -> bool:
 
     Egeria's LoginController says "Credentials expired for user: <id>." only after the password has been checked, so a
     wrong password still reads as a plain refusal ("Bad credentials"). Since its March 2026 change the reply no longer
-    holds the status name CREDENTIALS_EXPIRED, which is all this used to look for; both are accepted."""
-    return "CREDENTIALS_EXPIRED" in text or "Credentials expired for user" in text
+    holds the status name CREDENTIALS_EXPIRED, which is all this used to look for; both are accepted. Only Egeria's
+    message is read, not the whole reply, so a user id that happens to contain either phrase changes nothing."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return False
+    message = data.get("exceptionErrorMessage") if isinstance(data, dict) else None
+    if not isinstance(message, str):
+        return False
+    return message.startswith("Credentials expired for user") or "CREDENTIALS_EXPIRED" in message
 
 
 @router.post("/api/auth/login")

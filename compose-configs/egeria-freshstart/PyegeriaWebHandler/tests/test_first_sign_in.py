@@ -55,3 +55,12 @@ def test_a_wrong_password_is_a_plain_refusal(login):
 def test_the_login_page_shows_the_form_on_that_answer():
     page = (dah.Path(__file__).resolve().parents[1] / "demo-login.html").read_text(encoding="utf-8")
     assert "res.status === 403 && res.data.credentials_expired" in page
+
+
+def test_a_user_id_containing_the_phrase_changes_nothing(login):
+    reply = _reply("User authentication failed for user: Credentials expired for user - Bad credentials")
+    assert login(401, reply).status_code == 401
+
+
+def test_a_reply_that_is_not_json_is_a_plain_refusal(login):
+    assert login(401, "Credentials expired for user: newperson.").status_code == 401
