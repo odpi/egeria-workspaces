@@ -212,8 +212,11 @@ services:
       # Add your own admin userId here after first login.
       EGERIA_ADMIN_USERS: "bootstrap"
       # Service account used to obtain fresh Egeria tokens for SecurityOfficer calls.
-      # Password must be set in .env as EGERIA_ADMIN_CALLER_PASSWORD (never here).
+      # Password must be set in .env as EGERIA_ADMIN_CALLER_PASSWORD (never here). The Admin pages
+      # (demo_config.EGERIA_ADMIN_CALLER_PASSWORD) read it under this name, so pass it through as well as
+      # EGERIA_USER_PASSWORD above; without this line, Admin refuses every user change.
       EGERIA_ADMIN_CALLER_ID: "bootstrap"
+      EGERIA_ADMIN_CALLER_PASSWORD: "${EGERIA_ADMIN_CALLER_PASSWORD:?set EGERIA_ADMIN_CALLER_PASSWORD in compose-configs/egeria-freshstart/.env - see the freshstart README, Required .env settings}"
       # Optional: override org name if not read from application.properties.
       EGERIA_ORG_NAME: "${EGERIA_ORG_NAME:-My Organisation}"
       EGERIA_USER_SECRETS_PATH: "/secrets/user-directory.omsecrets"
