@@ -374,12 +374,22 @@ class ConfigUpdateRequest(BaseModel):
 
 # ── Login / logout ─────────────────────────────────────────────────────────────
 
+def _credentials_expired(text: str) -> bool:
+    """True when Egeria refused the sign-in because the account's credentials have expired (a new account, or one whose
+    password an admin reset), so the person must choose a new password.
+
+    Egeria's LoginController says "Credentials expired for user: <id>." only after the password has been checked, so a
+    wrong password still reads as a plain refusal ("Bad credentials"). Since its March 2026 change the reply no longer
+    holds the status name CREDENTIALS_EXPIRED, which is all this used to look for; both are accepted."""
+    return "CREDENTIALS_EXPIRED" in text or "Credentials expired for user" in text
+
+
 @router.post("/api/auth/login")
 @limiter.limit(LOGIN_LIMIT)
 async def login(request: Request, req: LoginRequest, response: Response):
     status, text = await _egeria_token_call(req.user_id, req.password)
 
-    if "CREDENTIALS_EXPIRED" in text:
+    if _credentials_expired(text):
         return JSONResponse(
             status_code=403,
             content={"credentials_expired": True, "user_id": req.user_id},
