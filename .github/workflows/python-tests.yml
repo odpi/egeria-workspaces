@@ -107,6 +107,10 @@ jobs:
       run: |
         pytest tests/test_audit_user_status.py
 
+    - name: Run start-script image build tests
+      run: |
+        pytest tests/test_start_script_builds.py
+
     - name: Run Quickstart Handler tests
       run: |
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_fastapi_handler_health.py compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_mcp_server_basic.py
