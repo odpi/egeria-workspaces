@@ -103,6 +103,10 @@ jobs:
       run: |
         pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_user_admin_account_rules.py
 
+    - name: Freshstart Admin's user-account calls go to the platform, not a same-named element
+      run: |
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_platform_guid_lookup.py
+
     - name: The Audit page's account status change sends Egeria a complete request (both stacks)
       run: |
         pytest tests/test_audit_user_status.py

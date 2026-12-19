@@ -155,6 +155,15 @@ def _secrets_named_lists(data: dict) -> dict:
     return data.get("secretsCollections", {}).get("userDirectory", {}).get("namedLists", {})
 
 
+_PLATFORM_TYPE = "SoftwareServerPlatform"
+
+
+def _is_platform(element: dict) -> bool:
+    """True when the element is a SoftwareServerPlatform or a subtype of it (checked here too, not only in the query)."""
+    t = (element.get("elementHeader") or {}).get("type") or {}
+    return t.get("typeName") == _PLATFORM_TYPE or _PLATFORM_TYPE in (t.get("superTypeNames") or [])
+
+
 async def _get_platform_guid() -> str:
     """Return (and cache) the GUID of the Egeria platform element."""
     global _platform_guid_cache
@@ -168,8 +177,11 @@ async def _get_platform_guid() -> str:
             f"{EGERIA_PLATFORM_URL}/servers/{EGERIA_VIEW_SERVER}"
             "/api/open-metadata/classification-explorer/elements/by-exact-property-value"
         )
+        # Only platforms: content packs also hold elements named "OMAG Server Platform" (a SolutionComponent, for
+        # one), and taking the first match by name sent the user-account calls to that element instead.
         body = {
             "class": "FindPropertyNamesProperties",
+            "metadataElementTypeName": _PLATFORM_TYPE,
             "propertyValue": EGERIA_PLATFORM_NAME,
             "propertyNames": ["displayName", "qualifiedName", "resourceName"],
         }
@@ -177,11 +189,11 @@ async def _get_platform_guid() -> str:
             r = await client.post(url, json=body, headers=_egeria_headers(egeria_token), timeout=15)
         if r.status_code != 200:
             raise HTTPException(status_code=502, detail=f"Platform GUID lookup failed: HTTP {r.status_code}")
-        elements = r.json().get("elements", [])
+        elements = [e for e in (r.json().get("elements") or []) if _is_platform(e)]
         if not elements:
             raise HTTPException(
                 status_code=502,
-                detail=f"Platform element '{EGERIA_PLATFORM_NAME}' not found in metadata store",
+                detail=f"Platform element '{EGERIA_PLATFORM_NAME}' (type {_PLATFORM_TYPE}) not found in metadata store",
             )
         guid = elements[0]["elementHeader"]["guid"]
         _platform_guid_cache = guid
