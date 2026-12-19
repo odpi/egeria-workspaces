@@ -159,13 +159,19 @@ _PLATFORM_TYPE = "SoftwareServerPlatform"
 
 
 def _is_platform(element: dict) -> bool:
-    """True when the element is a SoftwareServerPlatform or a subtype of it (checked here too, not only in the query)."""
+    """False only when the element says it is some other type (a SoftwareServerPlatform subtype counts)."""
     t = (element.get("elementHeader") or {}).get("type") or {}
+    if not t.get("typeName"):
+        return True
     return t.get("typeName") == _PLATFORM_TYPE or _PLATFORM_TYPE in (t.get("superTypeNames") or [])
 
 
 async def _get_platform_guid() -> str:
-    """Return (and cache) the GUID of the Egeria platform element."""
+    """Return (and cache) the GUID of the Egeria platform element.
+
+    "OMAG Server Platform" (EGERIA_PLATFORM_NAME) is the platform's deployed implementation type, not its name, so ask
+    Runtime Manager for platforms of that type, as the Audit page does (audit_handler.list_platforms). A search by name
+    found only a content pack's SolutionComponent with that name, and the user-account calls went to it."""
     global _platform_guid_cache
     if _platform_guid_cache:
         return _platform_guid_cache
@@ -175,16 +181,9 @@ async def _get_platform_guid() -> str:
         egeria_token = await _get_admin_egeria_token()
         url = (
             f"{EGERIA_PLATFORM_URL}/servers/{EGERIA_VIEW_SERVER}"
-            "/api/open-metadata/classification-explorer/elements/by-exact-property-value"
+            "/api/open-metadata/runtime-manager/platforms/by-deployed-implementation-type"
         )
-        # Only platforms: content packs also hold elements named "OMAG Server Platform" (a SolutionComponent, for
-        # one), and taking the first match by name sent the user-account calls to that element instead.
-        body = {
-            "class": "FindPropertyNamesProperties",
-            "metadataElementTypeName": _PLATFORM_TYPE,
-            "propertyValue": EGERIA_PLATFORM_NAME,
-            "propertyNames": ["displayName", "qualifiedName", "resourceName"],
-        }
+        body = {"class": "FilterRequestBody", "filter": EGERIA_PLATFORM_NAME}
         async with httpx.AsyncClient(verify=False) as client:
             r = await client.post(url, json=body, headers=_egeria_headers(egeria_token), timeout=15)
         if r.status_code != 200:
@@ -193,7 +192,7 @@ async def _get_platform_guid() -> str:
         if not elements:
             raise HTTPException(
                 status_code=502,
-                detail=f"Platform element '{EGERIA_PLATFORM_NAME}' (type {_PLATFORM_TYPE}) not found in metadata store",
+                detail=f"No platform of deployed implementation type '{EGERIA_PLATFORM_NAME}' found in metadata store",
             )
         guid = elements[0]["elementHeader"]["guid"]
         _platform_guid_cache = guid
