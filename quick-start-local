@@ -234,7 +234,7 @@ ensure_service_image() {
   else
     echo "[quick-start-local] Local image missing for ${service_name} (${image_ref}); attempting build..."
   fi
-  if ! $COMPOSE_CMD -p egeria-quickstart -f egeria-quickstart.yaml build "${COMPOSE_BUILD_FLAGS[@]}" "$service_name"; then
+  if ! $COMPOSE_CMD -p egeria-quickstart -f egeria-quickstart.yaml build ${COMPOSE_BUILD_FLAGS[@]+"${COMPOSE_BUILD_FLAGS[@]}"} "$service_name"; then
     echo "[quick-start-local] Pull-enabled build failed for ${service_name}; retrying without pull..."
     if ! $COMPOSE_CMD -p egeria-quickstart -f egeria-quickstart.yaml build "$service_name"; then
       if [[ "$required" -eq 1 ]]; then
@@ -818,8 +818,13 @@ EOF
   ensure_service_image pyegeria-web egeria-quickstart-pyegeria-web:latest 1
   ensure_service_image jupyter-hub egeria-quickstart-jupyter:local 1
   ensure_service_image my-profile egeria-quickstart-my-profile:local 1
-  # Optional: alerts on egeria-main crashing/OOM-killing; harmless if the build fails.
-  ensure_service_image egeria-watchdog egeria-quickstart-egeria-watchdog:latest 0
+  # Optional: alerts on egeria-main crashing/OOM-killing. A failed build with no existing image (return 2) must not
+  # stop the start under set -e: the stack starts without the watchdog, and says so.
+  WATCHDOG_SERVICE="egeria-watchdog"
+  if ! ensure_service_image egeria-watchdog egeria-quickstart-egeria-watchdog:latest 0; then
+    WATCHDOG_SERVICE=""
+    echo "[quick-start-local] WARNING: starting without egeria-watchdog (optional): no image could be built."
+  fi
 
   APACHE_BUILD_OK=1
   echo "[quick-start-local] Ensuring apache-web image is available (optional)..."
@@ -841,18 +846,18 @@ EOF
     # Use timeout: containers are created in ~30s; health may take minutes (handled below).
     timeout 60 $COMPOSE_CMD -p egeria-quickstart \
       "${COMPOSE_FILES[@]}" \
-      up -d egeria-main pyegeria-web jupyter-hub obsidian egeria-watchdog 2>&1 || true
+      up -d egeria-main pyegeria-web jupyter-hub obsidian ${WATCHDOG_SERVICE} 2>&1 || true
     _podman_fix_network quickstart-egeria-main quickstart-pyegeria-web \
                         quickstart-jupyter-work-full obsidian-quickstart
     # Apache hasn't started yet — no DNS restart needed here
   else
     if ! $COMPOSE_CMD -p egeria-quickstart \
       "${COMPOSE_FILES[@]}" \
-      up -d ${COMPOSE_PULL_FLAGS} egeria-main pyegeria-web jupyter-hub obsidian egeria-watchdog; then
+      up -d ${COMPOSE_PULL_FLAGS} egeria-main pyegeria-web jupyter-hub obsidian ${WATCHDOG_SERVICE}; then
       echo "[quick-start-local] Pull-enabled core up failed; retrying without pull and without build..."
       $COMPOSE_CMD -p egeria-quickstart \
         "${COMPOSE_FILES[@]}" \
-        up -d --no-build egeria-main pyegeria-web jupyter-hub obsidian egeria-watchdog
+        up -d --no-build egeria-main pyegeria-web jupyter-hub obsidian ${WATCHDOG_SERVICE}
     fi
   fi
 

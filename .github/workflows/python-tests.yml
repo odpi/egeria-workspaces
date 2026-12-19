@@ -48,6 +48,14 @@ jobs:
       run: |
         pytest tests/test_airflow_log_pruner.py
 
+    - name: A failed optional watchdog build no longer stops quick-start-local
+      run: |
+        pytest tests/test_quickstart_optional_watchdog.py
+
+    - name: Freshstart's shared handlers (Favourites and others) read the signed-in user
+      run: |
+        (cd compose-configs/egeria-freshstart/PyegeriaWebHandler && pytest tests/test_shared_handlers_current_user.py)
+
     - name: WB2 clinical trials waits for the processes set-up-clinical-trial creates, and stops loudly if one never comes
       run: |
         pytest tests/test_wb2_clinical_trials_helpers.py
