@@ -105,11 +105,18 @@ Options:
                       ssh -L. Failure only warns.
   --skip-airflow-marquez
                       Don't deploy Airflow and Marquez, even with --demo.
+  --no-build          Start with the images already on this machine, as these
+                      scripts used to: a service's image is built only if it
+                      is missing. Without it, every run does a cached build of
+                      each service it starts, so a newer checkout's Dockerfiles
+                      (an Egeria pin, a pyegeria floor) reach the running stack;
+                      unchanged services are a quick cache hit.
   -h, --help          Show this help text.
 EOF
 }
 
 REFRESH_PLATFORM=0
+NO_BUILD=0
 REFRESH_PYEGERIA=default
 PYEGERIA_VERSION_REQUEST=""
 DEMO_MODE_FLAG=0
@@ -189,6 +196,10 @@ while [[ $# -gt 0 ]]; do
       ONLY_SYNC=1
       shift
       ;;
+    --no-build)
+      NO_BUILD=1
+      shift
+      ;;
     -h|--help)
       print_usage
       exit 0
@@ -213,50 +224,9 @@ if [[ "$DEMO_MODE_FLAG" -eq 1 || "$LAN_FLAG" -eq 1 ]]; then
 fi
 echo "[quick-start-local] Published ports bind to $(egeria_bind_description)."
 
-image_exists() {
-  local image_ref="$1"
-  $CONTAINER_ENGINE image inspect "$image_ref" >/dev/null 2>&1
-}
-
-ensure_service_image() {
-  local service_name="$1"
-  local image_ref="$2"
-  local required="${3:-1}"
-  local force_rebuild="${4:-0}"
-
-  if [[ "$force_rebuild" -eq 0 ]] && image_exists "$image_ref"; then
-    echo "[quick-start-local] Using existing local image for ${service_name}: ${image_ref}"
-    return 0
-  fi
-
-  if [[ "$force_rebuild" -eq 1 ]]; then
-    echo "[quick-start-local] Refreshing ${service_name} image (${image_ref}) to pull latest base image..."
-  else
-    echo "[quick-start-local] Local image missing for ${service_name} (${image_ref}); attempting build..."
-  fi
-  if ! $COMPOSE_CMD -p egeria-quickstart -f egeria-quickstart.yaml build "${COMPOSE_BUILD_FLAGS[@]}" "$service_name"; then
-    echo "[quick-start-local] Pull-enabled build failed for ${service_name}; retrying without pull..."
-    if ! $COMPOSE_CMD -p egeria-quickstart -f egeria-quickstart.yaml build "$service_name"; then
-      if [[ "$required" -eq 1 ]]; then
-        echo "[quick-start-local] ERROR: unable to build required service '${service_name}' and no local image exists (${image_ref})." >&2
-        return 1
-      fi
-      echo "[quick-start-local] WARNING: unable to build optional service '${service_name}'."
-      return 2
-    fi
-  fi
-
-  if image_exists "$image_ref"; then
-    return 0
-  fi
-
-  if [[ "$required" -eq 1 ]]; then
-    echo "[quick-start-local] ERROR: build finished but local image still not found for ${service_name} (${image_ref})." >&2
-    return 1
-  fi
-
-  return 2
-}
+source "$REPO_ROOT/compose-configs/shared-infra/service-image.sh"
+SERVICE_IMAGE_LOG="[quick-start-local]"
+SERVICE_IMAGE_COMPOSE=(-p egeria-quickstart -f egeria-quickstart.yaml)
 
 # Podman 3.x: podman-compose silently skips external networks at container creation.
 # Calling network connect on a running container takes effect immediately — the
@@ -813,11 +783,14 @@ EOF
       pyegeria-web jupyter-hub my-profile
   fi
 
+  # The pyegeria images were built just above with the version arguments, or kept on purpose
+  # (--no-refresh-pyegeria, or PyPI unreachable), so they pass BUILT_ABOVE=1: a build here,
+  # without those arguments, would undo the pin. Only a missing image is built.
   echo "[quick-start-local] Ensuring core images are available (platform, pyegeria-web, jupyter, my-profile)..."
   ensure_service_image egeria-main egeria-quickstart-platform:local 1 "$REFRESH_PLATFORM"
-  ensure_service_image pyegeria-web egeria-quickstart-pyegeria-web:latest 1
-  ensure_service_image jupyter-hub egeria-quickstart-jupyter:local 1
-  ensure_service_image my-profile egeria-quickstart-my-profile:local 1
+  ensure_service_image pyegeria-web egeria-quickstart-pyegeria-web:latest 1 0 1
+  ensure_service_image jupyter-hub egeria-quickstart-jupyter:local 1 0 1
+  ensure_service_image my-profile egeria-quickstart-my-profile:local 1 0 1
   # Optional: alerts on egeria-main crashing/OOM-killing; harmless if the build fails.
   ensure_service_image egeria-watchdog egeria-quickstart-egeria-watchdog:latest 0
 
@@ -974,8 +947,11 @@ if [[ "$AIRFLOW_MARQUEZ" -eq 1 ]]; then
   if [[ -f "${AM_COMPOSE_DIR}/airflow-marquez.yaml" ]]; then
     # The coco_data_hub connection signs in as provisioner with shared-infra's PROVISIONER_PASSWORD (TR-28).
     source compose-configs/shared-infra/export-provisioner-password.sh
+    # A cached build of the Airflow image each run, like the stack's own images (not with --no-build).
+    AM_UP_BUILD=(--build)
+    [[ "$NO_BUILD" -eq 1 ]] && AM_UP_BUILD=()
     EGERIA_BIND_IP="$AM_BIND_IP" \
-      $COMPOSE_CMD -f "${AM_COMPOSE_DIR}/airflow-marquez.yaml" -p airflow-marquez up -d \
+      $COMPOSE_CMD -f "${AM_COMPOSE_DIR}/airflow-marquez.yaml" -p airflow-marquez up -d ${AM_UP_BUILD[@]+"${AM_UP_BUILD[@]}"} \
       || echo "[quick-start-local] WARNING: Airflow/Marquez did not start. Core services are unaffected. Skip with --skip-airflow-marquez." >&2
   else
     echo "[quick-start-local] WARNING: ${AM_COMPOSE_DIR}/airflow-marquez.yaml not found; skipping Airflow and Marquez." >&2

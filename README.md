@@ -87,6 +87,11 @@ NO_CACHE=1 ./quick-start-local
 # Force-refresh only the Egeria platform base image
 ./quick-start-local --refresh-platform
 
+# Every run does a cached build of each image it starts, so a pulled checkout's
+# Dockerfile changes (an Egeria pin, a pyegeria floor) take effect. To start the
+# images already on this machine instead (only a missing one is built):
+./quick-start-local --no-build
+
 # pyegeria-web + jupyter install the latest pyegeria from PyPI on every run
 # (a cached no-op when it hasn't changed). To hold a specific release instead:
 ./quick-start-local --pyegeria-version 6.1.20   # pin; persists across re-runs

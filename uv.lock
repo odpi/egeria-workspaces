@@ -3,10 +3,10 @@ revision = 5
 requires-python = ">=3.12.3, <3.15"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'darwin'",
-    "python_full_version == '3.13.*' and sys_platform == 'darwin'",
-    "python_full_version < '3.13' and sys_platform == 'darwin'",
     "python_full_version >= '3.14' and sys_platform == 'linux'",
+    "python_full_version == '3.13.*' and sys_platform == 'darwin'",
     "python_full_version == '3.13.*' and sys_platform == 'linux'",
+    "python_full_version < '3.13' and sys_platform == 'darwin'",
     "python_full_version < '3.13' and sys_platform == 'linux'",
 ]
 supported-markers = [
@@ -1189,7 +1189,7 @@ requires-dist = [
     { name = "nest-asyncio" },
     { name = "pandas", specifier = ">=2.2.3,<3" },
     { name = "pydantic" },
-    { name = "pyegeria", specifier = ">=6.3.12" },
+    { name = "pyegeria", specifier = ">=6.3.15" },
     { name = "pyspark", specifier = "==3.5.3" },
     { name = "python-jose", extras = ["cryptography"] },
     { name = "python-multipart" },
@@ -3658,7 +3658,7 @@ sdist = { url = "https://files.pythonhosted.org/packages/a8/82/c339bf9513689755c
 
 [[package]]
 name = "pyegeria"
-version = "6.3.12"
+version = "6.3.15"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "altair" },
@@ -3696,9 +3696,9 @@ dependencies = [
     { name = "validators" },
     { name = "wcwidth" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ac/f8/f99e78396a56648e003831ba89409a4cc7a2c8eaacc858b2ef98420d49c5/pyegeria-6.3.12.tar.gz", hash = "sha256:3ed54e6a3bdd5f52c98c89ef6f72390f011b7d87602cee061ea76c50159d24b9", size = 3817406, upload-time = "2026-12-11T16:20:04.494Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/85/46/ebdbf56525aa738c6bba584ec68c78c8d740fb64f589b871e3ba98f5dc12/pyegeria-6.3.15.tar.gz", hash = "sha256:38735653e41e3790f3f9ae595bc769aaf1996eff973cc2674d93c8da54db339b", size = 3940331, upload-time = "2026-12-18T22:29:22.139Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/07/17/123f13f7754d66a3e3c7531a2c9a619adcbe4e11cc6e7fd8542d5ce9f36f/pyegeria-6.3.12-py3-none-any.whl", hash = "sha256:07c8444d0dd42f32d0d2844373aa3c8ce8058333b931fdeb5cbe3b4e73c8e741", size = 4011336, upload-time = "2026-12-11T16:20:01.974Z" },
+    { url = "https://files.pythonhosted.org/packages/e5/d7/8994b47af6763bdc92817f6cfcc4f93c141617f67dde5b3024c5c40084a3/pyegeria-6.3.15-py3-none-any.whl", hash = "sha256:3f68cc98116af11ebe95277659cafae58a26c2f61c11e688acb429dcdc456fd2", size = 4099831, upload-time = "2026-12-18T22:29:19.627Z" },
 ]
 
 [[package]]
@@ -4482,7 +4482,7 @@ name = "terminado"
 version = "0.19.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "ptyprocess" },
+    { name = "ptyprocess", marker = "os_name != 'nt'" },
     { name = "tornado" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/80/1f/d0c49992ee34a211110ff0e1b3fbfbea52dac0a43774bf54690375fdf102/terminado-0.19.0.tar.gz", hash = "sha256:735bfd8122589505f79e3a4f4145b980bbcc2217fe8355afb07f157507e549a4", size = 46854, upload-time = "2026-12-09T19:03:55.263Z" }

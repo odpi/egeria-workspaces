@@ -320,6 +320,10 @@ NO_CACHE=1 ./quick-start-multi-host
 
 Accepted truthy values are `1`, `true`, `yes`, and `on`. Falsey values are unset, `0`, `false`, `no`, and `off`.
 
+Every run does a cached build of each image it starts, so a checkout's Dockerfile changes (a new Egeria pin, a new
+pyegeria floor) reach the running stack; an unchanged image is a quick cache hit. `./quick-start-local --no-build`
+starts the images already on the machine instead, building only a missing one.
+
 If you want to force refresh the `egeria-main` image (even when `egeria-quickstart-platform:local` already exists), run:
 
 ```bash
@@ -490,9 +494,9 @@ License: CC BY 4.0, Copyright Contributors to the ODPi Egeria project.
 
 ## Troubleshooting
 
-### myEgeria fails to load when accessed via hostname (not localhost)
+### My Egeria fails to load when accessed via hostname (not localhost)
 
-**Symptom:** The myEgeria / My Profile page shows a blank screen or the textual app never connects when the browser URL uses a hostname other than `localhost` (e.g. `https://myserver.local:8843/my-egeria`).
+**Symptom:** The My Egeria page shows a blank screen or the textual app never connects when the browser URL uses a hostname other than `localhost` (e.g. `https://myserver.local:8843/my-egeria`).
 
 **Root cause:** `textual-serve` uses the `MY_EGERIA_PUBLIC_URL` environment variable to emit same-origin WebSocket and static-asset URLs. Without it set correctly, it emits `http://0.0.0.0:8020/...` or `https://localhost:8843/...` URLs that the browser blocks under its same-origin policy.
 

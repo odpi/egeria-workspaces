@@ -327,13 +327,18 @@ Promise.all([
     document.getElementById('hdr-title').textContent = orgName;
     document.getElementById('hero-title').textContent = 'Welcome to ' + orgName;
     document.getElementById('hero-sub').textContent = 'An open metadata platform for learning, development, and experimentation. Select a tool below to get started.';
-    document.getElementById('logout-btn').style.display = 'none';
+    // Freshstart signs people in with their own Egeria accounts (server-managed auth): show who is signed in and a
+    // Log out button. Personas are quickstart's Coco cast and don't apply here.
+    var serverManaged = !!me.server_managed_auth;
+    if (serverManaged && !me.authenticated) { window.location.href = '/login'; return; }
+    if (!serverManaged) document.getElementById('logout-btn').style.display = 'none';
     document.title = orgName;
     renderAppGrid(me.demo_mode, advisorRunning, platformCfg.advisor_url || '');
     refreshObsidianTile();
     setInterval(refreshObsidianTile, 30000);
     refreshJupyterTile();
     setInterval(refreshJupyterTile, 30000);
+    if (serverManaged) { showSignedInUser(me); return; }
     fetch('/api/demo/personas').then(function(r){ return r.json(); }).then(function(data) {
       _personas = data;
       var stored = _loadStored();
@@ -368,6 +373,19 @@ Promise.all([
     }
   });
 }).catch(function() { window.location.href = '/login'; });
+
+// ── Signed-in user (server-managed auth) ──────────────────────────────────────
+function showSignedInUser(me) {
+  document.getElementById('persona-btn').style.display = 'none';
+  document.getElementById('persona-cta').style.display = 'none';
+  document.getElementById('persona-bio').style.display = 'none';
+  var chip = document.getElementById('persona-chip');
+  chip.querySelector('span').textContent = '👤';
+  document.getElementById('chip-name').textContent = me.display_name || me.id || '';
+  document.getElementById('chip-role').textContent = me.role === 'admin' ? 'Admin' : '';
+  chip.title = me.id || '';
+  chip.style.display = 'flex';
+}
 
 // ── Persona UI ────────────────────────────────────────────────────────────────
 function applyPersonaUI(persona) {
