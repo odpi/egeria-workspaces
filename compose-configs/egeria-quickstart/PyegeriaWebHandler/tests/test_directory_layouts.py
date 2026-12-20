@@ -1466,3 +1466,292 @@ def test_a_result_against_the_layout_before_is_history_and_not_counted(nested, a
     got = folder_result(api, "campaign-b")
     assert [(e["layoutStandard"], e["violationCount"]) for e in got["earlierLayouts"]] == [("DirectorySchemaType::campaign::1", 4)]
     assert run_js(f"dlProblemState({json.dumps(got)})")["words"] == "no problems"
+
+
+# ── Folder layout specifications (Egeria's 0583 model) ─────────────────────────────────────────────────────
+# Shapes built from source, not captured: Egeria origin/main 486eaf83f1, FolderSurveyService :1164-:1195 (the
+# conformance annotation's jsonProperties name layoutSpecification, add uncheckedCount and give each violation a
+# ruleId) and :1253-:1257 (a path violation's actionProperties: violationType, relativePath, layoutSpecification,
+# ruleId); the specification graph is pyegeria 6.3.15's async_read_specification. Names are made up.
+
+SPEC_QN = "DataFolderLayoutSpecification::sweep-layout::0.2.0"
+SPEC_RULE_QN = "Example::LayoutStandardRule::sweep-layout::0.2.0"
+SPEC_GUID, SPEC_RULE_GUID = "spec-0-2-0", "spec-rule-1"
+
+
+def spec_conformance(guid="conf-spec", violations=None, score="67"):
+    violations = violations if violations is not None else [
+        {"violationType": "MISNAMED", "offendingPath": "run_7/result.dat", "expectedPattern": "result-{n}.dat",
+         "ruleId": "sweep-layout:result-name"},
+        {"violationType": "MISSING_CONTENT_FIELD", "offendingPath": "run_7/params.json", "expectedPattern": "solver",
+         "ruleId": "sweep-layout:params"}]
+    data = {"layoutSpecification": SPEC_QN, "rule": SPEC_RULE_QN, "enforcementMode": "ENFORCED", "checkedCount": 9,
+            "uncheckedCount": 2, "violationCount": len(violations), "violations": violations}
+    return {"guid": guid, "typeName": "DirectoryStructureAnnotation",
+            "properties": {"annotationType": "Directory Layout Conformance", "conformanceScore": score,
+                           "expression": "run_{n}/", "jsonProperties": json.dumps(data)}}
+
+
+def spec_violation(guid, kind, path, rule_id):
+    return {"guid": guid, "typeName": "PathViolationAnnotation",
+            "properties": {"annotationType": kind.replace("_", " ").title(), "ruleViolated": SPEC_RULE_QN,
+                           "offendingPath": "/store/" + path, "expectedPattern": "",
+                           "actionProperties": {"violationType": kind, "relativePath": path,
+                                                "layoutSpecification": SPEC_QN, "ruleId": rule_id}}}
+
+
+def test_a_specification_survey_counts_every_kind_and_keeps_each_rule():
+    conf = spec_conformance()
+    acts = [spec_violation("pv-1", "MISNAMED", "run_7/result.dat", "sweep-layout:result-name")]
+    f = dlh.build_findings(SPEC_QN, [conf], acts, linked([conf] + acts, R1))
+    latest = f["latest"]
+    assert f["status"] == "checked" and latest["layoutModel"] == "specification"
+    assert latest["layoutStandard"] == SPEC_QN and latest["uncheckedCount"] == 2
+    assert latest["verdict"] == "violations"
+    assert list(latest["byType"]) == list(dlh.VIOLATION_TYPES)          # all eight, 0 included
+    assert latest["byType"]["MISNAMED"] == 1 and latest["byType"]["MISSING_CONTENT_FIELD"] == 1
+    assert latest["byType"]["TOO_MANY"] == 0
+    rows = {r["path"]: r for r in f["violations"]}
+    assert rows["run_7/result.dat"]["ruleId"] == "sweep-layout:result-name" and rows["run_7/result.dat"]["action"]
+    assert rows["run_7/params.json"]["ruleId"] == "sweep-layout:params"
+
+
+def test_a_specification_survey_that_found_nothing_conforms_and_no_layout_is_never_a_pass():
+    conf = spec_conformance(violations=[], score="100")
+    f = dlh.build_findings(SPEC_QN, [conf], [], linked([conf], R1))
+    assert f["latest"]["verdict"] == "conforms" and sum(f["latest"]["byType"].values()) == 0
+    none = dlh.build_findings(None, [], [], {})
+    assert none["status"] == "no-layout" and none["latest"] is None
+
+
+def test_an_older_model_survey_has_no_kind_counts():
+    f = dlh.build_findings(LAYOUT_QN, [CONF], VIOLATIONS, linked([CONF] + VIOLATIONS, R1))
+    assert f["latest"]["layoutModel"] == "template" and f["latest"]["byType"] is None
+
+
+def test_a_violation_without_violation_type_is_read_from_its_annotation_type():
+    a = spec_violation("pv-2", "TOO_MANY", "run_8", "r")
+    del a["properties"]["actionProperties"]["violationType"]
+    kind = dlh.action_view(a)["violationType"]
+    from pyegeria.layout.survey_results import violation_type
+    assert kind == (violation_type(a) or "")
+
+
+def test_a_rule_bound_to_a_specification_gives_the_folder_that_specification(spec_platform, api):
+    spec_el = el(SPEC_GUID, "DataFolderLayoutSpecification", ("AuthoredReferenceable",), qualifiedName=SPEC_QN,
+                 versionIdentifier="0.2.0")
+    spec_platform.related[(RULE_GUID, "DataFolderLayoutDefinition")] = [spec_el]
+    spec_platform.conformance = [spec_conformance()]
+    d = api.get(CARD).json()
+    (layout,) = d["layouts"]
+    assert layout["model"] == "specification" and layout["qualifiedName"] == SPEC_QN and layout["version"] == "0.2.0"
+    assert layout["rule"]["guid"] == RULE_GUID
+    assert layout["findings"]["latest"]["byType"]["MISNAMED"] == 1
+
+
+def test_without_the_specification_types_the_definition_is_never_asked_for(spec_platform, api):
+    spec_platform.has_specs = False
+    spec_platform.fail_relationships.add("DataFolderLayoutDefinition")
+    (layout,) = api.get(CARD).json()["layouts"]
+    assert layout["model"] == "template"
+
+
+def test_profile_and_version_and_grouping_side_by_side():
+    assert dlh.profile_and_version(SPEC_QN) == ("sweep-layout", "0.2.0")
+    assert dlh.profile_and_version("Other::name") == ("Other::name", "")
+    rows = [{"guid": g, "qualifiedName": f"DataFolderLayoutSpecification::{p}::{v}", "version": ""}
+            for g, p, v in (("a", "sweep-layout", "0.10.0"), ("b", "sweep-layout", "0.2.0"), ("c", "bids", "1.0"))]
+    grouped = dlh.group_specifications(rows)
+    assert [g["layout"] for g in grouped] == ["bids", "sweep-layout"]
+    assert [v["version"] for v in grouped[1]["versions"]] == ["0.2.0", "0.10.0"]
+
+
+GRAPH = {"specification": {"guid": SPEC_GUID, "qualifiedName": SPEC_QN, "versionIdentifier": "0.2.0",
+                           "displayName": "sweep-layout 0.2.0"},
+         "segments": [{"key": "run_{n}/", "segmentType": "DIRECTORY", "namePattern": "run_{n:\\d+}"},
+                      {"key": "run_{n}/result-{n}.dat", "segmentType": "FILE", "namePattern": "result-{n}.dat"},
+                      {"key": "notes.txt", "segmentType": "FILE", "namePattern": "notes.txt"},
+                      {"key": "scratch/", "segmentType": "DIRECTORY", "namePattern": "scratch"}],
+         "rules": [{"kind": "allowed", "folder": ".", "segment": "run_{n}/", "label": "sweep-layout:runs"},
+                   {"kind": "required", "folder": ".", "segment": "notes.txt", "label": "sweep-layout:notes"},
+                   {"kind": "unchecked", "folder": ".", "segment": "scratch/"},
+                   {"kind": "required", "folder": "run_{n}/", "segment": "run_{n}/result-{n}.dat"},
+                   {"kind": "allowed", "folder": "run_{n}/", "segment": "run_{n}/"}],
+         "tokens": [{"segment": "run_{n}/", "field": "token:n", "tokenName": "n", "position": 1}],
+         "fields": [{"key": "token:n"}], "content": [], "extends": []}
+
+
+def test_the_specification_tree_and_its_graph():
+    tree = dlh.specification_tree(GRAPH)
+    top = [(k["namePattern"], k["kinds"]) for k in tree["children"]]
+    assert top == [("notes.txt", ["required"]), ("run_{n:\\d+}", ["allowed"]), ("scratch", ["unchecked"])]
+    run = tree["children"][1]
+    assert run["tokens"] == [{"name": "n", "position": 1, "field": "token:n"}]
+    assert [(k["namePattern"], k["repeat"]) for k in run["children"]] == [("result-{n}.dat", False), ("run_{n:\\d+}", True)]
+    assert run["children"][1]["children"] == []                         # a folder inside itself is not followed
+    graph = dlh.specification_mermaid(tree)
+    assert graph.startswith("flowchart TD") and "==>|required|" in graph and "-.->|unchecked|" in graph
+    assert '"run_{n:\\d+} (shown above)"' in graph
+
+
+def test_mermaid_labels_are_escaped():
+    tree = {"children": [{"namePattern": 'a"b<c>', "kinds": ["allowed"], "repeat": False, "children": []}]}
+    assert 'a#quot;b#lt;c#gt;' in dlh.specification_mermaid(tree)
+
+
+@pytest.fixture
+def spec_platform(platform, monkeypatch):
+    spec_el = el(SPEC_GUID, "DataFolderLayoutSpecification", qualifiedName=SPEC_QN, versionIdentifier="0.2.0")
+    older = el("spec-0-1-0", "DataFolderLayoutSpecification",
+               qualifiedName="DataFolderLayoutSpecification::sweep-layout::0.1.0", versionIdentifier="0.1.0")
+    rule = el(SPEC_RULE_GUID, "LayoutStandardRule", qualifiedName=SPEC_RULE_QN, enforcementMode="advisory")
+    platform.elements[SPEC_GUID] = spec_el
+    platform.related[(SPEC_GUID, "DataFolderLayoutDefinition")] = [rule]
+    platform.related[(SPEC_RULE_GUID, "GovernedBy")] = [FOLDER_EL]
+    platform.specs, platform.has_specs = [spec_el, older], True
+    parts = dlh._pyegeria()
+    base = parts["ClassificationExplorer"]
+
+    class Explorer(base):
+        async def _async_get_elements(self, type_name, start_from=0, page_size=100):
+            return platform.specs[start_from:start_from + page_size] or "No elements found"
+
+    async def status(client):
+        return platform.has_specs
+
+    async def read_spec(client, guid):
+        return GRAPH if guid == SPEC_GUID else None
+
+    monkeypatch.setattr(dlh, "_pyegeria", lambda: {**parts, "ClassificationExplorer": Explorer,
+                                                   "spec_status": status, "read_spec": read_spec})
+    return platform
+
+
+SPECS = "/api/tech-catalog/layout-specifications"
+
+
+def test_the_specifications_list_puts_versions_side_by_side(spec_platform, api):
+    d = api.get(SPECS).json()
+    assert d["state"] == "read"
+    (layout,) = d["layouts"]
+    assert layout["layout"] == "sweep-layout" and [v["version"] for v in layout["versions"]] == ["0.1.0", "0.2.0"]
+
+
+def test_one_specification_shows_its_tree_graph_version_and_rules_with_folders(spec_platform, api):
+    d = api.get(f"{SPECS}/{SPEC_GUID}").json()
+    assert d["state"] == "read" and d["version"] == "0.2.0" and d["layout"] == "sweep-layout"
+    assert d["mermaidGraph"].startswith("flowchart TD") and d["tree"]["children"]
+    (rule,) = d["rules"]
+    assert rule["qualifiedName"] == SPEC_RULE_QN and [f["guid"] for f in rule["folders"]] == [FOLDER_GUID]
+
+
+def test_a_platform_without_specifications_says_so_in_words(spec_platform, api):
+    spec_platform.has_specs = False
+    d = api.get(SPECS).json()
+    assert d["state"] == "no-specifications" and d["layouts"] is None and "0583" in d["words"]
+
+
+def test_a_pyegeria_without_specification_reads_says_not_read(platform, api):
+    d = api.get(SPECS).json()            # the plain fake has no specification parts
+    assert d["state"] == "not-read" and d["layouts"] is None
+
+
+def test_an_element_that_is_not_a_specification_is_404(spec_platform, api):
+    assert api.get(f"{SPECS}/{FOLDER_GUID}").status_code == 404
+
+
+# ── The page's words for specifications and the eight kinds ────────────────────────────────────────────────
+
+def test_every_kind_the_survey_writes_has_words():
+    kinds = run_js("DL_KINDS")
+    assert set(dlh.VIOLATION_TYPES) <= set(kinds)
+
+
+def test_no_layout_is_said_apart_from_conforms():
+    assert run_js("dlRowFindings({status: 'no-layout'})")[0] == "No layout"
+    assert "neither conforms nor fails" in run_js("DL_NO_LAYOUT")
+    assert run_js("dlVerdictText({verdict: null})") is None
+    assert run_js("dlVerdictText({verdict: 'violations'})") is None
+    said = run_js("dlVerdictText({verdict: 'conforms', checkedCount: 9, uncheckedCount: 2})")
+    assert said == "Conforms: no problems found in 9 checks (2 not checked)."
+
+
+def test_kind_counts_say_what_was_found_and_how_many_kinds_had_none():
+    by = {k: 0 for k in dlh.VIOLATION_TYPES}
+    by.update(MISNAMED=2, TOO_MANY=1)
+    text = run_js(f"dlByTypeText({json.dumps(by)})")
+    assert text == "Too many 1 · Misnamed 2; none of the other 6 kinds."
+    assert run_js(f"dlByTypeText({json.dumps({k: 0 for k in dlh.VIOLATION_TYPES})})") == \
+        "None of the 8 kinds of problem was found."
+    assert run_js("dlByTypeText(null)") is None
+
+
+def test_model_and_versions_words():
+    assert run_js("dlModelText({model: 'specification', version: '0.2.0'})") == \
+        "Folder layout specification, version 0.2.0"
+    assert run_js("dlModelText({model: 'template'})") == "Directory layout (the older model)"
+    assert run_js("dlSpecVersionsText({versions: [{version: '0.1.0'}, {version: ''}]})") == \
+        "2 versions: 0.1.0, version not recorded"
+
+
+def test_the_tree_rows_the_page_draws():
+    rows = run_js(f"dlSpecTreeRows({json.dumps(dlh.specification_tree(GRAPH))})")
+    assert [(r["depth"], r["name"], r["kinds"], r["repeat"]) for r in rows] == [
+        (0, "notes.txt", "required", False), (0, "run_{n:\\d+}", "allowed", False),
+        (1, "result-{n}.dat", "required", False), (1, "run_{n:\\d+}", "allowed", True),
+        (0, "scratch", "unchecked", False)]
+    assert rows[1]["tokens"] == "1: n"
+
+
+def test_the_page_has_a_specifications_tab_and_shows_each_rule_id():
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert "tabButton('specifications', 'Specifications')" in src
+    assert "/api/tech-catalog/layout-specifications/" in src and "'data-dl-rule-id': v.ruleId" in src
+    assert "'data-dl-no-layout'" in src and "'data-dl-verdict': 'conforms'" in src
+
+
+# ── The Folders tab on 0583: folders bound to a specification are listed (live check on Rocky, 2026-12-20) ────────
+
+def test_the_specification_use_route_names_the_folders_its_rules_govern(spec_platform, api):
+    row = api.get(f"{SPECS}/{SPEC_GUID}/use").json()
+    assert row["state"] == "read" and row["useRead"] is True and row["guid"] == SPEC_GUID
+    assert row["shared"] is True and row["private"] is False and row["ruleCount"] == 1
+    assert row["enforcementMode"] == "advisory" and row["folderCount"] == 1
+    (folder,) = row["folders"]
+    assert folder["guid"] == FOLDER_GUID and set(folder) == {"guid", "displayName", "path", "parents", "parentsRead"}
+
+
+def test_a_specification_no_rule_uses_has_no_folders_counted_not_unread(spec_platform, api):
+    row = api.get(f"{SPECS}/spec-0-1-0/use").json()
+    assert row["useRead"] is True and row["folderCount"] == 0 and row["folders"] == []
+
+
+def test_the_specification_use_route_without_specifications_is_not_read_never_zero(spec_platform, api):
+    spec_platform.has_specs = False
+    row = api.get(f"{SPECS}/{SPEC_GUID}/use").json()
+    assert row["state"] == "no-specifications" and row["useRead"] is False and row["folderCount"] is None
+
+
+def test_specification_versions_become_folder_rows_beside_the_older_layouts():
+    specs = [{"layout": "cae-sweep", "versions": [{"guid": "s1", "displayName": "cae-sweep 0.3.0", "version": "0.3.0"}]}]
+    assert run_js(f"dlSpecItems({json.dumps(specs)}, {{}})") == [
+        {"guid": "s1", "displayName": "cae-sweep 0.3.0", "model": "specification", "useRead": None, "folders": None}]
+    folder = {"guid": "f1", "displayName": "cae", "path": "/landing/cae", "parents": [], "parentsRead": True}
+    uses = {"s1": {"useRead": True, "folders": [folder]}}
+    old = [{"guid": "d1", "displayName": "old-layout", "useRead": True, "folders": [folder]}]
+    rows = run_js(f"dlFolderRows([].concat({json.dumps(old)}, dlSpecItems({json.dumps(specs)}, {json.dumps(uses)})))")
+    (row,) = rows
+    assert row["guid"] == "f1" and row["applied"] == [{"guid": "d1", "displayName": "old-layout"},
+                                                       {"guid": "s1", "displayName": "cae-sweep 0.3.0"}]
+    assert run_js(f"dlFoldersIncomplete(dlSpecItems({json.dumps(specs)}, {{}}), false)") == \
+        ["Still reading the folders of 1 layout…"]
+
+
+def test_the_empty_tabs_never_send_a_0583_user_to_the_older_model():
+    assert "Specifications tab" in run_js("DL_LAYOUTS_NONE_SPECS")
+    assert "folder layout specification" in run_js("DL_NO_FOLDERS")
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert "var folderItems = items.concat(dlSpecItems(specLayouts, specUses));" in src
+    assert "dlFolderRows(folderItems)" in src
+    assert "specLayouts.length ? DL_LAYOUTS_NONE_SPECS : DL_NO_LAYOUTS" in src
+    assert "'/api/tech-catalog/layout-specifications/' + encodeURIComponent(g) + '/use'" in src

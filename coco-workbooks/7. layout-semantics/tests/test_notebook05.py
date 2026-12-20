@@ -113,6 +113,11 @@ class Fake:
         self.statuses, self.reports = list(statuses), []
         self.schema = self.governance = self.curation = self.explorer = self.discovery = self
 
+    specifications = False             # a platform without folder layout specifications (model 0583)
+
+    def has_specifications(self):
+        return self.specifications
+
     def _new(self, qualified_name, what):
         assert qualified_name not in self.by_name, f"duplicate {qualified_name}"
         self.writes.append(what)
@@ -292,5 +297,124 @@ def test_notebook_is_committed_clean_and_holds_no_secret_or_local_path():
     assert not re.search(r"/Users/|user_pass\s*=\s*['\"]|PASSWORD['\"]\s*,\s*['\"]", text)
     assert "\nWRITE_TO_EGERIA = False " in text, "committed switched off"
     assert "Not wired up yet" not in text
-    assert '%pip install -q "pyegeria==6.3.11"' in text, "the release pin at the top"
+    assert '%pip install -q "pyegeria==6.3.15"' in text, "the release pin at the top"
     assert not re.search(r"github\.com/odpi/egeria-python@[0-9a-f]{40}", text) and "Trial only" not in text, "no trial install left"
+
+
+# ---- folder layout specifications (model 0583) ------------------------------------------------------------------------------------------
+
+def spec_result(violations, checked=12, unchecked=3):
+    """A conformance annotation in the form Egeria's folder survey writes against a specification: layoutSpecification, uncheckedCount
+    and a ruleId on each violation (Egeria FolderSurveyService, origin/main 486eaf83f1, lines 1164-1195). The values are made up."""
+    data = {"layoutSpecification": "DataFolderLayoutSpecification::trial-nb05-bids-dataset::1.0", "rule": "r", "checkedCount": checked,
+            "uncheckedCount": unchecked, "violationCount": len(violations), "violations": violations, "enforcementMode": "ENFORCED"}
+    return {"guid": "a", "properties": {"annotationType": le.CONFORMANCE, "conformanceScore": 90, "jsonProperties": json.dumps(data)}}
+
+
+def test_a_specification_result_is_read_with_its_rules_and_new_kinds():
+    found = [{"violationType": "MISNAMED", "offendingPath": "sub-01/anat/x.nii", "expectedPattern": "", "ruleId": "bids:NG-bids"},
+             {"violationType": "INVALID_CONTENT_VALUE", "offendingPath": "dataset_description.json", "expectedPattern": "",
+              "ruleId": "bids:CT-bidsversion"},
+             {"violationType": "MISSING_REQUIRED", "offendingPath": "", "expectedPattern": "CHANGES", "ruleId": "bids:RQ-changes"}]
+    r = le.conformance_result(spec_result(found))
+    assert r["layoutModel"] == "specification" and r["layoutStandard"].startswith(le.SPECIFICATION_PREFIX)
+    assert r["uncheckedCount"] == 3 and r["ruleIds"] == ["bids:CT-bidsversion", "bids:NG-bids", "bids:RQ-changes"]
+    assert set(le.layout_keys(found)) == {("misnamed", "sub-01/anat/x.nii"), ("file content", "dataset_description.json"),
+                                          ("missing", "CHANGES")}
+    assert le.by_rule(found + [{"violationType": "TOO_MANY"}]) == {
+        "bids:CT-bidsversion": 1, "bids:NG-bids": 1, "bids:RQ-changes": 1, "not recorded": 1}
+    assert recorded("cae-clean")["layoutModel"] == "template"
+
+
+class SpecFake(Fake):
+    """The stand-in, on a platform with specifications: publish_specification is replaced, and the rule binding is remembered."""
+
+    specifications = True
+
+    def __init__(self):
+        super().__init__(None)
+        self.bound, self.governed, self.published = {}, {}, []
+
+    def related(self, guid, relationship, start_at_end):
+        if relationship == "DataFolderLayoutDefinition":
+            assert start_at_end == 1, "the rule is at end 1"
+            return [{"elementHeader": {"guid": g}} for g in self.bound.get(guid, [])]
+        if relationship == "GovernedBy":
+            assert start_at_end == 2, "the folder is at end 2"
+            return [{"elementHeader": {"guid": g}} for g in self.governed.get(guid, [])]
+        return super().related(guid, relationship, start_at_end)
+
+    def attach_governed_by_definition(self, folder, rule):
+        self.writes.append("governed-by")
+        self.governed.setdefault(folder, []).append(rule)
+
+
+@pytest.fixture
+def spec_fake(monkeypatch):
+    pytest.importorskip("pyegeria.layout.publish")
+    import pyegeria.layout.publish as publish
+    fake = SpecFake()
+
+    def publish_specification(client, translation, *, rule_guid=None, bases=None):
+        assert client is fake
+        fake.published.append((translation.qualified_name, rule_guid, dict(bases or {})))
+        guid = fake.by_name.setdefault(translation.qualified_name, str(uuid.uuid4()))
+        if rule_guid:
+            fake.bound.setdefault(rule_guid, [])
+            if guid not in fake.bound[rule_guid]:
+                fake.bound[rule_guid].append(guid)
+        return publish.PublishResult(specification_guid=guid, qualified_name=translation.qualified_name)
+
+    monkeypatch.setattr(publish, "publish_specification", publish_specification)
+    return fake
+
+
+def shipped(name):
+    yaml = pytest.importorskip("yaml")
+    from pyegeria.layout.profiles import SHIPPED_DIR
+    return yaml.safe_load((SHIPPED_DIR / f"{name}.yaml").read_text(encoding="utf-8"))
+
+
+def publish_bids(fake):
+    quiet = lambda *a: None  # noqa: E731
+    return le.ensure_specification(fake, shipped("bids-dataset"), "trial-nb05-LayoutStandardRule::bids-dataset::1",
+                                   extended={"generic-relevance": shipped("generic-relevance")}, say=quiet)
+
+
+def test_a_profile_is_published_under_a_trial_name_bound_to_its_rule_and_twice_is_once(spec_fake):
+    first = publish_bids(spec_fake)
+    profile = shipped("bids-dataset")
+    assert first["qualifiedName"] == le.specification_name("trial-nb05-bids-dataset", profile["version"])
+    assert spec_fake.bound[first["rule"]] == [first["specification"]]
+    names = [n for n, _, _ in spec_fake.published]
+    assert all("::trial-nb05-" in n for n in names), "nothing is published under a profile's own name"
+    if first["translation"].extends:                        # a base with rules of its own goes first, and its GUID is given by its id
+        assert names[0] != first["qualifiedName"] and set(spec_fake.published[-1][2]) == set(first["translation"].extends)
+    writes = list(spec_fake.writes)
+    again = publish_bids(spec_fake)
+    assert (again["specification"], again["rule"]) == (first["specification"], first["rule"]) and spec_fake.writes == writes
+    folder = le.ensure_folder(spec_fake, "trial-nb05-clean", "/deployments/work/x", first["rule"], layout_qn=first["qualifiedName"],
+                              say=lambda *a: None)
+    le.ensure_folder(spec_fake, "trial-nb05-clean", "/deployments/work/x", first["rule"], layout_qn=first["qualifiedName"], say=lambda *a: None)
+    assert spec_fake.governed[folder] == [first["rule"]] and spec_fake.writes.count("governed-by") == 1
+
+
+def test_each_model_refuses_the_other_platform(spec_fake):
+    with pytest.raises(RuntimeError, match="0583"):
+        le.ensure_layout(spec_fake, (HERE / "bids-study-template.txt").read_text(), say=lambda *a: None)
+    spec_fake.specifications = False
+    with pytest.raises(RuntimeError, match="no folder layout specifications"):
+        publish_bids(spec_fake)
+    spec_fake.specifications = None
+    with pytest.raises(RuntimeError, match="could not be read"):
+        publish_bids(spec_fake)
+    assert spec_fake.published == [] and spec_fake.writes == []
+
+
+def test_switched_on_with_specifications_it_publishes_the_profile_and_does_not_compare_row_by_row(monkeypatch, tmp_path, spec_fake):
+    spec_fake.signed_in_as = []
+    names, out = run_notebook(monkeypatch, tmp_path, spec_fake, switch=True)
+    assert names["model"] == "specification" and names["layout_qn"].startswith("DataFolderLayoutSpecification::trial-nb05-bids-dataset::")
+    assert "layout" not in spec_fake.writes and spec_fake.writes.count("governed-by") == 2
+    assert "profile rules are not carried by the specification" in out
+    assert "compares two checkers, not three" in out and "has no answer key in this notebook yet" in out

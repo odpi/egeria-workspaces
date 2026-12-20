@@ -8,6 +8,13 @@ that one survey checks them all.
 The comparison functions are plain Python. The Egeria functions need a pyegeria with directory layouts; they import it
 when they run, so this file can be imported without it.
 
+Two layout models. On a platform with Egeria's folder layout specifications (model 0583), a layout is a profile published
+with pyegeria's profile_to_specification and publish_specification (`ensure_specification`), bound to its
+LayoutStandardRule by DataFolderLayoutDefinition; a DirectorySchemaType is then only what a survey found. On a platform
+without them, a layout is a template written as a DirectorySchemaType (`ensure_layout`), linked to its rule with
+ImplementedBy: that older path is kept for such platforms only, and `ensure_layout` refuses on a platform that has
+specifications. A hand-written template has no profile, so it cannot be published as a specification.
+
 Everything created in Egeria is looked up first and created only if absent, so running the notebook again adds nothing
 except one new survey report per folder. Nothing is deleted.
 """
@@ -23,8 +30,12 @@ CONFORMANCE = "Directory Layout Conformance"
 SURVEY_PARAMETERS = {"layoutAnalysis": "VALIDATE", "changeDetection": "NONE"}
 FINISHED = {"COMPLETED", "FAILED", "INVALID", "IGNORED", "CANCELLED", "ABANDONED"}
 
-MISSING, UNEXPECTED, TOO_MANY, CONTENT = "missing", "unexpected", "too many", "file content"
-_KIND = {"MISSING_REQUIRED": MISSING, "UNEXPECTED_FILE": UNEXPECTED, "UNEXPECTED_DIRECTORY": UNEXPECTED, "TOO_MANY": TOO_MANY}
+SPECIFICATION_PREFIX = "DataFolderLayoutSpecification::"
+
+MISSING, UNEXPECTED, TOO_MANY, CONTENT, MISNAMED = "missing", "unexpected", "too many", "file content", "misnamed"
+# The four kinds a template reports, and the four more a specification adds (model 0583).
+_KIND = {"MISSING_REQUIRED": MISSING, "UNEXPECTED_FILE": UNEXPECTED, "UNEXPECTED_DIRECTORY": UNEXPECTED, "TOO_MANY": TOO_MANY,
+         "MISNAMED": MISNAMED, "MISSING_CONTENT_FIELD": CONTENT, "INVALID_CONTENT_VALUE": CONTENT, "UNREADABLE_CONTENT": CONTENT}
 _GUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
@@ -102,9 +113,23 @@ def conformance_result(annotation):
         raise RuntimeError(f"the conformance annotation could not be read: {error!r}") from error
     if len(violations) != count:
         raise RuntimeError(f"the annotation counts {count} violations but lists {len(violations)}; not comparing a partial list")
+    layout = data.get("layoutSpecification") or data.get("layoutStandard")
     return {"findings": violations, "violationCount": count, "checkedCount": checked,
-            "conformanceScore": int(properties["conformanceScore"]), "layoutStandard": data.get("layoutStandard"),
+            "conformanceScore": int(properties["conformanceScore"]), "layoutStandard": layout,
+            "layoutModel": "specification" if data.get("layoutSpecification") else "template",
+            "uncheckedCount": data.get("uncheckedCount"), "rule": data.get("rule"),
+            "ruleIds": sorted({v["ruleId"] for v in violations if v.get("ruleId")}),
             "enforcementMode": data.get("enforcementMode")}
+
+
+def by_rule(findings):
+    """{ruleId: count} for a specification's findings: which of the profile's rules each problem broke. A finding with
+    no ruleId (a template's) is counted under "not recorded"."""
+    out = {}
+    for f in findings:
+        key = f.get("ruleId") or "not recorded"
+        out[key] = out.get(key, 0) + 1
+    return dict(sorted(out.items()))
 
 
 # ---- Egeria -----------------------------------------------------------------------------------------------------------------------------
@@ -141,6 +166,13 @@ class Egeria:
             return None
         return found if isinstance(found, str) and _GUID.fullmatch(found) else None
 
+    def has_specifications(self):
+        """Whether the platform has folder layout specifications (model 0583): True, False, or None when that could not be
+        read. None is not False: the caller decides, and says so."""
+        from pyegeria.core.async_runner import run_sync
+        from pyegeria.core.egeria_layout_gate import async_specification_types_status
+        return run_sync(async_specification_types_status(self.explorer))
+
     def related(self, guid, relationship, start_at_end):
         """The elements related to `guid`, where `start_at_end` says which end of the relationship `guid` is at (1 or 2)."""
         from pyegeria.core.async_runner import run_sync
@@ -154,10 +186,70 @@ def _guid(value, what):
     return value
 
 
+def specification_name(profile_id, version):
+    """The qualified name publish_specification gives a profile's specification."""
+    return f"{SPECIFICATION_PREFIX}{profile_id}::{version}"
+
+
+def trial_profile(profile, prefix):
+    """A copy of a parsed profile under a trial name (`prefix` + its id), so a trial never writes over a published one.
+    The ids of the bases it extends are not changed: `ensure_specification` publishes each base under the prefix and gives
+    publish_specification its GUID by the base's own id."""
+    return dict(profile, profile_id=prefix + str(profile["profile_id"]))
+
+
+def ensure_specification(egeria, profile, rule_qn, say=print, *, extended=None, prefix=PREFIX, display_name=None, mode="enforced",
+                         description="Trial: folders governed by this rule follow the published layout."):
+    """Publish a profile as a folder layout specification (model 0583) under a trial name and bind it to its rule.
+
+    `profile` is the parsed profile (a dict), `extended` maps each profile id it extends to its parsed dict. Each base with
+    rules of its own is published first, as its own specification. publish_specification finds and updates what is there,
+    so running this again makes no second copy. Returns {"specification": guid, "qualifiedName", "rule": guid,
+    "translation"}: the translation's not_carried and not_judged say what the specification cannot check.
+    Refuses on a platform without specifications, and when that cannot be read."""
+    from pyegeria.layout import profile_to_specification
+    from pyegeria.layout.publish import publish_specification
+
+    has = egeria.has_specifications()
+    if has is not True:
+        raise RuntimeError("this platform has no folder layout specifications (model 0583)" if has is False else
+                           "whether this platform has folder layout specifications could not be read; nothing was published")
+    extended = extended or {}
+    trial_bases = {k: trial_profile(v, prefix) for k, v in extended.items()}
+    translation = profile_to_specification(trial_profile(profile, prefix), trial_bases)
+    bases = {}
+    for base_id in translation.extends:          # the bases with rules of their own, by their own ids
+        base = profile_to_specification(trial_bases[base_id], trial_bases)
+        bases[base_id] = _guid(publish_specification(egeria.explorer, base).specification_guid, f"publish {base.qualified_name}")
+        say(f"Published the base specification {base.qualified_name}.")
+    rule_guid = egeria.find_guid(rule_qn)
+    if rule_guid is None:
+        rule_guid = _guid(egeria.governance.create_layout_standard_rule(
+            rule_qn, display_name or rule_qn, enforcement_mode=mode, version_identifier=str(profile["version"]),
+            description=description), "create rule")
+        say("Created the layout standard rule.")
+    result = publish_specification(egeria.explorer, translation, rule_guid=rule_guid, bases=bases)
+    spec_guid = _guid(result.specification_guid, f"publish {translation.qualified_name}")
+    say(f"Published {translation.qualified_name}: {result.created} created, {result.updated} updated, "
+        f"{result.unchanged} unchanged.")
+    bound = [e["elementHeader"]["guid"] for e in egeria.related(rule_guid, "DataFolderLayoutDefinition", start_at_end=1)]
+    if spec_guid not in bound:
+        raise RuntimeError(f"the rule is not bound to {translation.qualified_name} (DataFolderLayoutDefinition); found {bound}")
+    say("The rule is bound to the specification.")
+    return {"specification": spec_guid, "qualifiedName": translation.qualified_name, "rule": rule_guid,
+            "translation": translation}
+
+
 def ensure_layout(egeria, template, say=print, *, qualified_name=LAYOUT_QN, display_name=f"{PREFIX}bids-study-layout", prefix=PREFIX,
                   description="Trial (notebook 05): hand-written layout of the generated study. Not a BIDS validator."):
-    """The DirectorySchemaType for `template` and its path segments, creating only what is missing. Checks what was stored."""
+    """The DirectorySchemaType for `template` and its path segments, creating only what is missing. Checks what was stored.
+
+    The older layout model, for a platform without folder layout specifications only: refused on one that has them."""
     from pyegeria.core import directory_layout as dl
+
+    if egeria.has_specifications() is True:
+        raise RuntimeError("this platform has folder layout specifications (model 0583): publish a profile with "
+                           "ensure_specification instead. A template layout is not written there.")
 
     wanted = dl.template_to_segments(template)
     layout_qn = qualified_name
@@ -214,7 +306,10 @@ def ensure_rule(egeria, schema_guid, say=print, *, qualified_name=RULE_QN, displ
 
 def ensure_folder(egeria, name, egeria_path, rule_guid=None, say=print, *, layout_qn=LAYOUT_QN,
                   description="Trial (notebook 05): generated study."):
-    """The folder element for `egeria_path` (as Egeria's platform sees it), governed by the rule. With no rule, only the element."""
+    """The folder element for `egeria_path` (as Egeria's platform sees it), governed by the rule. With no rule, only the element.
+
+    `layout_qn` is the layout the rule carries: a specification's name (model 0583), checked through GovernedBy; or a
+    template layout's, checked through the folder's layout."""
     qualified_name = f"FileFolder::{FILE_SYSTEM}:{egeria_path}"
     folder_guid = egeria.find_guid(qualified_name)
     if folder_guid is None:
@@ -225,6 +320,14 @@ def ensure_folder(egeria, name, egeria_path, rule_guid=None, say=print, *, layou
             raise RuntimeError(f"the folder was created but is not found as {qualified_name}")
         say(f"Created the folder element for {name}.")
     if rule_guid is None:
+        return folder_guid
+    if str(layout_qn).startswith(SPECIFICATION_PREFIX):
+        governed = lambda: [e["elementHeader"]["guid"] for e in egeria.related(folder_guid, "GovernedBy", start_at_end=2)]  # noqa: E731
+        if rule_guid not in governed():
+            egeria.governance.attach_governed_by_definition(folder_guid, rule_guid)
+        if rule_guid not in governed():
+            raise RuntimeError(f"{name} is not governed by the rule of {layout_qn}")
+        say(f"{name} is governed by the rule.")
         return folder_guid
     layout = egeria.schema.get_folder_layout(folder_guid)
     if layout is None or not layout.get("rule"):
@@ -278,9 +381,10 @@ def _reports(egeria, folder_guid, layout_qn=LAYOUT_QN):
     return out
 
 
-def survey_folder(egeria, folder_guid, limit_seconds=600, every=5, say=print):
-    """Run Egeria's folder survey on one folder, wait for it, and return the result THIS run reported."""
-    return survey_store(egeria, folder_guid, {folder_guid: LAYOUT_QN}, limit_seconds, every, say)[folder_guid]
+def survey_folder(egeria, folder_guid, limit_seconds=600, every=5, say=print, *, layout_qn=LAYOUT_QN):
+    """Run Egeria's folder survey on one folder, wait for it, and return the result THIS run reported against `layout_qn`
+    (a template layout's name, or a specification's)."""
+    return survey_store(egeria, folder_guid, {folder_guid: layout_qn}, limit_seconds, every, say)[folder_guid]
 
 
 def survey_store(egeria, folder_guid, layouts, limit_seconds=600, every=5, say=print):

@@ -34,6 +34,20 @@ the GovernancePolicy that links to it with GovernanceMechanism, and the Ownershi
 Nothing in Egeria records which engine checks a rule, so that is said; "when it last ran" is the latest check of a
 folder following the layout, labelled so. Each detail is `recorded`, `not-recorded` or `not-read`, never blank or 0.
 
+Folder layout specifications (Egeria's 0583 model): a LayoutStandardRule bound to a DataFolderLayoutSpecification
+(DataFolderLayoutDefinition) is the layout Egeria's folder survey checks, and its survey results name
+`layoutSpecification`, carry each broken rule's `ruleId`, and use eight violation types. A folder's layout under such a
+rule is the specification ("model": "specification"); a DirectorySchemaType is then only what was found, or a layout of
+the older model ("model": "template"). The specifications are listed and shown on their own routes, with their versions
+side by side:
+  GET /api/tech-catalog/layout-specifications         -> every specification, grouped by layout, each version a column
+  GET /api/tech-catalog/layout-specifications/{guid}  -> one version: the tree, a mermaid graph, its version, the
+                                                         layout-standard rules bound to it and their folders
+  GET /api/tech-catalog/layout-specifications/{guid}/use -> one version's use, as /directory-layouts/{guid}/use gives a
+                                                         layout's: the folders its rules govern, for the Folders tab
+A conformance result says "conforms" only when a layout was checked and nothing was found; a folder with no layout
+is "no-layout", never a score.
+
 Auth: token only (X-Egeria-Token header). No user_id/user_pwd query params; service credentials come from
 env vars, and only when no token is sent.
 """
@@ -70,6 +84,16 @@ _parent_cache: dict = {}   # the same memory for which folder each folder is ins
 
 CONFORMANCE = "Directory Layout Conformance"
 PROPOSED = "Proposed Directory Layout"
+SPECIFICATION = "DataFolderLayoutSpecification"
+SPECIFICATION_QN_PREFIX = SPECIFICATION + "::"
+DEFINITION = "DataFolderLayoutDefinition"   # LayoutStandardRule (end 1) -> DataFolderLayoutSpecification (end 2)
+#: The eight kinds of violation a specification survey reports (Egeria's PathViolationType), in pyegeria's order.
+VIOLATION_TYPES = ("MISSING_REQUIRED", "UNEXPECTED_FILE", "UNEXPECTED_DIRECTORY", "TOO_MANY", "MISNAMED",
+                   "MISSING_CONTENT_FIELD", "INVALID_CONTENT_VALUE", "UNREADABLE_CONTENT")
+NO_SPEC_PYEGERIA_WORDS = ("This Portal's pyegeria cannot read folder layout specifications (it needs 6.3.15 or "
+                          "later), so none were read. This says nothing about what the platform holds.")
+NO_SPEC_MODEL_WORDS = ("This platform has no folder layout specifications (Egeria's 0583 model): its layouts are the "
+                       "older directory layouts listed below.")
 
 NOT_KNOWN_WORDS = "Could not tell whether this platform has directory layouts."
 NO_PYEGERIA_WORDS = ("This Portal's pyegeria has no directory layout reads (it needs a newer release), so "
@@ -91,7 +115,21 @@ def _pyegeria() -> Optional[dict]:
     if not hasattr(SchemaMaker, "_async_get_folder_layout") or not hasattr(DataDiscovery, "_async_get_path_violations"):
         return None
     return {"ClassificationExplorer": ClassificationExplorer, "SchemaMaker": SchemaMaker,
-            "DataDiscovery": DataDiscovery, "dl": dl, "types_status": async_layout_types_status}
+            "DataDiscovery": DataDiscovery, "dl": dl, "types_status": async_layout_types_status,
+            **_specification_parts()}
+
+
+def _specification_parts() -> dict:
+    """pyegeria's folder layout specification reads (6.3.15 and later), or {} when this pyegeria has none: the
+    specification routes then answer "not-read" in words, and folders are read the older way only."""
+    try:
+        from pyegeria.core.directory_layout import async_read_specification
+        from pyegeria.core.egeria_layout_gate import async_specification_types_status
+        from pyegeria.layout import survey_results
+    except ImportError:
+        return {}
+    return {"spec_status": async_specification_types_status, "read_spec": async_read_specification,
+            "survey": survey_results}
 
 
 async def _client_async(cls, url: Optional[str], server: Optional[str]):
@@ -110,6 +148,8 @@ class _Reader:
 
     def __init__(self, parts: dict, explorer, schema, discovery):
         self.dl = parts["dl"]
+        self.parts = parts
+        self.has_specifications = False   # set by _open from the platform's types
         self.explorer, self.schema, self.discovery = explorer, schema, discovery
         self.limit = asyncio.Semaphore(_CONCURRENCY)
         # Where a request's time goes (Server-Timing): calls made, and the time they took summed, so with
@@ -192,6 +232,12 @@ async def _open(url: Optional[str], server: Optional[str]) -> tuple:
     discovery = await _client_async(parts["DataDiscovery"], url, server)
     marks["clients"] += time.perf_counter() - t0
     reader = _Reader(parts, explorer, schema, discovery)
+    if "spec_status" in parts:
+        # Only a platform with the specification types is asked for DataFolderLayoutDefinition: before 0583 the
+        # relationship type does not exist there.
+        t0 = time.perf_counter()
+        reader.has_specifications = await parts["spec_status"](explorer) is True
+        marks["specification-types"] = time.perf_counter() - t0
     reader.marks = marks
     return reader, None, types is True
 
@@ -404,12 +450,49 @@ def conformance_view(annotation: dict, data: dict) -> dict:
     if not isinstance(count, int):
         count = len(listed) if isinstance(listed, list) else None
     checked = data.get("checkedCount") if isinstance(data.get("checkedCount"), int) else None
+    unchecked = data.get("uncheckedCount") if isinstance(data.get("uncheckedCount"), int) else None
     return {"score": p.get("conformanceScore"), "expression": p.get("expression") or "",
-            "layoutStandard": data.get("layoutStandard") or "", "rule": data.get("rule") or "",
+            "layoutStandard": _layout_of(data), "layoutModel": _model_of(data), "uncheckedCount": unchecked,
+            "rule": data.get("rule") or "",
             "enforcementMode": str(data.get("enforcementMode") or "").lower(),
             "checkedCount": checked, "violationCount": count,
             "conformingCount": checked - count if checked is not None and count is not None else None,
             "violationsListed": isinstance(listed, list)}
+
+
+def _layout_of(data: dict) -> str:
+    """The layout a conformance result or path violation was checked against: its `layoutSpecification` (0583), else
+    its `layoutStandard` (the older model)."""
+    return str(data.get("layoutSpecification") or data.get("layoutStandard") or "")
+
+
+def _model_of(data: dict) -> str:
+    return "specification" if data.get("layoutSpecification") else "template" if data.get("layoutStandard") else ""
+
+
+def _violation_type(annotation: dict) -> str:
+    """A path violation's kind: `violationType` in its actionProperties, else the kind its annotationType stands for
+    (pyegeria.layout.survey_results, when this pyegeria has it)."""
+    ap = (annotation.get("properties") or {}).get("actionProperties") or {}
+    if ap.get("violationType"):
+        return str(ap["violationType"])
+    try:
+        from pyegeria.layout.survey_results import violation_type
+    except ImportError:
+        return ""
+    return violation_type(annotation) or ""
+
+
+def violation_counts(rows: list, model: str) -> Optional[dict]:
+    """{kind: count} of a specification survey's violations: all eight kinds, 0 included (such a survey checks each
+    one), then any other kind as written. None for the older model, whose surveys report fewer kinds."""
+    if model != "specification":
+        return None
+    counts = {t: 0 for t in VIOLATION_TYPES}
+    for r in rows:
+        kind = r.get("violationType") or "not readable"
+        counts[kind] = counts.get(kind, 0) + 1
+    return counts
 
 
 def _violation_key(violation_type, relative_path) -> tuple:
@@ -420,8 +503,8 @@ def action_view(annotation: dict) -> dict:
     """One PathViolationAnnotation, without its GUID (a merge can delete it)."""
     p = annotation.get("properties") or {}
     ap = p.get("actionProperties") or {}
-    return {"violationType": ap.get("violationType") or "", "relativePath": ap.get("relativePath") or "",
-            "layoutStandard": ap.get("layoutStandard") or "", "summary": p.get("summary") or "",
+    return {"violationType": _violation_type(annotation), "relativePath": ap.get("relativePath") or "",
+            "layoutStandard": _layout_of(ap), "ruleId": ap.get("ruleId") or "", "summary": p.get("summary") or "",
             "actionRequested": p.get("actionRequested") or "", "ruleViolated": p.get("ruleViolated") or "",
             "offendingPath": p.get("offendingPath") or "", "expectedPattern": p.get("expectedPattern") or "",
             "producer": p.get("actionSourceName") or ""}
@@ -440,10 +523,10 @@ def violation_rows(data: dict, actions: list) -> list:
         if match:
             left.remove(match)
         rows.append({"violationType": key[0], "path": key[1], "expectedPattern": v.get("expectedPattern") or "",
-                     "action": match})
+                     "ruleId": v.get("ruleId") or (match or {}).get("ruleId") or "", "action": match})
     for a in left:
         rows.append({"violationType": a["violationType"], "path": a["relativePath"],
-                     "expectedPattern": a["expectedPattern"], "action": a})
+                     "expectedPattern": a["expectedPattern"], "ruleId": a.get("ruleId") or "", "action": a})
     return rows
 
 
@@ -458,11 +541,11 @@ def build_findings(layout_qn: Optional[str], conformance: list, violations: list
         if (a.get("properties") or {}).get("annotationType") != CONFORMANCE:
             continue
         data = _json_props(a)
-        if data is None or not data.get("layoutStandard"):
+        if data is None or not _layout_of(data):
             unreadable += 1
             continue
         item = (a, data, views(a))
-        (current if layout_qn and data["layoutStandard"] == layout_qn else other).append(item)
+        (current if layout_qn and _layout_of(data) == layout_qn else other).append(item)
 
     out: dict = {"status": "not-checked", "latest": None, "violations": [], "violationsKnown": False,
                  "history": [], "earlierLayouts": [], "resolved": [], "proposed": None, "notes": []}
@@ -508,6 +591,11 @@ def build_findings(layout_qn: Optional[str], conformance: list, violations: list
         open_actions = [v for v, keys, _ in same_layout if latest_key and latest_key in keys]
         out["violationsKnown"] = latest_key is not None
         out["violations"] = violation_rows(data, open_actions)
+        latest = out["latest"]
+        latest["byType"] = violation_counts(out["violations"], latest["layoutModel"])
+        # "conforms" only of a check that ran and found nothing; an unknown count is never a pass.
+        count = latest["violationCount"]
+        latest["verdict"] = None if count is None else "conforms" if count == 0 else "violations"
         if latest_key:
             out["resolved"] = [{**v, **_span(reps_)} for v, keys, reps_ in same_layout if latest_key not in keys]
         elif same_layout:
@@ -548,9 +636,9 @@ def _result_key(annotation: dict) -> Optional[tuple]:
     p = annotation.get("properties") or {}
     ap = p.get("actionProperties")
     if ap is not None:
-        return (ap.get("layoutStandard") or "", p.get("ruleViolated") or "")
+        return (_layout_of(ap), p.get("ruleViolated") or "")
     data = _json_props(annotation) or {}
-    return (data["layoutStandard"], data.get("rule") or "") if data.get("layoutStandard") else None
+    return (_layout_of(data), data.get("rule") or "") if _layout_of(data) else None
 
 
 def build_folder_findings(standards: list, conformance: list, violations: list, reports: dict) -> dict:
@@ -663,9 +751,16 @@ async def _standards(reader: _Reader, folder_guid: str) -> tuple:
     out, no_layout, own_used = [], [], False
 
     def standard(layout, via, rule):
-        return {**_brief(layout), "via": via, "rule": rule_view(rule) if rule else None}
+        model = "specification" if _is_a(layout, SPECIFICATION) else "template"
+        return {**_brief(layout), "via": via, "rule": rule_view(rule) if rule else None, "model": model,
+                "version": e64.props(layout).get("versionIdentifier") or None}
 
-    for rule, layout in zip(rules, await asyncio.gather(*(_rule_layout(reader, e64.hdr(r).get("guid")) for r in rules))):
+    async def layout_of(rule):
+        # A rule bound to a specification is checked against it (0583); otherwise against its DirectorySchemaType.
+        guid = e64.hdr(rule).get("guid")
+        return await _rule_specification(reader, guid) or await _rule_layout(reader, guid)
+
+    for rule, layout in zip(rules, await asyncio.gather(*(layout_of(r) for r in rules))):
         via = "GovernedBy" if layout else "Schema"
         layout = layout or own
         if layout is None:
@@ -674,6 +769,14 @@ async def _standards(reader: _Reader, folder_guid: str) -> tuple:
         own_used = own_used or (own is not None and e64.hdr(own).get("guid") == e64.hdr(layout).get("guid"))
         out.append(standard(layout, via, rule))
     return ([standard(own, "Schema", None)] if own is not None and not own_used else []) + out, no_layout
+
+
+async def _rule_specification(reader: _Reader, rule_guid: str) -> Optional[dict]:
+    """The folder layout specification a LayoutStandardRule is bound to (DataFolderLayoutDefinition), or None. None
+    without reading on a platform that has no specification types."""
+    if not reader.has_specifications:
+        return None
+    return next((e for e in await reader.related(rule_guid, DEFINITION, 1) if _is_a(e, SPECIFICATION)), None)
 
 
 async def _rule_layout(reader: _Reader, rule_guid: str) -> Optional[dict]:
@@ -742,20 +845,37 @@ async def _layout_use(reader: _Reader, schema_guid: str, scope: tuple = (), fres
             "folders": sorted(folders.values(), key=lambda f: (f["displayName"] or "").lower())}
 
 
+async def _specification_use(reader: _Reader, spec_guid: str, scope: tuple = (), fresh: bool = False) -> dict:
+    """`_layout_use` for one DataFolderLayoutSpecification: the folders Egeria checks against it are those governed
+    (GovernedBy) by a layout-standard rule bound to it (DataFolderLayoutDefinition). A specification has no Schema
+    owner, so `private` is False."""
+    rules = _by_qn([e for e in await reader.related(spec_guid, DEFINITION, 2) if _is_a(e, "LayoutStandardRule")])
+    folders: dict = {}
+    for governed in await asyncio.gather(*(reader.related(e64.hdr(r).get("guid"), "GovernedBy") for r in rules)):
+        for e in governed:
+            if _is_folder(e):
+                folders.setdefault(e64.hdr(e).get("guid"), {**_folder_brief(e), "via": "GovernedBy"})
+    inside = await _parents(reader, list(folders), scope, fresh)
+    for guid, f in folders.items():
+        f["parents"], f["parentsRead"] = inside[guid]["parents"], inside[guid]["read"]
+    return {"rules": [rule_view(r) for r in rules], "private": False, "shared": bool(rules),
+            "folders": sorted(folders.values(), key=lambda f: (f["displayName"] or "").lower())}
+
+
 def _viewer(request: Request) -> str:
     token = request.headers.get("X-Egeria-Token") or ""
     return (hashlib.sha256(token.encode()).hexdigest()[:16] if token else "service") + lineage_key()
 
 
-async def _cached_use(reader: _Reader, key: tuple, guid: str, fresh: bool = False) -> tuple:
+async def _cached_use(reader: _Reader, key: tuple, guid: str, fresh: bool = False, read=None) -> tuple:
     """(use, read_at, remembered): _layout_use, kept for _USE_TTL_SECONDS per (viewer incl. lineage_key(), platform,
     layout). `read_at` is when Egeria was read (epoch seconds); `remembered` is True when that was an earlier request.
-    `fresh` reads again."""
+    `fresh` reads again. `read` is `_layout_use`, or `_specification_use` (its key then says so)."""
     now = time.monotonic()
     hit = _use_cache.get(key)
     if hit and not fresh and now - hit[0] < _USE_TTL_SECONDS:
         return hit[1], hit[2], True
-    use = await _layout_use(reader, guid, key[:3], fresh)
+    use = await (read or _layout_use)(reader, guid, key[:3], fresh)
     for k in [k for k, v in _use_cache.items() if now - v[0] >= _USE_TTL_SECONDS]:   # keep the cache small
         del _use_cache[k]
     read_at = time.time()
@@ -794,6 +914,148 @@ async def _surveyed(reader: _Reader, folder_guid: str, guid: Optional[str]) -> O
         logger.warning(f"Directory layouts: a surveyed folder was not read: {type(e).__name__}")
         return None
     return {"own": False, **{k: v for k, v in _folder_brief(el).items() if k in ("guid", "displayName")}} if el else None
+
+
+# ── Folder layout specifications (pure: tested on pyegeria's read shape) ─────────────────────────────────────
+
+def profile_and_version(qualified_name: str) -> tuple:
+    """(layout, version) from a specification's qualifiedName, `DataFolderLayoutSpecification::<layout>::<version>`;
+    the whole name and "" for any other."""
+    qn = str(qualified_name or "")
+    if qn.startswith(SPECIFICATION_QN_PREFIX):
+        rest = qn[len(SPECIFICATION_QN_PREFIX):]
+        layout, sep, version = rest.rpartition("::")
+        if sep and layout:
+            return layout, version
+    return qn, ""
+
+
+def _version_key(version: str) -> tuple:
+    return tuple((0, int(x), "") if x.isdigit() else (1, 0, x) for x in re.split(r"[.\-]", str(version or "")))
+
+
+def group_specifications(rows: list) -> list:
+    """[{layout, versions: [row, ...]}]: each layout once, its versions oldest first, so they read side by side."""
+    by: dict = {}
+    for r in rows:
+        layout, version = profile_and_version(r["qualifiedName"])
+        by.setdefault(layout, []).append({**r, "version": r.get("version") or version})
+    return [{"layout": k, "versions": sorted(v, key=lambda r: _version_key(r["version"]))}
+            for k, v in sorted(by.items(), key=lambda kv: kv[0].lower())]
+
+
+_KIND_ORDER = {"required": 0, "allowed": 1, "unchecked": 2}
+#: How deep a specification's tree is drawn: a folder rule that places a folder inside itself would never end.
+_TREE_DEPTH = 12
+
+
+def specification_tree(graph: dict) -> dict:
+    """The specification as a tree from the top folder (`.`): each node a segment placed in a folder by a folder rule,
+    with the rule's kinds (required, allowed, unchecked), its name pattern, type, tokens and content fields. A
+    directory's own folder rules give its children. A segment placed again inside itself is shown once and not
+    followed (`repeat`)."""
+    segments = {s.get("key"): s for s in graph.get("segments") or []}
+    tokens: dict = {}
+    for t in graph.get("tokens") or []:
+        tokens.setdefault(t.get("segment"), []).append(t)
+    content: dict = {}
+    for c in graph.get("content") or []:
+        content.setdefault(c.get("segment"), []).extend(c.get("fields") or [])
+    placed: dict = {}
+    for r in graph.get("rules") or []:
+        kids = placed.setdefault(r.get("folder"), {})
+        kid = kids.setdefault(r.get("segment"), {"kinds": [], "labels": []})
+        if r.get("kind") and r["kind"] not in kid["kinds"]:
+            kid["kinds"].append(r["kind"])
+        if r.get("label") and r["label"] not in kid["labels"]:
+            kid["labels"].append(r["label"])
+
+    def node(key, rule, above, depth):
+        seg = segments.get(key) or {}
+        kinds = sorted(rule["kinds"], key=lambda k: _KIND_ORDER.get(k, 9))
+        out = {"key": key, "namePattern": seg.get("namePattern") or key, "segmentType": seg.get("segmentType") or "",
+               "kinds": kinds, "rules": rule["labels"], "artifactRole": seg.get("artifactRole") or "",
+               "tokens": [{"name": t.get("tokenName"), "position": t.get("position"), "field": t.get("field")}
+                          for t in sorted(tokens.get(key, []), key=lambda t: t.get("position") or 0)],
+               "contentFields": content.get(key, []), "children": [], "repeat": key in above}
+        if not out["repeat"] and depth < _TREE_DEPTH:
+            out["children"] = children(key, above | {key}, depth + 1)
+        return out
+
+    def children(folder, above, depth):
+        kids = placed.get(folder, {})
+        order = sorted(kids, key=lambda k: (min((_KIND_ORDER.get(x, 9) for x in kids[k]["kinds"]), default=9), str(k)))
+        return [node(k, kids[k], above, depth) for k in order]
+
+    return {"key": ".", "namePattern": "(the top folder)", "children": children(".", {"."}, 0)}
+
+
+def _mermaid_text(text: str) -> str:
+    return (str(text).replace("&", "#amp;").replace('"', "#quot;").replace("<", "#lt;").replace(">", "#gt;"))
+
+
+_EDGE = {"required": "==>", "allowed": "-->", "unchecked": "-.->"}
+
+
+def specification_mermaid(tree: dict) -> str:
+    """A flowchart of the tree: a thick arrow for a required segment, a plain one for an allowed one, a dotted one for
+    one not checked; each arrow labelled with its kinds."""
+    lines, ids = ["flowchart TD", '  n0["(the top folder)"]'], [0]
+
+    def walk(node, parent_id):
+        for kid in node["children"]:
+            ids[0] += 1
+            me = f"n{ids[0]}"
+            label = kid["namePattern"] + (" (shown above)" if kid["repeat"] else "")
+            lines.append(f'  {me}["{_mermaid_text(label)}"]')
+            main = kid["kinds"][0] if kid["kinds"] else "allowed"
+            lines.append(f'  {parent_id} {_EDGE.get(main, "-->")}|{_mermaid_text(" + ".join(kid["kinds"]) or "placed")}| {me}')
+            walk(kid, me)
+
+    walk(tree, "n0")
+    return "\n".join(lines)
+
+
+def specification_view(graph: dict) -> dict:
+    spec = graph.get("specification") or {}
+    layout, version = profile_and_version(spec.get("qualifiedName"))
+    tree = specification_tree(graph)
+    return {"guid": spec.get("guid"), "qualifiedName": spec.get("qualifiedName") or "",
+            "displayName": spec.get("displayName") or spec.get("qualifiedName") or "",
+            "description": spec.get("description") or "", "layout": layout,
+            "version": spec.get("versionIdentifier") or version, "appliesTo": spec.get("appliesTo"),
+            "extends": list(graph.get("extends") or []), "tree": tree, "mermaidGraph": specification_mermaid(tree),
+            "counts": {k: len(graph.get(k) or []) for k in ("segments", "rules", "tokens", "fields", "content")}}
+
+
+async def _specifications(reader: _Reader) -> tuple:
+    """(rows, capped): every DataFolderLayoutSpecification this viewer may see, as {guid, qualifiedName, displayName,
+    description, version}."""
+    rows, seen = [], set()
+    for page in range(_MAX_PAGES):
+        batch = await reader.find(lambda: reader.explorer._async_get_elements(
+            SPECIFICATION, start_from=page * _PAGE_SIZE, page_size=_PAGE_SIZE))
+        fresh = [e for e in (batch if isinstance(batch, list) else []) if isinstance(e, dict)
+                 and _is_a(e, SPECIFICATION) and e64.hdr(e).get("guid") not in seen]
+        if not fresh:
+            return rows, False
+        for e in fresh:
+            seen.add(e64.hdr(e).get("guid"))
+            rows.append({**_brief(e), "version": e64.props(e).get("versionIdentifier") or ""})
+    return rows, True
+
+
+async def _open_specifications(url: Optional[str], server: Optional[str]) -> tuple:
+    """(reader, absence): `_open`, and then whether this pyegeria and this platform have specifications."""
+    reader, absence, _ = await _open(url, server)
+    if absence:
+        return None, absence
+    if "read_spec" not in reader.parts:
+        return None, _absent("not-read", NO_SPEC_PYEGERIA_WORDS)
+    has = await reader.parts["spec_status"](reader.explorer)
+    if has is False:
+        return None, _absent("no-specifications", NO_SPEC_MODEL_WORDS)
+    return reader, None
 
 
 # ── Routes ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -969,3 +1231,84 @@ async def get_folder_layout(guid: str, url: Optional[str] = Query(None), server:
         raise
     except Exception as exc:  # noqa: BLE001
         raise_egeria_http_error(exc, "get_folder_layout")
+
+
+@router.get("/api/tech-catalog/layout-specifications", responses=EGERIA_ERROR_RESPONSES)
+async def list_layout_specifications(response: Response, url: Optional[str] = Query(None),
+                                     server: Optional[str] = Query(None)):
+    """Every folder layout specification, grouped by layout, each layout's versions oldest first."""
+    try:
+        started = time.perf_counter()
+        reader, absence = await _open_specifications(url, server)
+        opened = time.perf_counter()
+        if absence:
+            return {**absence, "layouts": None}
+        rows, capped = await _specifications(reader)
+        server_timing(response, "specifications", started, opened, reader)
+        return {"state": "read", "capped": capped, "layouts": group_specifications(rows)}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise_egeria_http_error(exc, "list_layout_specifications")
+
+
+@router.get("/api/tech-catalog/layout-specifications/{guid}/use", responses=EGERIA_ERROR_RESPONSES)
+async def get_layout_specification_use(guid: str, request: Request, response: Response, url: Optional[str] = Query(None),
+                                       server: Optional[str] = Query(None), fresh: bool = Query(False)):
+    """One specification version's use fields, as /directory-layouts/{guid}/use gives a layout's: what the Folders tab
+    lists. Its links not read is `useRead: false`, never "0 folders"."""
+    try:
+        started = time.perf_counter()
+        reader, absence = await _open_specifications(url, server)
+        opened = time.perf_counter()
+        if absence:
+            return {"guid": guid, **absence, **_use_fields(None)}
+        try:
+            use, read_at, remembered = await _cached_use(
+                reader, (_viewer(request), url, server, "specification", guid), guid, fresh, _specification_use)
+        except Exception as e:  # noqa: BLE001 -- "not read", never "0 folders"
+            logger.warning(f"Directory layouts: links of specification {guid} not read: {e}")
+            use, read_at, remembered = None, None, False
+        server_timing(response, "specification-use", started, opened, reader)
+        return {"guid": guid, "state": "read", **_use_fields(use, read_at, remembered)}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise_egeria_http_error(exc, "get_layout_specification_use")
+
+
+@router.get("/api/tech-catalog/layout-specifications/{guid}", responses=EGERIA_ERROR_RESPONSES)
+async def get_layout_specification(guid: str, response: Response, url: Optional[str] = Query(None),
+                                   server: Optional[str] = Query(None)):
+    """One version of a layout: its tree and graph, and the layout-standard rules bound to it with their folders."""
+    try:
+        started = time.perf_counter()
+        reader, absence = await _open_specifications(url, server)
+        opened = time.perf_counter()
+        if absence:
+            return absence
+        element = await reader.element(guid)
+        if element is None or not _is_a(element, SPECIFICATION):
+            raise HTTPException(status_code=404, detail=f"No folder layout specification {guid!r} is visible to you. "
+                                                        "It may not exist, or zone security may hide it.")
+        graph = await reader.parts["read_spec"](reader.explorer, guid)
+        if graph is None:
+            raise HTTPException(status_code=404, detail=f"No folder layout specification {guid!r} could be read.")
+
+        async def with_folders(rule):
+            try:
+                found = await reader.related(e64.hdr(rule).get("guid"), "GovernedBy")
+                folders = [_folder_brief(e) for e in _by_qn([e for e in found if _is_folder(e)])]
+            except Exception as e:  # noqa: BLE001 -- "not read", never "no folders"
+                logger.warning(f"Directory layouts: folders of rule {e64.hdr(rule).get('guid')} not read: {e}")
+                folders = None
+            return {**rule_view(rule), "folders": folders}
+
+        rules = _by_qn([e for e in await reader.related(guid, DEFINITION, 2) if _is_a(e, "LayoutStandardRule")])
+        bound = await asyncio.gather(*(with_folders(r) for r in rules))
+        server_timing(response, "specification", started, opened, reader)
+        return {"state": "read", **specification_view(graph), "rules": list(bound)}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise_egeria_http_error(exc, "get_layout_specification")

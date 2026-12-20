@@ -117,6 +117,11 @@ class Fake:
         self.parent, self.path, self.reports, self.modes = {}, {}, {}, set()
         self.assets = self.curation = self.discovery = self.explorer = self.governance = self.schema = self
 
+    specifications = False             # a platform without folder layout specifications (model 0583)
+
+    def has_specifications(self):
+        return self.specifications
+
     def _new(self, qualified_name, what):
         assert qualified_name not in self.by_name, f"duplicate {qualified_name}"
         self.writes.append(what)
@@ -249,5 +254,17 @@ def test_notebook_is_committed_clean_and_holds_no_secret_or_local_path():
     assert all(not c.get("outputs") and c.get("execution_count") is None for c in cells() if c["cell_type"] == "code")
     text = "\n".join("".join(c["source"]) for c in cells())
     assert not re.search(r"/Users/|user_pass\s*=\s*['\"]|PASSWORD['\"]\s*,\s*['\"]", text)
-    assert '%pip install -q "pyegeria==6.3.13"' in text
+    assert '%pip install -q "pyegeria==6.3.15"' in text
     assert "08%20one-store-many-layouts.ipynb" in (HERE / "README.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.usefixtures("needs_new_pyegeria")
+def test_on_a_platform_with_specifications_part_2_says_why_and_records_nothing(monkeypatch, tmp_path):
+    fake = Fake(tmp_path)
+    fake.specifications = True
+    names, out = run(monkeypatch, shared=tmp_path, egeria=fake)
+    assert fake.writes == [] and names["egeria"] is None
+    assert "Not run: this platform has folder layout specifications (model 0583)" in out
+    fake.specifications = None
+    names, out = run(monkeypatch, shared=tmp_path, egeria=fake)
+    assert fake.writes == [] and "could not be read" in out
