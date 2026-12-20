@@ -1708,3 +1708,50 @@ def test_the_page_has_a_specifications_tab_and_shows_each_rule_id():
     assert "tabButton('specifications', 'Specifications')" in src
     assert "/api/tech-catalog/layout-specifications/" in src and "'data-dl-rule-id': v.ruleId" in src
     assert "'data-dl-no-layout'" in src and "'data-dl-verdict': 'conforms'" in src
+
+
+# ── The Folders tab on 0583: folders bound to a specification are listed (live check on Rocky, 2026-12-20) ────────
+
+def test_the_specification_use_route_names_the_folders_its_rules_govern(spec_platform, api):
+    row = api.get(f"{SPECS}/{SPEC_GUID}/use").json()
+    assert row["state"] == "read" and row["useRead"] is True and row["guid"] == SPEC_GUID
+    assert row["shared"] is True and row["private"] is False and row["ruleCount"] == 1
+    assert row["enforcementMode"] == "advisory" and row["folderCount"] == 1
+    (folder,) = row["folders"]
+    assert folder["guid"] == FOLDER_GUID and set(folder) == {"guid", "displayName", "path", "parents", "parentsRead"}
+
+
+def test_a_specification_no_rule_uses_has_no_folders_counted_not_unread(spec_platform, api):
+    row = api.get(f"{SPECS}/spec-0-1-0/use").json()
+    assert row["useRead"] is True and row["folderCount"] == 0 and row["folders"] == []
+
+
+def test_the_specification_use_route_without_specifications_is_not_read_never_zero(spec_platform, api):
+    spec_platform.has_specs = False
+    row = api.get(f"{SPECS}/{SPEC_GUID}/use").json()
+    assert row["state"] == "no-specifications" and row["useRead"] is False and row["folderCount"] is None
+
+
+def test_specification_versions_become_folder_rows_beside_the_older_layouts():
+    specs = [{"layout": "cae-sweep", "versions": [{"guid": "s1", "displayName": "cae-sweep 0.3.0", "version": "0.3.0"}]}]
+    assert run_js(f"dlSpecItems({json.dumps(specs)}, {{}})") == [
+        {"guid": "s1", "displayName": "cae-sweep 0.3.0", "model": "specification", "useRead": None, "folders": None}]
+    folder = {"guid": "f1", "displayName": "cae", "path": "/landing/cae", "parents": [], "parentsRead": True}
+    uses = {"s1": {"useRead": True, "folders": [folder]}}
+    old = [{"guid": "d1", "displayName": "old-layout", "useRead": True, "folders": [folder]}]
+    rows = run_js(f"dlFolderRows([].concat({json.dumps(old)}, dlSpecItems({json.dumps(specs)}, {json.dumps(uses)})))")
+    (row,) = rows
+    assert row["guid"] == "f1" and row["applied"] == [{"guid": "d1", "displayName": "old-layout"},
+                                                       {"guid": "s1", "displayName": "cae-sweep 0.3.0"}]
+    assert run_js(f"dlFoldersIncomplete(dlSpecItems({json.dumps(specs)}, {{}}), false)") == \
+        ["Still reading the folders of 1 layout…"]
+
+
+def test_the_empty_tabs_never_send_a_0583_user_to_the_older_model():
+    assert "Specifications tab" in run_js("DL_LAYOUTS_NONE_SPECS")
+    assert "folder layout specification" in run_js("DL_NO_FOLDERS")
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert "var folderItems = items.concat(dlSpecItems(specLayouts, specUses));" in src
+    assert "dlFolderRows(folderItems)" in src
+    assert "specLayouts.length ? DL_LAYOUTS_NONE_SPECS : DL_NO_LAYOUTS" in src
+    assert "'/api/tech-catalog/layout-specifications/' + encodeURIComponent(g) + '/use'" in src

@@ -43,6 +43,8 @@ side by side:
   GET /api/tech-catalog/layout-specifications         -> every specification, grouped by layout, each version a column
   GET /api/tech-catalog/layout-specifications/{guid}  -> one version: the tree, a mermaid graph, its version, the
                                                          layout-standard rules bound to it and their folders
+  GET /api/tech-catalog/layout-specifications/{guid}/use -> one version's use, as /directory-layouts/{guid}/use gives a
+                                                         layout's: the folders its rules govern, for the Folders tab
 A conformance result says "conforms" only when a layout was checked and nothing was found; a folder with no layout
 is "no-layout", never a score.
 
@@ -843,20 +845,37 @@ async def _layout_use(reader: _Reader, schema_guid: str, scope: tuple = (), fres
             "folders": sorted(folders.values(), key=lambda f: (f["displayName"] or "").lower())}
 
 
+async def _specification_use(reader: _Reader, spec_guid: str, scope: tuple = (), fresh: bool = False) -> dict:
+    """`_layout_use` for one DataFolderLayoutSpecification: the folders Egeria checks against it are those governed
+    (GovernedBy) by a layout-standard rule bound to it (DataFolderLayoutDefinition). A specification has no Schema
+    owner, so `private` is False."""
+    rules = _by_qn([e for e in await reader.related(spec_guid, DEFINITION, 2) if _is_a(e, "LayoutStandardRule")])
+    folders: dict = {}
+    for governed in await asyncio.gather(*(reader.related(e64.hdr(r).get("guid"), "GovernedBy") for r in rules)):
+        for e in governed:
+            if _is_folder(e):
+                folders.setdefault(e64.hdr(e).get("guid"), {**_folder_brief(e), "via": "GovernedBy"})
+    inside = await _parents(reader, list(folders), scope, fresh)
+    for guid, f in folders.items():
+        f["parents"], f["parentsRead"] = inside[guid]["parents"], inside[guid]["read"]
+    return {"rules": [rule_view(r) for r in rules], "private": False, "shared": bool(rules),
+            "folders": sorted(folders.values(), key=lambda f: (f["displayName"] or "").lower())}
+
+
 def _viewer(request: Request) -> str:
     token = request.headers.get("X-Egeria-Token") or ""
     return (hashlib.sha256(token.encode()).hexdigest()[:16] if token else "service") + lineage_key()
 
 
-async def _cached_use(reader: _Reader, key: tuple, guid: str, fresh: bool = False) -> tuple:
+async def _cached_use(reader: _Reader, key: tuple, guid: str, fresh: bool = False, read=None) -> tuple:
     """(use, read_at, remembered): _layout_use, kept for _USE_TTL_SECONDS per (viewer incl. lineage_key(), platform,
     layout). `read_at` is when Egeria was read (epoch seconds); `remembered` is True when that was an earlier request.
-    `fresh` reads again."""
+    `fresh` reads again. `read` is `_layout_use`, or `_specification_use` (its key then says so)."""
     now = time.monotonic()
     hit = _use_cache.get(key)
     if hit and not fresh and now - hit[0] < _USE_TTL_SECONDS:
         return hit[1], hit[2], True
-    use = await _layout_use(reader, guid, key[:3], fresh)
+    use = await (read or _layout_use)(reader, guid, key[:3], fresh)
     for k in [k for k, v in _use_cache.items() if now - v[0] >= _USE_TTL_SECONDS]:   # keep the cache small
         del _use_cache[k]
     read_at = time.time()
@@ -1231,6 +1250,31 @@ async def list_layout_specifications(response: Response, url: Optional[str] = Qu
         raise
     except Exception as exc:  # noqa: BLE001
         raise_egeria_http_error(exc, "list_layout_specifications")
+
+
+@router.get("/api/tech-catalog/layout-specifications/{guid}/use", responses=EGERIA_ERROR_RESPONSES)
+async def get_layout_specification_use(guid: str, request: Request, response: Response, url: Optional[str] = Query(None),
+                                       server: Optional[str] = Query(None), fresh: bool = Query(False)):
+    """One specification version's use fields, as /directory-layouts/{guid}/use gives a layout's: what the Folders tab
+    lists. Its links not read is `useRead: false`, never "0 folders"."""
+    try:
+        started = time.perf_counter()
+        reader, absence = await _open_specifications(url, server)
+        opened = time.perf_counter()
+        if absence:
+            return {"guid": guid, **absence, **_use_fields(None)}
+        try:
+            use, read_at, remembered = await _cached_use(
+                reader, (_viewer(request), url, server, "specification", guid), guid, fresh, _specification_use)
+        except Exception as e:  # noqa: BLE001 -- "not read", never "0 folders"
+            logger.warning(f"Directory layouts: links of specification {guid} not read: {e}")
+            use, read_at, remembered = None, None, False
+        server_timing(response, "specification-use", started, opened, reader)
+        return {"guid": guid, "state": "read", **_use_fields(use, read_at, remembered)}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise_egeria_http_error(exc, "get_layout_specification_use")
 
 
 @router.get("/api/tech-catalog/layout-specifications/{guid}", responses=EGERIA_ERROR_RESPONSES)
