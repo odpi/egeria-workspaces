@@ -251,14 +251,24 @@ def _portal_token_from_request(request: Request) -> Optional[str]:
 
 
 class CurrentUser:
+    """A signed-in freshstart user. The handlers shared with quickstart (favourites, the Obsidian lock, the admin and
+    type-system pages) read quickstart's User fields too: `id`, `email` and `verified`. Here Egeria has already
+    checked the password, so the user is verified, and the Egeria user id stands in for both id and email (it is the
+    key favourites are kept under; freshstart accounts have no email)."""
+
     def __init__(self, user_id: str, role: str, display_name: str, egeria_token: str):
         self.user_id = user_id
         self.role = role
         self.display_name = display_name
         self.egeria_token = egeria_token
+        self.id = user_id
+        self.email = user_id
+        self.verified = True
 
 
-def get_current_user(request: Request) -> Optional[CurrentUser]:
+def get_current_user(request: Request, db=None) -> Optional[CurrentUser]:
+    """The signed-in user, or None. `db` is accepted and not used: the shared handlers call
+    get_current_user(request, db) as quickstart's takes it, and freshstart keeps no user table."""
     token = _portal_token_from_request(request)
     if not token:
         return None
