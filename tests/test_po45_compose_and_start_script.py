@@ -37,7 +37,8 @@ def _config(cwd: Path, compose: str, env_extra: dict, tmp_path: Path):
     env_file.write_text("")
     env = {k: v for k, v in os.environ.items()
            if k not in ("QUICKSTART_PERSONA_PASSWORD", "EGERIA_ADMIN_CALLER_PASSWORD")}
-    env.update({"HOST_FQDN": "po45.test"}, **env_extra)
+    # JWT_SECRET became required (RK-24b) after this test was written; a placeholder lets config render.
+    env.update({"HOST_FQDN": "po45.test", "JWT_SECRET": "po45-test-placeholder"}, **env_extra)
     return subprocess.run(["docker", "compose", "--env-file", str(env_file), "-f", compose, "config", "--format", "json"],
                           cwd=cwd, env=env, capture_output=True, text=True, timeout=120)
 
@@ -57,6 +58,10 @@ def test_compose_config_needs_the_password_and_carries_only_the_key(tmp_path, cw
         envmap = cfg["services"][svc]["environment"]
         assert "EGERIA_USER_PASSWORD" in envmap                    # the key, checked without printing a value
         assert envmap["EGERIA_USER_PASSWORD"] == SENTINEL         # it is the variable, not a built-in
+    if var == "EGERIA_ADMIN_CALLER_PASSWORD":
+        # Admin (demo_config.EGERIA_ADMIN_CALLER_PASSWORD) reads this key; without it every user change is refused.
+        envmap = cfg["services"]["freshstart-pyegeria-web"]["environment"]
+        assert envmap.get("EGERIA_ADMIN_CALLER_PASSWORD") == SENTINEL
 
 
 # ── persona-password.sh: the quickstart start-script logic ─────────────────────────────────────────────

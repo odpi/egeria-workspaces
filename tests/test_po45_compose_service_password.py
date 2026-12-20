@@ -44,6 +44,7 @@ def test_the_portal_services_require_their_password():
     fs = (ROOT / "egeria-freshstart" / "egeria-freshstart.yaml").read_text()
     assert qs.count('EGERIA_USER_PASSWORD: "${QUICKSTART_PERSONA_PASSWORD:?') == 2      # pyegeria-web, my-profile
     assert fs.count('EGERIA_USER_PASSWORD: "${EGERIA_ADMIN_CALLER_PASSWORD:?') == 1
+    assert fs.count('EGERIA_ADMIN_CALLER_PASSWORD: "${EGERIA_ADMIN_CALLER_PASSWORD:?') == 1   # what Admin reads
 
 
 def test_the_guard_sees_the_shapes_it_must_refuse():

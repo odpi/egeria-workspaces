@@ -107,6 +107,26 @@ jobs:
       run: |
         pytest tests/test_password_not_logged.py
 
+    - name: The Edit user form can't drop roles or groups, and an Egeria refusal reaches the admin
+      run: |
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_user_admin_account_rules.py
+
+    - name: Freshstart Admin's user-account calls go to the platform, not a same-named element
+      run: |
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_platform_guid_lookup.py
+
+    - name: Freshstart first sign-in leads to the change-password form
+      run: |
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_first_sign_in.py
+
+    - name: The Audit page's account status change sends Egeria a complete request (both stacks)
+      run: |
+        pytest tests/test_audit_user_status.py
+
+    - name: Run start-script image build tests
+      run: |
+        pytest tests/test_start_script_builds.py
+
     - name: Run Quickstart Handler tests
       run: |
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_fastapi_handler_health.py compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_mcp_server_basic.py

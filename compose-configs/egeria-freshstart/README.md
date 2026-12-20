@@ -51,6 +51,10 @@ NO_CACHE=1 ./fresh-start-multi-host
 
 Accepted truthy values are `1`, `true`, `yes`, and `on`. Falsey values are unset, `0`, `false`, `no`, and `off`.
 
+Every run does a cached build of each image it starts, so a checkout's Dockerfile changes (a new Egeria pin, a new
+pyegeria floor) reach the running stack; an unchanged image is a quick cache hit. `./fresh-start-local --no-build`
+starts the images already on the machine instead, building only a missing one.
+
 If you want to refresh just the freshstart platform base image (even when `egeria-freshstart-platform:local` already exists), run:
 
 ```bash

@@ -422,7 +422,8 @@ def set_user_status(request: Request, body: _UserStatusBody):
             raise HTTPException(status_code=404, detail=f"User {body.user_id!r} not found")
         acc = dict(acc)
         acc["userAccountStatus"] = body.status
-        so.set_user_account(body.platform_name, acc, body.platform_guid)
+        so.set_user_account(body.platform_name, {"class": "UserAccountRequestBody", "userAccount": acc},
+                            body.platform_guid)
     except HTTPException:
         raise
     except Exception as exc:

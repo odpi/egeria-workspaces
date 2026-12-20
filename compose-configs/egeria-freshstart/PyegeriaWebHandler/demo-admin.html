@@ -306,6 +306,7 @@
   var _roles = [];
   var _groups = [];
   var _editUserId = null; // null = create mode
+  var _editAccount = null; // the account being edited as Egeria returned it; null until it has been read
 
   // Auth check on load
   fetch('/api/auth/me').then(r => r.json()).then(function(d) {
@@ -706,20 +707,34 @@
     }).catch(() => {});
   }
 
-  function populateSelect(id, items, selected) {
+  // inherited: held only through another list, so shown ticked and can't be changed here.
+  function populateSelect(id, items, selected, inherited) {
     var container = document.getElementById(id);
-    var sel = selected || [];
-    container.innerHTML = items.map(function(it) {
+    var sel = selected || [], inh = inherited || [];
+    var known = items.map(function(it) { return it.qualifiedName || it.displayName || it.name || ''; });
+    // Show every list the person holds, even one missing from items: saving sends what is ticked here.
+    var all = items.concat(sel.filter(function(n) { return !known.includes(n); }).map(function(n) { return { qualifiedName: n }; }));
+    container.innerHTML = all.map(function(it) {
       var val = it.qualifiedName || it.displayName || it.name || '';
       var lbl = it.displayName || it.qualifiedName || val;
       var chk = sel.includes(val) ? ' checked' : '';
-      return '<label><input type="checkbox" value="' + esc(val) + '"' + chk + '>' + esc(lbl) + '</label>';
+      var dis = inh.includes(val) ? ' disabled' : '';
+      return '<label><input type="checkbox" value="' + esc(val) + '"' + chk + dis + '>' + esc(lbl) + (dis ? ' (inherited)' : '') + '</label>';
     }).join('');
+  }
+
+  // The direct choices ticked now, or undefined (so they aren't sent) when they are what the person already had.
+  // Inherited ones are left out: the Portal works those out from the direct ones.
+  function changedSelection(id, held, inherited) {
+    var before = held.filter(function(n) { return !(inherited || []).includes(n); });
+    var now = getSelected(id);
+    var same = now.length === before.length && now.every(function(n) { return before.includes(n); });
+    return same ? undefined : now;
   }
 
   function getSelected(id) {
     var container = document.getElementById(id);
-    return Array.from(container.querySelectorAll('input[type="checkbox"]:checked')).map(function(cb) { return cb.value; });
+    return Array.from(container.querySelectorAll('input[type="checkbox"]:not(:disabled):checked')).map(function(cb) { return cb.value; });
   }
 
   function setSelected(id, values) {
@@ -774,6 +789,7 @@
 
   function openCreateModal() {
     _editUserId = null;
+    _editAccount = null;
     clearModal();
     populateSelect('mRoles',  _roles,  []);
     populateSelect('mGroups', _groups, []);
@@ -785,6 +801,7 @@
   }
 
   function openEditModal(u) {
+    var opened = _editAccount = {}; // marks this opening of the form; replaced once Egeria answers
     _editUserId = u.userId;
     clearModal();
     document.getElementById('mUserId').value = u.userId || '';
@@ -796,14 +813,14 @@
     document.getElementById('passwordRow').style.display = 'none';
     document.getElementById('modalTitle').textContent = 'Edit User — ' + (u.userId || '');
     document.getElementById('modalSaveBtn').textContent = 'Save Changes';
-    // Populate checkboxes with YAML roles/groups pre-checked (synchronous, no race)
-    populateSelect('mRoles',  _roles,  u.securityRoles  || []);
-    populateSelect('mGroups', _groups, u.securityGroups || []);
+    // Roles, groups and zones come from Egeria. The user list can't fill them: it doesn't have the roles and groups
+    // held through a named list, and saving replaces what the person has.
+    document.getElementById('mRoles').textContent = document.getElementById('mGroups').textContent = 'Reading from Egeria…';
     document.getElementById('userModal').classList.add('open');
-    // Fetch full details from Egeria for zones and live account state
     fetch('/api/admin/egeria-users/' + encodeURIComponent(u.userId))
-      .then(function(r) { return r.json(); })
+      .then(function(r) { return r.json().then(function(d) { if (!r.ok) throw new Error(d.detail || ''); return d; }); })
       .then(function(full) {
+        if (_editAccount !== opened) return; // the form was closed, or opened again, while Egeria was answering
         document.getElementById('mUserName').value = full.userName || u.userName || '';
         document.getElementById('mGivenName').value = full.givenName || u.givenName || '';
         document.getElementById('mSurname').value = full.surname || u.surname || '';
@@ -811,13 +828,21 @@
         var other = full.otherProperties || {};
         document.getElementById('mDefaultZones').value = other.defaultZones || '';
         document.getElementById('mPublishZones').value = other.publishZones || '';
+        populateSelect('mRoles',  _roles,  full.securityRoles,  full.inheritedRoles);
+        populateSelect('mGroups', _groups, full.securityGroups, full.inheritedGroups);
+        _editAccount = full;
       })
-      .catch(function() { showModalMsg('warn', 'Could not refresh user details from Egeria — showing last saved state'); });
+      .catch(function(e) {
+        if (_editAccount !== opened) return;
+        document.getElementById('mRoles').textContent = document.getElementById('mGroups').textContent = 'Not available';
+        showModalMsg('warn', "Roles, groups and zones can't be changed now, because this account couldn't be read from Egeria. Close the form and open it again to retry. " + (e.message || ''));
+      });
   }
 
   function closeModal() {
     document.getElementById('userModal').classList.remove('open');
     _editUserId = null;
+    _editAccount = null;
   }
 
   function togglePw() {
@@ -834,15 +859,16 @@
     var publishZones = publishZonesRaw ? publishZonesRaw.split(',').map(z => z.trim()).filter(Boolean) : [];
 
     if (_editUserId) {
-      // Edit mode
+      // Edit mode. Anything undefined isn't sent, and is left as it is.
+      var account = _editAccount && _editAccount.userId ? _editAccount : null;
       var body = {
         userName:       document.getElementById('mUserName').value.trim() || undefined,
         givenName:      document.getElementById('mGivenName').value.trim() || undefined,
         surname:        document.getElementById('mSurname').value.trim() || undefined,
-        securityRoles:  getSelected('mRoles'),
-        securityGroups: getSelected('mGroups'),
-        defaultZones:   defaultZones,
-        publishZones:   publishZones,
+        securityRoles:  account ? changedSelection('mRoles', account.securityRoles, account.inheritedRoles) : undefined,
+        securityGroups: account ? changedSelection('mGroups', account.securityGroups, account.inheritedGroups) : undefined,
+        defaultZones:   account ? defaultZones : undefined,
+        publishZones:   account ? publishZones : undefined,
       };
       fetch('/api/admin/egeria-users/' + encodeURIComponent(_editUserId), {
         method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
@@ -893,8 +919,11 @@
   function disableUser(userId) {
     if (!confirm('Disable user "' + userId + '"? They will not be able to log in.')) return;
     fetch('/api/admin/egeria-users/' + encodeURIComponent(userId) + '/disable', { method: 'POST' })
-    .then(r => r.json()).then(function() { showGlobalMsg('success', '"' + userId + '" disabled'); loadEgeriaUsers(); })
-    .catch(function() { showGlobalMsg('error', 'Failed to disable user'); });
+    .then(function(r) {
+      if (!r.ok) return r.json().then(d => { throw new Error(d.detail || 'Failed to disable user'); });
+      return r.json();
+    }).then(function() { showGlobalMsg('success', '"' + userId + '" disabled'); loadEgeriaUsers(); })
+    .catch(function(e) { showGlobalMsg('error', e.message || 'Failed to disable user'); });
   }
 
   // ── Reset password ────────────────────────────────────────────────────────

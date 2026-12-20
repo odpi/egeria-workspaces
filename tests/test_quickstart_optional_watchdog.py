@@ -2,19 +2,22 @@
 # Copyright Contributors to the ODPi Egeria project.
 """quick-start-local runs under set -euo pipefail. egeria-watchdog is optional: ensure_service_image returns 2 when its
 build fails and there is no existing image, and that used to end the whole start. Now the stack starts without the
-watchdog and says so. These run the script's own function and block in bash, with the build and the image check
-stubbed; nothing is built and no container is touched."""
+watchdog and says so. These run the shared ensure_service_image (compose-configs/shared-infra/service-image.sh, which
+quick-start-local sources) and the script's own watchdog block in bash, with the build and the image check stubbed;
+nothing is built and no container is touched."""
 import re
 import subprocess
 from pathlib import Path
 
 import pytest
 
-SCRIPT = (Path(__file__).resolve().parents[1] / "quick-start-local").read_text(encoding="utf-8")
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = (ROOT / "quick-start-local").read_text(encoding="utf-8")
+SERVICE_IMAGE = (ROOT / "compose-configs" / "shared-infra" / "service-image.sh").read_text(encoding="utf-8")
 
 
 def _function() -> str:
-    m = re.search(r"^ensure_service_image\(\) \{\n.*?^\}\n", SCRIPT, re.S | re.M)
+    m = re.search(r"^ensure_service_image\(\) \{\n.*?^\}\n", SERVICE_IMAGE, re.S | re.M)
     assert m, "ensure_service_image not found"
     return m.group(0)
 
@@ -29,7 +32,9 @@ def _run(build_ok: bool, image_there: bool) -> subprocess.CompletedProcess:
     script = "\n".join([
         "set -euo pipefail",
         f"COMPOSE_CMD={'true' if build_ok else 'false'}",
-        f"image_exists() {{ return {0 if image_there else 1}; }}",
+        'SERVICE_IMAGE_LOG="[quick-start-local]"',
+        "SERVICE_IMAGE_COMPOSE=(-p egeria-quickstart -f egeria-quickstart.yaml)",
+        f"service_image_exists() {{ return {0 if image_there else 1}; }}",
         _function(), _watchdog_block(),
         'echo "SERVICES=egeria-main obsidian ${WATCHDOG_SERVICE}"',
     ])
@@ -52,9 +57,12 @@ def test_a_watchdog_image_that_is_there_starts_with_the_stack(build_ok, image_th
         assert r.stdout.rstrip().endswith("SERVICES=egeria-main obsidian egeria-watchdog")
 
 
-def test_an_unset_build_flags_list_does_not_stop_a_build_under_set_u():
-    # COMPOSE_BUILD_FLAGS is never set by the script: "${COMPOSE_BUILD_FLAGS[@]}" was "unbound variable" under set -u.
-    r = _run(build_ok=True, image_there=False)
+@pytest.mark.parametrize("image_there", [False, True])
+def test_an_unset_build_flags_list_does_not_stop_a_build_under_set_u(image_there):
+    # compose-build-flags.sh sets COMPOSE_BUILD_FLAGS to an empty array, and an empty array is "unbound variable" under
+    # set -u in bash before 4.4 (macOS ships 3.2); left unset here, the stricter case. Both builds read it: the first
+    # build of a missing image, and the cached build of one that is there.
+    r = _run(build_ok=True, image_there=image_there)
     assert "unbound variable" not in r.stderr and r.returncode == 0
 
 
