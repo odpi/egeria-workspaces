@@ -10,6 +10,7 @@ to sign in with the well-known demo password "secret". Now:
   - the scan below keeps a "secret" default (or any literal password default) from coming back.
 """
 import ast
+import re
 import sys
 from pathlib import Path
 
@@ -89,6 +90,17 @@ def test_the_token_endpoint_refuses_in_words(monkeypatch, no_outbound):
 
 # ── scan: nothing reintroduces a built-in password ──────────────────────────────────────────────────
 
+# A name that holds a password: PASSWORD, PASSWD, PASSPHRASE, PWD, or PASS as a word. Not PASSES, a count of passes.
+_PASSWORD_NAME = re.compile(r"PASSWORD|PASSWD|PASSPHRASE|PWD|PASS(?![A-Z])", re.I)
+
+
+@pytest.mark.parametrize("name,is_password", [
+    ("EGERIA_USER_PASSWORD", True), ("DB_PASS", True), ("DBPASS", True), ("PASS_FILE", True), ("SMTP_PWD", True),
+    ("passwd", True), ("KEY_PASSPHRASE", True), ("BOOTSTRAP_HEAL_MAX_STALLED_PASSES", False), ("PASSED_CHECKS", False)])
+def test_the_scan_knows_a_password_name(name, is_password):
+    assert bool(_PASSWORD_NAME.search(name)) is is_password
+
+
 def _env_default_literal(node):
     """For os.environ.get(KEY, "<literal>") / os.getenv(KEY, "<literal>") with a PASSWORD-ish KEY: the
     literal; else None."""
@@ -101,7 +113,7 @@ def _env_default_literal(node):
     key, default = node.args[0], node.args[1]
     if isinstance(key, ast.Constant) and isinstance(key.value, str) and isinstance(default, ast.Constant) \
             and isinstance(default.value, str) and default.value \
-            and any(w in key.value.upper() for w in ("PASSWORD", "PWD", "PASS")):
+            and _PASSWORD_NAME.search(key.value):
         return key.value, default.value
     return None
 
@@ -124,7 +136,7 @@ def test_no_handler_file_carries_a_built_in_password():
             # dict.get("password", "<literal>") — a persona/profile password fallback
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "get" \
                     and len(node.args) >= 2 and isinstance(node.args[0], ast.Constant) \
-                    and isinstance(node.args[0].value, str) and "pass" in node.args[0].value.lower() \
+                    and isinstance(node.args[0].value, str) and _PASSWORD_NAME.search(node.args[0].value) \
                     and isinstance(node.args[1], ast.Constant) and node.args[1].value \
                     and (p.name, node.args[0].value) not in _REPORTED:
                 bad.append(f"{p.name}:{node.lineno}: .get({node.args[0].value!r}, <literal>)")
