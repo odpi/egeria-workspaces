@@ -162,6 +162,10 @@ between freshstart/quickstart/`--demo`, see
    **Then update `EGERIA_ADMIN_CALLER_PASSWORD` in `.env` to the new password and run `./fresh-start-local` again**:
    the Portal signs in to Egeria as `bootstrap` for its own work, so it needs bootstrap's current password.
 6. Go to **Admin → Egeria Users** to create accounts for your team
+   - The list shows people's accounts. Tick **Show digital accounts** to see the system and service accounts too
+     (Egeria servers and connectors may sign in with them, so deleting one asks you to confirm).
+   - **Disable** blocks a sign-in and **Enable** allows it again; both keep the password.
+   - The account the Portal itself uses (`EGERIA_ADMIN_CALLER_ID`) can't be disabled or deleted from Admin.
 
 ### Required `.env` settings
 

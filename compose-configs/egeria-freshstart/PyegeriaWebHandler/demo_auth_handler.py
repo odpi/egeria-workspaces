@@ -19,6 +19,7 @@ Routes:
   POST   /api/admin/egeria-users                            (admin — SecurityOfficer set_user_account)
   PUT    /api/admin/egeria-users/{user_id}                  (admin — SecurityOfficer set_user_account)
   POST   /api/admin/egeria-users/{user_id}/disable          (admin — SecurityOfficer set_user_account)
+  POST   /api/admin/egeria-users/{user_id}/enable           (admin — SecurityOfficer set_user_account)
   POST   /api/admin/egeria-users/{user_id}/reset-password   (admin — SecurityOfficer set_user_account)
   DELETE /api/admin/egeria-users/{user_id}                  (admin — SecurityOfficer delete_user_account)
 
@@ -715,14 +716,28 @@ def _build_user_account_body(req: CreateUserRequest) -> dict:
     }
 
 
+def _protected_accounts() -> set[str]:
+    """Accounts the Portal itself signs in as. Disabling or deleting one would stop the Portal working with Egeria
+    (the admin caller is the one these pages use), so Admin refuses both."""
+    return {a for a in (EGERIA_ADMIN_CALLER_ID, os.environ.get("EGERIA_USER")) if a}
+
+
+def _refuse_if_protected(target_id: str, action: str) -> None:
+    if target_id in _protected_accounts():
+        raise HTTPException(status_code=409, detail=f"{target_id!r} is the account the Portal uses to work with "
+                                                    f"Egeria, so it can't be {action} here.")
+
+
 @router.get("/api/admin/egeria-users")
-async def list_egeria_users(admin: CurrentUser = Depends(require_admin)):
-    """List human user accounts from omsecrets YAML (always current)."""
+async def list_egeria_users(include_digital: bool = False, admin: CurrentUser = Depends(require_admin)):
+    """List user accounts from omsecrets YAML (always current). Digital accounts (systems, services, connectors, and
+    any entry without a type) are left out unless include_digital is set."""
     if not _SECRETS_PATH.exists():
         logger.warning(f"omsecrets not found at {_SECRETS_PATH}")
         return []
     data = _read_omsecrets()
     users = _secrets_users(data)
+    protected = _protected_accounts()
     return [
         {
             "userId": uid,
@@ -730,12 +745,13 @@ async def list_egeria_users(admin: CurrentUser = Depends(require_admin)):
             "givenName": (entry or {}).get("givenName", ""),
             "surname": (entry or {}).get("surname", ""),
             "userAccountStatus": (entry or {}).get("userAccountStatus", "AVAILABLE"),
-            "userAccountType": (entry or {}).get("userAccountType", "EMPLOYEE"),
+            "userAccountType": (entry or {}).get("userAccountType", "DIGITAL"),
             "securityRoles":  (entry or {}).get("securityRoles",  []),
             "securityGroups": (entry or {}).get("securityGroups", []),
+            "protected": uid in protected,
         }
         for uid, entry in users.items()
-        if (entry or {}).get("userAccountType", "DIGITAL") in _HUMAN_TYPES
+        if include_digital or (entry or {}).get("userAccountType", "DIGITAL") in _HUMAN_TYPES
     ]
 
 
@@ -827,19 +843,34 @@ async def update_egeria_user(
     return {"userId": target_id, "status": "updated"}
 
 
-@router.post("/api/admin/egeria-users/{target_id}/disable")
-async def disable_egeria_user(target_id: str, admin: CurrentUser = Depends(require_admin)):
+async def _set_status(target_id: str, status: str) -> None:
+    """Change only the account's status. The account read from Egeria has no secrets, so Egeria keeps the password."""
     current = await _fetch_account(target_id)
-    current["userAccountStatus"] = "DISABLED"
+    current["userAccountStatus"] = status
     await _save_account({"class": "UserAccountRequestBody", "userAccount": current})
     if _SECRETS_PATH.exists():
         async with _SECRETS_FILE_LOCK:
             data = _read_omsecrets()
             users = _secrets_users(data)
             if target_id in users and users[target_id]:
-                users[target_id]["userAccountStatus"] = "DISABLED"
+                users[target_id]["userAccountStatus"] = status
                 _write_omsecrets(data)
+
+
+@router.post("/api/admin/egeria-users/{target_id}/disable")
+async def disable_egeria_user(target_id: str, admin: CurrentUser = Depends(require_admin)):
+    if target_id == admin.user_id:
+        raise HTTPException(status_code=400, detail="Cannot disable your own account")
+    _refuse_if_protected(target_id, "disabled")
+    await _set_status(target_id, "DISABLED")
     return {"userId": target_id, "status": "disabled"}
+
+
+@router.post("/api/admin/egeria-users/{target_id}/enable")
+async def enable_egeria_user(target_id: str, admin: CurrentUser = Depends(require_admin)):
+    """Make a disabled (or locked) account usable again, with the password it had."""
+    await _set_status(target_id, "AVAILABLE")
+    return {"userId": target_id, "status": "enabled"}
 
 
 @router.post("/api/admin/egeria-users/{target_id}/reset-password")
@@ -867,6 +898,7 @@ async def reset_egeria_password(
 async def delete_egeria_user(target_id: str, admin: CurrentUser = Depends(require_admin)):
     if target_id == admin.user_id:
         raise HTTPException(status_code=400, detail="Cannot delete your own account")
+    _refuse_if_protected(target_id, "deleted")
     guid = await _get_platform_guid()
     admin_token = await _get_admin_egeria_token()
     async with httpx.AsyncClient(verify=False) as client:
