@@ -133,8 +133,10 @@ class FakeEgeria:
                 self.runs.append("run-1")
             else:
                 self.appears_after -= 1
-        return [{"relatedElement": {"elementHeader": {"guid": run, "type": {"typeName": "GovernanceActionProcessInstance"}}}} for run in self.runs] \
-            + [{"relatedElement": {"elementHeader": {"guid": "x", "type": {"typeName": "Asset"}}}}]
+        # As Egeria answers: each run is the entry itself, not under "relatedElement".
+        return [{"class": "OpenMetadataRootElement", "elementHeader": {"guid": run, "type": {"typeName": "GovernanceActionProcessInstance"}},
+                 "requestedActions": [], "governedBy": []} for run in self.runs] \
+            + [{"elementHeader": {"guid": "x", "type": {"typeName": "Asset"}}}]
 
     def get_metadata_element_by_guid(self, guid):
         return self.alone
