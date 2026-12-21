@@ -37,7 +37,7 @@ def clock(monkeypatch):
 @pytest.fixture
 def wb2(clock):
     """The notebook's helper cells, run as the notebook runs them (the globals they read are set here)."""
-    ns = {"datetime": datetime, "catalog_guid": "cat-1", "onboarding_pipeline_guid": "pipe-1"}
+    ns = {"datetime": datetime, "project_identifier": "PROJ-X", "catalog_guid": "cat-1", "onboarding_pipeline_guid": "pipe-1"}
     for name in ("data_lake_volume_template_guid", "data_lake_schema_template_guid", "data_lake_file_template_guid",
                  "landing_area_directory_template_guid", "landing_area_file_template_guid",
                  "validated_weekly_files_template_guid", "postgres_server_name", "postgres_host_identifier",
@@ -75,6 +75,9 @@ REFUSED = ("GOVERNANCE-ACTION-SAMPLES-400-002 The onboard-hospital governance ac
            "is not certified")
 
 
+ONBOARDING = "Coco::GovernanceActionProcess::PROJ-X::Oak Dene Hospital::WeeklyMeasurements::Onboarding"
+
+
 class FakeEgeria:
     """Answers each qualified name from a list of answers, one per lookup (the last answer repeats). `ends` does the same
     for what each started step's status read returns; a step without one has completed."""
@@ -82,12 +85,16 @@ class FakeEgeria:
     def __init__(self, answers=None, ends=None):
         self.answers = {k: list(v) for k, v in (answers or {}).items()}
         self.ends = {"action-" + k: list(v) for k, v in (ends or {}).items()}
-        self.lookups, self.started, self.reads = [], [], []
+        self.lookups, self.started, self.reads, self.onboarding = [], [], [], "onboarding"
         self.hospital = NOT_FOUND
+        self.runs, self.run_ends, self.appears_after = ["run-0"], process_graph(("COMPLETED",)), 0       # one earlier run
 
     def get_all_related_elements(self, guid, graph_query_depth=5):
         if guid == "ea-1":                      # the step of the process that was read last
             return {"startingElement": self.step, "elementList": []}
+        if guid == "run-1":
+            self.step = self.run_ends["elementList"][-1]["element"]
+            return self.run_ends
         self.reads.append(guid)
         if guid == "hosp-1":
             if isinstance(self.hospital, Exception):
@@ -103,10 +110,23 @@ class FakeEgeria:
             if isinstance(graph, dict) else None
         return graph
 
+    def get_related_elements(self, guid, relationship_type):
+        """The onboarding process's runs: the delivery starts another one, `appears_after` reads later."""
+        assert (guid, relationship_type) == ("onboarding", "GovernedBy")
+        if self.started and self.runs == ["run-0"]:
+            if self.appears_after == 0:
+                self.runs.append("run-1")
+            else:
+                self.appears_after -= 1
+        return [{"relatedElement": {"elementHeader": {"guid": run, "type": {"typeName": "GovernanceActionProcessInstance"}}}} for run in self.runs] \
+            + [{"relatedElement": {"elementHeader": {"guid": "x", "type": {"typeName": "Asset"}}}}]
+
     def get_metadata_element_by_guid(self, guid):
         return self.alone
 
     def get_element_guid_by_unique_name(self, name):
+        if name == ONBOARDING:
+            return self.onboarding
         self.lookups.append(name)
         queue = self.answers.get(name, [NOT_FOUND])
         answer = queue.pop(0) if len(queue) > 1 else queue[0]
@@ -199,7 +219,7 @@ def test_onboarding_returns_the_landing_area_folder(wb2, clock):
 def test_a_file_without_a_landing_area_folder_is_refused_with_the_cause(wb2, clock):
     client = FakeEgeria()
     with pytest.raises(ValueError, match="not onboarded"):
-        wb2["add_file_to_landing_area"](client, "loading-bay/sample-data/x", None, "1")
+        wb2["add_file_to_landing_area"](client, "loading-bay/sample-data/x", None, "1", "Oak Dene Hospital")
     assert client.started == []
 
 
@@ -232,7 +252,7 @@ def test_set_up_does_not_look_for_the_project_first(wb2, clock):
 
 # ---- each step waits for its own work, and a refused step says so --------------------------------------------------------------------------
 STEPS = {**HELPERS, "set_up_clinical_trial": (SETUP_ARGS, SET_UP),
-         "add_file_to_landing_area": (("sample-data/x", "landing-area/x", "1"), "ClinicalTrials@CocoPharmaceuticals::simulate-ftp")}
+         "add_file_to_landing_area": (("sample-data/x", "landing-area/x", "1", "Oak Dene Hospital"), "ClinicalTrials@CocoPharmaceuticals::simulate-ftp")}
 
 
 def _client(name, ends):
@@ -259,6 +279,52 @@ def test_a_step_that_did_not_complete_stops_with_the_step_and_egerias_message(st
     said = str(why.value)
     assert status in said and "null value for informationSupplyChain" in said
     assert ("PROJ-X" in said) or ("sample-data/x" in said)
+
+
+DELIVERY = "ClinicalTrials@CocoPharmaceuticals::simulate-ftp"
+
+
+def _deliver(wb2, client):
+    return wb2["add_file_to_landing_area"](client, *STEPS["add_file_to_landing_area"][0])
+
+
+def test_a_delivery_waits_for_the_onboarding_run_it_starts(wb2, clock, capsys):
+    client = _client(DELIVERY, [action_graph("COMPLETED")])
+    client.appears_after = 3
+    _deliver(wb2, client)
+    said = capsys.readouterr().out
+    assert clock["sleeps"] == [5, 5, 5]
+    assert "Deliver sample-data/x/week1.csv: completed" in said and "Onboard sample-data/x/week1.csv: completed" in said
+
+
+def test_a_failed_onboarding_stops_the_notebook(wb2, clock):
+    client = _client(DELIVERY, [action_graph("COMPLETED")])
+    client.run_ends = process_graph(("FAILED", "the file could not be moved"))
+    with pytest.raises(RuntimeError, match="Onboard sample-data/x/week1.csv: ended as FAILED. Egeria says: the file could not be moved"):
+        _deliver(wb2, client)
+
+
+def test_an_onboarding_that_never_starts_stops_after_the_connectors_hourly_refresh(wb2, clock):
+    client = _client(DELIVERY, [action_graph("COMPLETED")])
+    client.appears_after = 10_000
+    with pytest.raises(TimeoutError, match="was delivered, but its onboarding had not started after 3900 s"):
+        _deliver(wb2, client)
+
+
+def test_nothing_is_delivered_when_the_hospital_has_no_onboarding_process(wb2, clock):
+    client = _client(DELIVERY, [action_graph("COMPLETED")])
+    client.onboarding = NOT_FOUND
+    with pytest.raises(RuntimeError, match="the hospital was not onboarded"):
+        _deliver(wb2, client)
+    assert client.started == []
+
+
+def test_every_delivery_names_its_own_hospital():
+    calls = [line for c in json.loads(NOTEBOOK.read_text())["cells"] for line in c["source"] if line.startswith("add_file_to_landing_area(")]
+    assert len(calls) == 16
+    for call in calls:
+        hospital = call.split(", ")[1].removesuffix("_source_folder")
+        assert f"{hospital}_landing_area_directory_name" in call and f"{hospital}_hospital_name)" in call
 
 
 def test_the_clinical_trial_is_set_up_before_the_next_step_can_start(wb2, clock):

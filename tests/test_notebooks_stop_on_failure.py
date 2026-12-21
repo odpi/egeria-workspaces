@@ -42,8 +42,9 @@ CONNECTORS = ["Egeria:IntegrationGroup:Files::GeneralFilesMonitorIntegrationConn
 
 
 class Egeria:
-    def __init__(self, notebook, fails=None, attaches=True):
+    def __init__(self, notebook, fails=None, attaches=True, linked_before_failing=False, missing=""):
         self.processes, self.fails, self.attaches = PROCESSES[notebook], fails, attaches
+        self.linked_before_failing, self.missing = linked_before_failing, missing
         self.started, self.parameters, self.reads = [], {}, {}
 
     def initiate_gov_action_process(self, action_type_qualified_name, request_source_guids=None, action_targets=None, start_time=None,
@@ -73,6 +74,8 @@ class Egeria:
     def get_element_guid_by_unique_name(self, name, *args, **kwargs):
         if "GovernanceActionProcess" in name and name not in self.processes:
             return "No elements found"
+        if self.missing and name.endswith(self.missing):
+            return "No elements found"
         if name.startswith("PostgreSQL Relational Database::") and POSTGRES_DATABASE not in self.started:
             return "No elements found"
         return "guid of " + name
@@ -80,7 +83,8 @@ class Egeria:
     def get_related_elements(self, guid, relationship_type=None, start_at_end=1, **kwargs):
         if relationship_type == "CatalogTarget":
             return [{"relatedElement": {"properties": {"qualifiedName": name}}} for name in CONNECTORS] if self.attaches else "No elements found"
-        if relationship_type == "DigitalSubscriber" and (SUBSCRIBE not in self.started or self.fails == SUBSCRIBE):
+        if relationship_type == "DigitalSubscriber" and (
+                SUBSCRIBE not in self.started or (self.fails == SUBSCRIBE and not self.linked_before_failing)):
             return "No elements found"
         return [{"relatedElement": {"elementHeader": {"guid": "g", "type": {"typeName": "T"}}, "properties": {"displayName": "x", "y": None}}}]
 
@@ -96,7 +100,9 @@ class Egeria:
     def find_in_asset_domain(self, *args, **kwargs):
         return "No elements found"
 
-    find_elements_by_property_value = find_in_asset_domain
+    def find_elements_by_property_value(self, *args, **kwargs):
+        """The processes whose names match: one of them has no description."""
+        return [{"properties": {"qualifiedName": "P1", "description": "about P1"}}, {"properties": {"qualifiedName": "P2"}}]
 
     def get_asset_lineage_graph_by_guid(self, *args, **kwargs):
         return {}
@@ -208,6 +214,18 @@ def test_the_data_hub_stops_when_the_connector_never_gets_its_target(run):
     assert isinstance(egeria.error, TimeoutError)
     assert "is not a catalog target of" in str(egeria.error).splitlines()[0]
     assert not hasattr(type(egeria), "started_refresh") and "started_refresh" not in vars(egeria)
+
+
+def test_the_data_hub_stops_when_the_clinical_trials_catalog_is_never_catalogued(run):
+    egeria = run(HUB, missing="::clinical_trials")
+    assert isinstance(egeria.error, TimeoutError)
+    assert "clinical_trials was not catalogued after 300 s" in str(egeria.error)
+
+
+def test_a_subscription_whose_process_fails_after_the_link_is_made_is_not_reported_as_subscribed(run, capsys):
+    egeria = run(ODS, fails=SUBSCRIBE, linked_before_failing=True)
+    assert "the server said no" in str(egeria.error)
+    assert "Subscribed to" not in capsys.readouterr().out
 
 
 def test_the_data_hub_can_wait_and_still_say_why_within_the_batch_runners_limit():
