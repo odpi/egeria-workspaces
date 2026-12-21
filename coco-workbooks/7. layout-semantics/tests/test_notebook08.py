@@ -254,7 +254,7 @@ def test_notebook_is_committed_clean_and_holds_no_secret_or_local_path():
     assert all(not c.get("outputs") and c.get("execution_count") is None for c in cells() if c["cell_type"] == "code")
     text = "\n".join("".join(c["source"]) for c in cells())
     assert not re.search(r"/Users/|user_pass\s*=\s*['\"]|PASSWORD['\"]\s*,\s*['\"]", text)
-    assert '%pip install -q "pyegeria==6.3.15"' in text
+    assert '%pip install -q "pyegeria>=6.3.15"' in text
     assert "08%20one-store-many-layouts.ipynb" in (HERE / "README.md").read_text(encoding="utf-8")
 
 
