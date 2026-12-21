@@ -1755,3 +1755,85 @@ def test_the_empty_tabs_never_send_a_0583_user_to_the_older_model():
     assert "dlFolderRows(folderItems)" in src
     assert "specLayouts.length ? DL_LAYOUTS_NONE_SPECS : DL_NO_LAYOUTS" in src
     assert "'/api/tech-catalog/layout-specifications/' + encodeURIComponent(g) + '/use'" in src
+
+
+# ── Capped lists: Egeria lists at most maxPathViolations of a result's violations ──────────────────────────────
+# Egeria origin/main 486eaf83, FolderSurveyService :107 (DEFAULT_MAX_PATH_VIOLATIONS = 100), :1174 (violationCount is the
+# true total) and :1176 (the list stops at maxViolations). The page never shows the listed part as the total.
+
+KINDS_CYCLE = ("MISNAMED", "TOO_MANY", "MISSING_CONTENT_FIELD")
+
+
+def capped(total, listed):
+    rows = [{"violationType": KINDS_CYCLE[i % 3], "offendingPath": f"run_{i}/x.dat", "expectedPattern": "",
+             "ruleId": "r"} for i in range(listed)]
+    conf = spec_conformance(violations=rows)
+    return changed(conf, "conf-capped", violationCount=total)
+
+
+def latest_of(conf, actions=()):
+    acts = list(actions)
+    return dlh.build_findings(SPEC_QN, [conf], acts, linked([conf] + acts, R1))["latest"]
+
+
+def test_150_violations_with_100_listed_say_the_first_100_of_150():
+    latest = latest_of(capped(150, 100))
+    assert latest["violationCount"] == 150 and latest["verdict"] == "violations"
+    assert latest["violationsComplete"] is False and latest["violationsListedCount"] == 100
+    assert sum(latest["byType"].values()) == 100
+    by = run_js(f"dlByTypeText({json.dumps(latest['byType'])}, {json.dumps(latest)})")
+    assert by.startswith("Of the first 100 listed: ") and "none of the other" not in by
+    note = run_js(f"dlListedOfText({json.dumps(latest)})")
+    assert "first 100 of 150" in note and "maxPathViolations is 100" in note
+
+
+def test_40_violations_with_none_listed_never_say_none_was_found():
+    latest = latest_of(capped(40, 0))
+    assert latest["violationsComplete"] is False and latest["violationsListedCount"] == 0
+    assert latest["verdict"] == "violations"
+    assert run_js(f"dlByTypeText({json.dumps(latest['byType'])}, {json.dumps(latest)})") is None
+    note = run_js(f"dlListedOfText({json.dumps(latest)})")
+    assert "lists none of its 40" in note and "None of the" not in note
+    # The panel says "The finding lists no violations." only of a result whose count is 0.
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert ": latest.violationCount === 0 && _dlNote('The finding lists no violations.')," in src
+    assert "dlListedOfText(latest) && React.createElement('div', { 'data-dl-listed-of': '' }" in src
+
+
+def test_a_complete_list_reads_as_before():
+    latest = latest_of(capped(3, 3))
+    assert latest["violationsComplete"] is True and latest["violationsListedCount"] == 3
+    said = run_js(f"dlByTypeText({json.dumps(latest['byType'])}, {json.dumps(latest)})")
+    assert said == run_js(f"dlByTypeText({json.dumps(latest['byType'])})"), "a complete list reads as today"
+    assert said.endswith("; none of the other 5 kinds.")
+    assert run_js(f"dlListedOfText({json.dumps(latest)})") is None
+    clean = latest_of(capped(0, 0))
+    assert clean["violationsComplete"] is True and clean["verdict"] == "conforms"
+    assert run_js(f"dlByTypeText({json.dumps(clean['byType'])}, {json.dumps(clean)})") == \
+        "None of the 8 kinds of problem was found."
+
+
+def test_a_result_with_no_recorded_count_is_neither_complete_nor_capped():
+    conf = spec_conformance()
+    d = json.loads(conf["properties"]["jsonProperties"])
+    del d["violationCount"]
+    conf["properties"]["jsonProperties"] = json.dumps(d)
+    latest = latest_of(conf)
+    assert latest["violationsComplete"] is None and latest["violationsListedCount"] == 2
+    assert latest["violationCount"] == 2
+    assert "of the first" not in run_js(f"dlByTypeText({json.dumps(latest['byType'])}, {json.dumps(latest)})").lower()
+    assert run_js(f"dlListedOfText({json.dumps(latest)})") is None
+
+
+def test_an_action_the_list_does_not_name_does_not_count_as_listed():
+    conf = capped(150, 100)
+    stray = [spec_violation("pv-x", "UNEXPECTED_FILE", "elsewhere/y", "r")]
+    f = dlh.build_findings(SPEC_QN, [conf], stray, linked([conf] + stray, R1))
+    latest = f["latest"]
+    assert latest["violationsListedCount"] == 100 and len(f["violations"]) == 101
+    assert sum(latest["byType"].values()) == 100 and latest["byType"]["UNEXPECTED_FILE"] == 0
+
+
+@pytest.mark.parametrize("name", ["directory_layout_handler.py", "static/directory-layouts-ui.js"])
+def test_the_quickstart_and_freshstart_copies_are_the_same(name):
+    assert (MODULE / name).read_bytes() == (FRESH / name).read_bytes()

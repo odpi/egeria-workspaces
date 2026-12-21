@@ -50,13 +50,30 @@ function dlVerdictText(latest) {
 }
 
 // A specification check's problems by kind: those found, then how many kinds had none. null for the older model.
-function dlByTypeText(byType) {
+// `latest` says whether the list is the whole total: Egeria lists at most the survey's maxPathViolations (100 by
+// default), so when it lists fewer than violationCount the counts are of the first N listed, never totals, and a kind
+// with none listed may still have some. "None of the kinds was found" only of a check that found none.
+function dlByTypeText(byType, latest) {
   if (!byType) return null;
   var kinds = Object.keys(byType), found = kinds.filter(function(k) { return byType[k] > 0; });
   var none = kinds.length - found.length;
   var head = found.map(function(k) { return (DL_KINDS[k] || k) + ' ' + byType[k]; }).join(' · ');
-  if (!found.length) return 'None of the ' + kinds.length + ' kinds of problem was found.';
+  if (latest && latest.violationsComplete === false) {
+    var n = latest.violationsListedCount;
+    return n && found.length ? 'Of the first ' + n + ' listed: ' + head + '.' : null;
+  }
+  if (!found.length) return latest && latest.violationCount > 0 ? null : 'None of the ' + kinds.length + ' kinds of problem was found.';
   return head + (none ? '; none of the other ' + none + (none === 1 ? ' kind' : ' kinds') : '') + '.';
+}
+
+// When Egeria lists only some of a result's violations: what part the table shows. null when the list is the whole total
+// (or nothing says it is not).
+function dlListedOfText(latest) {
+  if (!latest || latest.violationsComplete !== false) return null;
+  var n = latest.violationsListedCount, m = latest.violationCount;
+  if (!n) return "Egeria's result lists none of its " + m + ' violations (the survey was set to list none).';
+  return 'Egeria lists the first ' + n + ' of ' + m + " violations (the survey's maxPathViolations is " + n +
+    '); the rest are not shown here.';
 }
 
 // Which model a folder's layout is: a folder layout specification (with its version) or the older directory layout.
@@ -709,17 +726,18 @@ function _DlLayoutResult({ section, titled, nav, children, earlier }) {
       React.createElement('div', { style: _DL_HDR }, 'Latest conformance'),
       dlVerdictText(latest) ? React.createElement('div', { 'data-dl-verdict': 'conforms' }, _dlNote(dlVerdictText(latest), 'var(--text)'))
         : _dlNote(dlHeadline(latest), 'var(--text)'),
-      dlByTypeText(latest.byType) && React.createElement('div', { 'data-dl-by-type': '' }, _dlNote(dlByTypeText(latest.byType))),
+      dlByTypeText(latest.byType, latest) && React.createElement('div', { 'data-dl-by-type': '' }, _dlNote(dlByTypeText(latest.byType, latest))),
       latest.rule && !(rule && rule.qualifiedName === latest.rule) && _dlNote('Checked under the rule ' + latest.rule + '.'),
       _dlNote(dlCheckedText(latest)),
       _dlNote(dlDatesText(latest)),
+      dlListedOfText(latest) && React.createElement('div', { 'data-dl-listed-of': '' }, _dlNote(dlListedOfText(latest), '#fbbf24')),
       !latest.violationsListed ? _dlNote('The result does not list its violations.', '#fbbf24')
         : f.violations.length ? React.createElement('div', null,
             // Unmarked rows must not read as "no actions raised".
             f.violationsKnown === false ? _dlNote(DL_ACTIONS_NOT_KNOWN, '#fbbf24')
               : !f.violations.some(function(v) { return v.action; }) && _dlNote(dlNoActionText(latest, f.violationsKnown)),
             _dlViolationsTable(f.violations, openRow, setOpenRow, [rule]))
-        : _dlNote('The finding lists no violations.'),
+        : latest.violationCount === 0 && _dlNote('The finding lists no violations.'),
       latest.expression && React.createElement('details', null,
         React.createElement('summary', { style: { fontSize: 12, cursor: 'pointer' } }, 'Layout checked'), _dlPre(latest.expression))),
     (f.notes || []).map(function(n) { return React.createElement(React.Fragment, { key: n }, _dlNote(n, '#fbbf24')); }),
