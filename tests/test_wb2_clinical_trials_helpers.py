@@ -56,10 +56,13 @@ def _action(status, message=""):
 
 
 def process_graph(*actions):
-    """What Egeria returns for a process that was started: the process, linked to its first step's engine action."""
-    return {"startingElement": {"elementGUID": "pi-1", "type": {"typeName": "GovernanceActionProcessInstance"}},
+    """What Egeria returns for a process of one step, as the reads the notebook makes: the process, linked to its step."""
+    over = bool(actions) and actions[-1][0] in ("COMPLETED", "INVALID", "FAILED", "CANCELLED", "ABANDONED", "IGNORED")
+    props = {"activityStatus": actions[-1][0], "completionTime": "2"} if over else {}
+    return {"startingElement": {"elementGUID": "pi-1", "type": {"typeName": "GovernanceActionProcessInstance"},
+                                "elementProperties": {"propertiesAsStrings": props}},
             "elementList": [{"type": {"typeName": "GovernanceActionExecutor"}, "element": {"type": {"typeName": "GovernanceEngine"}}}]
-            + [{"type": {"typeName": "ActionRequester"}, "element": _action(*a)} for a in actions]}
+            + [{"type": {"typeName": "ActionRequester"}, "elementAtEnd1": False, "element": _action(*a)} for a in actions]}
 
 
 def action_graph(status, message=""):
@@ -82,13 +85,18 @@ class FakeEgeria:
         self.hospital = NOT_FOUND
 
     def get_all_related_elements(self, guid, graph_query_depth=5):
+        if guid == "ea-1":                      # the step of the process that was read last
+            return {"startingElement": self.step, "elementList": []}
         self.reads.append(guid)
         if guid == "hosp-1":
             if isinstance(self.hospital, Exception):
                 raise self.hospital
             return self.hospital
         queue = self.ends.get(guid, [process_graph(("COMPLETED",))])
-        return queue.pop(0) if len(queue) > 1 else queue[0]
+        graph = queue.pop(0) if len(queue) > 1 else queue[0]
+        self.step = next((e["element"] for e in graph["elementList"] if e["type"]["typeName"] == "ActionRequester"), None) \
+            if isinstance(graph, dict) else None
+        return graph
 
     def get_element_guid_by_unique_name(self, name):
         self.lookups.append(name)
@@ -254,9 +262,9 @@ def test_the_clinical_trial_is_set_up_before_the_next_step_can_start(wb2, clock)
 
 def test_a_step_that_never_ends_stops_after_the_limit(wb2, clock):
     args, name = STEPS["set_up_data_lake"]
-    with pytest.raises(TimeoutError, match="Set up data lake for PROJ-X: still IN_PROGRESS after 600 s"):
+    with pytest.raises(TimeoutError, match="Set up data lake for PROJ-X: still IN_PROGRESS after 300 s"):
         wb2["set_up_data_lake"](_client(name, [process_graph(("IN_PROGRESS",))]), *args)
-    assert clock["now"] == 1600.0
+    assert clock["now"] == 1300.0
 
 
 def test_a_step_egeria_did_not_start_is_said(wb2, clock):
