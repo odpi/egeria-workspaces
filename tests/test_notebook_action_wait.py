@@ -5,6 +5,7 @@ fake of the elements Egeria returns: a process instance is linked to its FIRST s
 the next (ControlFlow). An element with nothing linked to it has no related elements to read, only itself."""
 from __future__ import annotations
 
+import ast
 import json
 import time
 from pathlib import Path
@@ -98,3 +99,39 @@ def test_an_engine_action_started_on_its_own(wait):
 
 def test_an_engine_action_that_cannot_be_read_yet_is_still_waited_for(wait):
     assert wait["read_action_status"](Egeria([], None), "step-0") == ("", "")
+
+
+# The types at each end of a relationship, from Egeria's own definitions (OpenMetadataTypesArchive*.java), and what each
+# notebook starts from. A read from the wrong end finds nothing, and Egeria does not call that an error.
+ENDS = {
+    "CatalogTarget": ("IntegrationConnector", "OpenMetadataRoot"),
+    "DigitalSubscriber": ("Referenceable", "DigitalSubscription"),
+    "ExternalIdLink": ("OpenMetadataRoot", "ExternalId"),
+    "GovernedBy": ("Referenceable", "GovernanceDefinition"),
+}
+STARTS_FROM = {                                              # the variable that holds the guid: (relationship, its type)
+    "asset_guid": ("CatalogTarget", "OpenMetadataRoot"),
+    "data_set_guid": ("DigitalSubscriber", "Referenceable"),
+    "element['elementHeader']['guid']": ("ExternalIdLink", "OpenMetadataRoot"),
+    "process_guid": ("GovernedBy", "GovernanceDefinition"),
+}
+
+
+def test_every_relationship_is_read_from_the_end_its_starting_element_is_at():
+    seen = set()
+    for path in NOTEBOOKS:
+        for cell in json.loads(path.read_text())["cells"]:
+            if "get_related_elements(" not in "".join(cell["source"]) or cell["cell_type"] != "code":
+                continue
+            for call in ast.walk(ast.parse("".join(cell["source"]))):
+                if not (isinstance(call, ast.Call) and getattr(call.func, "attr", "") == "get_related_elements"):
+                    continue
+                end = next((k.value.value for k in call.keywords if k.arg == "start_at_end"), 1)
+                if len(call.args) == 1:                          # it asks for every relationship, so for either end
+                    assert end == 0, path.name
+                    continue
+                start, relationship = ast.unparse(call.args[0]), call.args[1].value
+                assert STARTS_FROM[start][0] == relationship, (path.name, start, relationship)
+                assert ENDS[relationship][end - 1] == STARTS_FROM[start][1], (path.name, relationship, end)
+                seen.add(relationship)
+    assert seen == set(ENDS)

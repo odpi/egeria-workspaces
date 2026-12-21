@@ -110,9 +110,12 @@ class FakeEgeria:
             if isinstance(graph, dict) else None
         return graph
 
-    def get_related_elements(self, guid, relationship_type):
-        """The onboarding process's runs: the delivery starts another one, `appears_after` reads later."""
+    def get_related_elements(self, guid, relationship_type, start_at_end=1):
+        """The onboarding process's runs: the delivery starts another one, `appears_after` reads later. As in Egeria, the
+        process is at end 2 of its GovernedBy links and nothing is found from end 1."""
         assert (guid, relationship_type) == ("onboarding", "GovernedBy")
+        if start_at_end != 2:
+            return NOT_FOUND
         if self.started and self.runs == ["run-0"]:
             if self.appears_after == 0:
                 self.runs.append("run-1")
