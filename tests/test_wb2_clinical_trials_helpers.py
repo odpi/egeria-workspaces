@@ -49,12 +49,41 @@ def wb2(clock):
     return ns
 
 
-class FakeEgeria:
-    """Answers each qualified name from a list of answers, one per lookup (the last answer repeats)."""
+def _action(status, message=""):
+    """An engine action element as Egeria's metadata expert returns it: every property as a string; no status at first."""
+    props = {"requestType": "x", **({"activityStatus": status} if status else {}), **({"completionMessage": message} if message else {})}
+    return {"elementGUID": "ea-1", "type": {"typeName": "EngineAction"}, "elementProperties": {"propertiesAsStrings": props}}
 
-    def __init__(self, answers=None):
+
+def process_graph(*actions):
+    """What Egeria returns for a process that was started: the process, linked to its first step's engine action."""
+    return {"startingElement": {"elementGUID": "pi-1", "type": {"typeName": "GovernanceActionProcessInstance"}},
+            "elementList": [{"type": {"typeName": "GovernanceActionExecutor"}, "element": {"type": {"typeName": "GovernanceEngine"}}}]
+            + [{"type": {"typeName": "ActionRequester"}, "element": _action(*a)} for a in actions]}
+
+
+def action_graph(status, message=""):
+    """What Egeria returns for an engine action that was started on its own."""
+    return {"startingElement": _action(status, message), "elementList": []}
+
+
+REFUSED = ("GOVERNANCE-ACTION-SAMPLES-400-002 The onboard-hospital governance action service has detected that hospital Old Market "
+           "is not certified")
+
+
+class FakeEgeria:
+    """Answers each qualified name from a list of answers, one per lookup (the last answer repeats). `ends` does the same
+    for what each started step's status read returns; a step without one has completed."""
+
+    def __init__(self, answers=None, ends=None):
         self.answers = {k: list(v) for k, v in (answers or {}).items()}
-        self.lookups, self.started = [], []
+        self.ends = {"action-" + k: list(v) for k, v in (ends or {}).items()}
+        self.lookups, self.started, self.reads = [], [], []
+
+    def get_all_related_elements(self, guid, graph_query_depth=5):
+        self.reads.append(guid)
+        queue = self.ends.get(guid, [process_graph(("COMPLETED",))])
+        return queue.pop(0) if len(queue) > 1 else queue[0]
 
     def get_element_guid_by_unique_name(self, name):
         self.lookups.append(name)
@@ -178,6 +207,77 @@ def test_set_up_does_not_look_for_the_project_first(wb2, clock):
     client = FakeEgeria({"Project::PROJ-X::Project X": ["proj-guid"]})
     wb2["set_up_clinical_trial"](client, *SETUP_ARGS)
     assert client.lookups == []
+
+
+# ---- each step waits for its own work, and a refused step says so --------------------------------------------------------------------------
+STEPS = {**HELPERS, "set_up_clinical_trial": (SETUP_ARGS, SET_UP),
+         "add_file_to_landing_area": (("sample-data/x", "landing-area/x", "1"), "ClinicalTrials@CocoPharmaceuticals::simulate-ftp")}
+
+
+def _client(name, ends):
+    return FakeEgeria({name: ["proc-guid"]}, {name: ends})
+
+
+@pytest.mark.parametrize("step", sorted(STEPS))
+def test_a_step_returns_only_when_its_work_has_completed(step, wb2, clock, capsys):
+    args, name = STEPS[step]
+    client = _client(name, [NOT_FOUND, process_graph(), process_graph(("",)), process_graph(("REQUESTED",)),
+                            process_graph(("IN_PROGRESS",)), process_graph(("COMPLETED",))])
+    wb2[step](client, *args)
+    assert len(client.reads) == 6 and clock["sleeps"] == [1.0, 2.0, 4.0, 8.0, 10.0]
+    assert "completed after 25 s" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("status", ["INVALID", "FAILED", "CANCELLED", "ABANDONED", "IGNORED"])
+@pytest.mark.parametrize("step", sorted(STEPS))
+def test_a_step_that_did_not_complete_stops_with_the_step_and_egerias_message(step, status, wb2, clock):
+    args, name = STEPS[step]
+    client = _client(name, [process_graph(("IN_PROGRESS",)), process_graph((status, "null value for informationSupplyChain"))])
+    with pytest.raises(RuntimeError) as why:
+        wb2[step](client, *args)
+    said = str(why.value)
+    assert status in said and "null value for informationSupplyChain" in said
+    assert ("PROJ-X" in said) or ("sample-data/x" in said)
+
+
+def test_the_clinical_trial_is_set_up_before_the_next_step_can_start(wb2, clock):
+    """The fault: the data lake's process can be found before set-up-clinical-trial has linked what it needs."""
+    client = _client(SET_UP, [action_graph("IN_PROGRESS"), action_graph("COMPLETED")])
+    wb2["set_up_clinical_trial"](client, *SETUP_ARGS)
+    assert client.reads == ["action-" + SET_UP] * 2
+
+
+def test_a_step_that_never_ends_stops_after_the_limit(wb2, clock):
+    args, name = STEPS["set_up_data_lake"]
+    with pytest.raises(TimeoutError, match="Set up data lake for PROJ-X: still IN_PROGRESS after 600 s"):
+        wb2["set_up_data_lake"](_client(name, [process_graph(("IN_PROGRESS",))]), *args)
+    assert clock["now"] == 1600.0
+
+
+def test_a_step_egeria_did_not_start_is_said(wb2, clock):
+    for nothing in ("Action not initiated", "", None):
+        with pytest.raises(RuntimeError, match="did not start"):
+            wb2["wait_for_action"](FakeEgeria(), nothing, "Certify hospital")
+
+
+def test_the_expected_refusal_is_shown_and_does_not_stop_the_notebook(wb2, clock, capsys):
+    args, name = STEPS["onboard_hospital"]
+    folder = wb2["onboard_hospital"](_client(name, [process_graph(("FAILED", REFUSED))]), *args, expected_refusal=wb2["NOT_CERTIFIED"])
+    assert folder == "landing-area/hospitals/oak-dene/clinical-trials/project-x"
+    assert "refused, as expected here" in capsys.readouterr().out
+
+
+def test_another_failure_of_that_same_step_still_stops_it(wb2, clock):
+    args, name = STEPS["onboard_hospital"]
+    client = _client(name, [process_graph(("INVALID", "null value for landingAreaFileTemplateGUID"))])
+    with pytest.raises(RuntimeError, match="landingAreaFileTemplateGUID"):
+        wb2["onboard_hospital"](client, *args, expected_refusal=wb2["NOT_CERTIFIED"])
+
+
+def test_only_old_markets_first_onboarding_expects_a_refusal():
+    cells = ["".join(c["source"]) for c in json.loads(NOTEBOOK.read_text())["cells"] if c["cell_type"] == "code"]
+    lines = [line for cell in cells for line in cell.splitlines() if "expected_refusal=NOT_CERTIFIED" in line]
+    assert len(lines) == 1 and "old_market_hospital_guid" in lines[0]
 
 
 def test_the_notebook_has_no_outputs():
