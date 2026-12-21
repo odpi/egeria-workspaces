@@ -60,6 +60,10 @@ jobs:
       run: |
         pytest tests/test_wb2_clinical_trials_helpers.py
 
+    - name: Notebooks wait for the processes they start, and stop with Egeria's message when one fails
+      run: |
+        pytest tests/test_notebook_action_wait.py tests/test_notebooks_stop_on_failure.py
+
     - name: Guard that every served page initialises mermaid with securityLevel 'strict'
       run: |
         pytest tests/test_mermaid_security_level.py
