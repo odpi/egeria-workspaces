@@ -79,9 +79,14 @@ class FakeEgeria:
         self.answers = {k: list(v) for k, v in (answers or {}).items()}
         self.ends = {"action-" + k: list(v) for k, v in (ends or {}).items()}
         self.lookups, self.started, self.reads = [], [], []
+        self.hospital = NOT_FOUND
 
     def get_all_related_elements(self, guid, graph_query_depth=5):
         self.reads.append(guid)
+        if guid == "hosp-1":
+            if isinstance(self.hospital, Exception):
+                raise self.hospital
+            return self.hospital
         queue = self.ends.get(guid, [process_graph(("COMPLETED",))])
         return queue.pop(0) if len(queue) > 1 else queue[0]
 
@@ -272,6 +277,35 @@ def test_another_failure_of_that_same_step_still_stops_it(wb2, clock):
     client = _client(name, [process_graph(("INVALID", "null value for landingAreaFileTemplateGUID"))])
     with pytest.raises(RuntimeError, match="landingAreaFileTemplateGUID"):
         wb2["onboard_hospital"](client, *args, expected_refusal=wb2["NOT_CERTIFIED"])
+
+
+def hospital_graph(project, **dates):
+    """A hospital's certification for a trial, as Egeria returns it (the dates are on the relationship)."""
+    return {"startingElement": {"type": {"typeName": "Organization"}}, "elementList": [
+        {"type": {"typeName": "Certification"}, "relationshipProperties": {"propertiesAsStrings": {"coverageStart": "1", **dates}},
+         "element": {"type": {"typeName": "CertificationType"},
+                     "elementProperties": {"propertiesAsStrings": {"qualifiedName": "CT_APPROVED_HOSPITAL::" + project}}}}]}
+
+
+@pytest.mark.parametrize("hospital, second_run", [
+    (hospital_graph("PROJ-X", coverageEnd="2"), True),
+    (hospital_graph("PROJ-X"), False),
+    (hospital_graph("PROJ-OTHER", coverageEnd="2"), False),
+    (NOT_FOUND, False),
+    (PermissionError("no"), False),
+])
+def test_a_refusal_after_the_certification_ended_says_it_looks_like_a_second_run(hospital, second_run, wb2, clock):
+    args, name = STEPS["onboard_hospital"]
+    client = _client(name, [process_graph(("FAILED", REFUSED))])
+    client.hospital = hospital
+    with pytest.raises(RuntimeError, match="is not certified") as why:
+        wb2["onboard_hospital"](client, *args)
+    assert ("looks like a second run" in str(why.value)) is second_run
+
+
+def test_the_notebook_says_near_the_top_that_it_runs_once_on_each_egeria():
+    first = "".join(json.loads(NOTEBOOK.read_text())["cells"][0]["source"])
+    assert "Run this notebook once on each Egeria" in first.split("## Introduction")[0]
 
 
 def test_only_old_markets_first_onboarding_expects_a_refusal():
