@@ -123,6 +123,10 @@ jobs:
       run: |
         pytest tests/test_audit_user_status.py
 
+    - name: Every command in a document the data-initialization batches run can succeed
+      run: |
+        pytest tests/test_seeded_documents_commands.py
+
     - name: Run start-script image build tests
       run: |
         pytest tests/test_start_script_builds.py
