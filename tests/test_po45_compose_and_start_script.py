@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -127,7 +128,12 @@ def test_freshstart_gen_env_carries_the_value_over_and_never_makes_one_up():
     src = (FS / "gen-env.sh").read_text()
     assert 'EGERIA_ADMIN_CALLER_PASSWORD_VAL="${EGERIA_ADMIN_CALLER_PASSWORD:-}"' in src
     assert "grep -E '^EGERIA_ADMIN_CALLER_PASSWORD=' .env" in src
-    assert "secret" not in src.lower().replace("secrets", "")                            # no built-in value
+    # No built-in value: the password is only ever read from the environment (empty when unset) or from .env. "secret" in
+    # a name (JWT_SECRET) or in the list of published values the script refuses is not a password.
+    sources = re.findall(r"^\s*EGERIA_ADMIN_CALLER_PASSWORD(?:_VAL)?=(.*)$", src, re.M)
+    allowed = ('"${EGERIA_ADMIN_CALLER_PASSWORD:-}"', "\"$(grep -E '^EGERIA_ADMIN_CALLER_PASSWORD=' .env ")
+    assert sources and all(s.startswith(allowed) for s in sources), sources
+    assert not re.search(r"""(?:=|:-|["'])secret(?:["'}\s]|$)""", src, re.M)
     assert "chmod 600 .env" in src
     echoes = [l for l in src.splitlines() if l.strip().startswith("echo")]
     assert not any("PASSWORD_VAL" in l for l in echoes)

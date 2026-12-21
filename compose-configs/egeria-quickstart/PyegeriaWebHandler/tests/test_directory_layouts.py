@@ -1239,7 +1239,7 @@ def test_the_card_shows_one_section_for_each_layout_and_one_layout_as_before():
 # ── Whose survey it was ──────────────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("surveyed, shown, says", [
-    (FOLDER_GUID, True, " in a survey of this folder."), ("above", True, " in the survey of Top store."), ("above", False, "."), (None, True, ".")],
+    (FOLDER_GUID, True, " in a survey of this folder"), ("above", True, " in the survey of Top store"), ("above", False, ""), (None, True, "")],
     ids=["own", "folder-above", "hidden-folder", "not-recorded"])
 def test_the_card_says_whose_survey_it_was_unless_that_folder_is_hidden(platform, api, surveyed, shown, says):
     r = report("r", "2026-12-17T10:00:00+00:00")
@@ -1250,7 +1250,7 @@ def test_the_card_says_whose_survey_it_was_unless_that_folder_is_hidden(platform
         platform.elements["above"] = el("above", "FileFolder", displayName="Top store")
     got = api.get(CARD)
     latest = got.json()["layouts"][0]["findings"]["latest"]
-    assert run_js(f"dlCheckedText({json.dumps(latest)})") == "Checked 2026-12-17 10:00 UTC" + says
+    assert run_js(f"dlCheckedText({json.dumps(latest)})") .startswith("Checked 2026-12-17 10:00 UTC" + says + ", by ")
     assert "surveyed" not in latest and (shown or "above" not in got.text)
 
 
@@ -1360,13 +1360,38 @@ def test_nested_by_path_but_not_linked_is_shown_apart_with_a_note_that_fits_a_hi
 
 
 @pytest.mark.parametrize("results, reading, words", [
-    ({"a": checked(3), "b": checked(0)}, False, "3 below"), ({"a": checked(0), "b": checked(0)}, False, "none below"),
-    ({"a": checked(3)}, False, "3 below, still counting"), ({"a": checked(0)}, False, "counting below…"),
-    ({"a": checked(0), "b": checked(0)}, True, "counting below…"),
-    ({"a": checked(0), "b": None}, False, "1 folder below with no full count"),
-    ({"a": checked(2, None), "b": unchecked("not-checked")}, False, "2 below, 2 folders below with no full count")])
+    ({"a": checked(3), "b": checked(0)}, False, "3 in folders inside it"), ({"a": checked(0), "b": checked(0)}, False, "none in folders inside it"),
+    ({"a": checked(3)}, False, "3 in folders inside it, still counting"), ({"a": checked(0)}, False, "counting the folders inside it…"),
+    ({"a": checked(0), "b": checked(0)}, True, "counting the folders inside it…"),
+    ({"a": checked(0), "b": None}, False, "1 folder inside it with no full count"),
+    ({"a": checked(2, None), "b": unchecked("not-checked")}, False, "2 in folders inside it, 2 folders inside it with no full count")])
 def test_the_number_below_is_never_zero_before_it_is_counted(results, reading, words):
     assert run_js(f"dlBelowState([{{guid: 'a'}}, {{guid: 'b'}}], {json.dumps(results)}, {json.dumps(reading)})")["words"] == words
+
+
+@pytest.mark.parametrize("own, inside, words", [
+    (checked(0), 3, "none here, 3 in folders inside it"), (checked(2), 3, "2 problems here, 3 in folders inside it"),
+    (checked(0), 0, "no problems here, none in folders inside it"), (unchecked("not-checked"), 3, "not yet checked; 3 in folders inside it")])
+def test_a_rows_own_problems_and_those_inside_it_cannot_be_read_as_one(own, inside, words):
+    r = {"a": own, "b": checked(inside)}
+    assert run_js(f"dlRowProblemsText(dlProblemState({json.dumps(r)}.a), dlBelowState([{{guid: 'b'}}], {json.dumps(r)}, false))") == words
+    assert run_js(f"dlRowProblemsText(dlProblemState({json.dumps(checked(2))}), null)") == "2 problems"
+
+
+def test_the_checked_line_gives_the_first_date_only_when_it_was_another_time():
+    at, before = "2026-12-17T10:00:00+00:00", "2026-12-10T09:00:00+00:00"
+    say = lambda found: run_js(f"dlCheckedText({json.dumps({'lastConfirmed': at, 'found': found, 'producer': 'Egeria'})})")
+    assert say(at) == say(None) == "Checked 2026-12-17 10:00 UTC, by Egeria."
+    assert say(before) == "Checked 2026-12-17 10:00 UTC, by Egeria. First found 2026-12-10 09:00 UTC."
+
+
+def test_the_page_on_the_right_belongs_to_the_tab_and_no_button_is_left_unstyled():
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert "open.spec ? 'specifications' : open.layout || open.from ? 'layouts' : 'folders') === view ? open : null" in src
+    pane = src[src.index("shown && shown.folder ? React.createElement('div', null,"):]
+    assert "open.folder" not in pane and "open.spec" not in pane and "open.layout" not in pane
+    for part in src.split("createElement('button', ")[1:]:
+        assert "style:" in part[:420], part[:120]
 
 
 def shown(q, only, results):
@@ -1439,20 +1464,20 @@ def test_a_real_nested_store_is_shown_as_a_tree_with_its_own_number_and_the_one_
     results = {g: folder_result(api, g) for g in ("store", "campaign-a", "campaign-b")}
     got = run_js(f"dlFolderTree(dlFolderRows({json.dumps(layouts)})).map(function(n) {{ var r = {json.dumps(results)}, b = dlBelowState(n.below, r, false);"
                  " return [n.row.displayName, n.depth, n.between.join('/'), dlFolderLayoutsText(n.row), dlProblemState(r[n.row.guid]).words, b && b.words]; })")
-    assert got == [["Shared store", 0, "", "Store layout", "no problems", "3 below"],
+    assert got == [["Shared store", 0, "", "Store layout", "no problems", "3 in folders inside it"],
                    ["Campaign A", 1, "Campaigns", "Campaign layout 2", "3 problems", None],
                    ["Campaign B", 1, "Campaigns", "Campaign layout 2", "no problems", None]]
 
 
 @pytest.mark.parametrize("guid, checked_count, count, says", [
-    ("store", 18, 0, "in a survey of this folder."), ("campaign-a", 117, 3, "in the survey of Shared store."),
-    ("campaign-b", 49, 0, "in the survey of Shared store.")])
+    ("store", 18, 0, "in a survey of this folder"), ("campaign-a", 117, 3, "in the survey of Shared store"),
+    ("campaign-b", 49, 0, "in the survey of Shared store")])
 def test_one_real_survey_of_the_store_gives_each_folder_its_own_result(nested, api, guid, checked_count, count, says):
     got = folder_result(api, guid)
     [section] = got["layouts"]
     latest = section["findings"]["latest"]
     assert (latest["checkedCount"], latest["violationCount"], len(section["findings"]["violations"])) == (checked_count, count, count)
-    assert run_js(f"dlCheckedText({json.dumps(latest)})") == "Checked 2026-11-06 19:31 UTC " + says
+    assert run_js(f"dlCheckedText({json.dumps(latest)})") .startswith("Checked 2026-11-06 19:31 UTC " + says + ", by ")
     assert section["notCheckedBy"] is None and got["notes"] == []
 
 
@@ -1755,3 +1780,85 @@ def test_the_empty_tabs_never_send_a_0583_user_to_the_older_model():
     assert "dlFolderRows(folderItems)" in src
     assert "specLayouts.length ? DL_LAYOUTS_NONE_SPECS : DL_NO_LAYOUTS" in src
     assert "'/api/tech-catalog/layout-specifications/' + encodeURIComponent(g) + '/use'" in src
+
+
+# ── Capped lists: Egeria lists at most maxPathViolations of a result's violations ──────────────────────────────
+# Egeria origin/main 486eaf83, FolderSurveyService :107 (DEFAULT_MAX_PATH_VIOLATIONS = 100), :1174 (violationCount is the
+# true total) and :1176 (the list stops at maxViolations). The page never shows the listed part as the total.
+
+KINDS_CYCLE = ("MISNAMED", "TOO_MANY", "MISSING_CONTENT_FIELD")
+
+
+def capped(total, listed):
+    rows = [{"violationType": KINDS_CYCLE[i % 3], "offendingPath": f"run_{i}/x.dat", "expectedPattern": "",
+             "ruleId": "r"} for i in range(listed)]
+    conf = spec_conformance(violations=rows)
+    return changed(conf, "conf-capped", violationCount=total)
+
+
+def latest_of(conf, actions=()):
+    acts = list(actions)
+    return dlh.build_findings(SPEC_QN, [conf], acts, linked([conf] + acts, R1))["latest"]
+
+
+def test_150_violations_with_100_listed_say_the_first_100_of_150():
+    latest = latest_of(capped(150, 100))
+    assert latest["violationCount"] == 150 and latest["verdict"] == "violations"
+    assert latest["violationsComplete"] is False and latest["violationsListedCount"] == 100
+    assert sum(latest["byType"].values()) == 100
+    by = run_js(f"dlByTypeText({json.dumps(latest['byType'])}, {json.dumps(latest)})")
+    assert by.startswith("Of the first 100 listed: ") and "none of the other" not in by
+    note = run_js(f"dlListedOfText({json.dumps(latest)})")
+    assert "first 100 of 150" in note and "maxPathViolations is 100" in note
+
+
+def test_40_violations_with_none_listed_never_say_none_was_found():
+    latest = latest_of(capped(40, 0))
+    assert latest["violationsComplete"] is False and latest["violationsListedCount"] == 0
+    assert latest["verdict"] == "violations"
+    assert run_js(f"dlByTypeText({json.dumps(latest['byType'])}, {json.dumps(latest)})") is None
+    note = run_js(f"dlListedOfText({json.dumps(latest)})")
+    assert "lists none of its 40" in note and "None of the" not in note
+    # The panel says "The finding lists no violations." only of a result whose count is 0, and not again under a Conforms line.
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert ": latest.violationCount === 0 && !dlVerdictText(latest) && _dlNote('The finding lists no violations.')," in src
+    assert "dlListedOfText(latest) && React.createElement('div', { 'data-dl-listed-of': '' }" in src
+
+
+def test_a_complete_list_reads_as_before():
+    latest = latest_of(capped(3, 3))
+    assert latest["violationsComplete"] is True and latest["violationsListedCount"] == 3
+    said = run_js(f"dlByTypeText({json.dumps(latest['byType'])}, {json.dumps(latest)})")
+    assert said == run_js(f"dlByTypeText({json.dumps(latest['byType'])})"), "a complete list reads as today"
+    assert said.endswith("; none of the other 5 kinds.")
+    assert run_js(f"dlListedOfText({json.dumps(latest)})") is None
+    clean = latest_of(capped(0, 0))
+    assert clean["violationsComplete"] is True and clean["verdict"] == "conforms"
+    assert run_js(f"dlByTypeText({json.dumps(clean['byType'])}, {json.dumps(clean)})") == \
+        "None of the 8 kinds of problem was found."
+
+
+def test_a_result_with_no_recorded_count_is_neither_complete_nor_capped():
+    conf = spec_conformance()
+    d = json.loads(conf["properties"]["jsonProperties"])
+    del d["violationCount"]
+    conf["properties"]["jsonProperties"] = json.dumps(d)
+    latest = latest_of(conf)
+    assert latest["violationsComplete"] is None and latest["violationsListedCount"] == 2
+    assert latest["violationCount"] == 2
+    assert "of the first" not in run_js(f"dlByTypeText({json.dumps(latest['byType'])}, {json.dumps(latest)})").lower()
+    assert run_js(f"dlListedOfText({json.dumps(latest)})") is None
+
+
+def test_an_action_the_list_does_not_name_does_not_count_as_listed():
+    conf = capped(150, 100)
+    stray = [spec_violation("pv-x", "UNEXPECTED_FILE", "elsewhere/y", "r")]
+    f = dlh.build_findings(SPEC_QN, [conf], stray, linked([conf] + stray, R1))
+    latest = f["latest"]
+    assert latest["violationsListedCount"] == 100 and len(f["violations"]) == 101
+    assert sum(latest["byType"].values()) == 100 and latest["byType"]["UNEXPECTED_FILE"] == 0
+
+
+@pytest.mark.parametrize("name", ["directory_layout_handler.py", "static/directory-layouts-ui.js"])
+def test_the_quickstart_and_freshstart_copies_are_the_same(name):
+    assert (MODULE / name).read_bytes() == (FRESH / name).read_bytes()

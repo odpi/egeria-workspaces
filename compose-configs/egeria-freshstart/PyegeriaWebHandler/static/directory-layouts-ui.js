@@ -50,13 +50,30 @@ function dlVerdictText(latest) {
 }
 
 // A specification check's problems by kind: those found, then how many kinds had none. null for the older model.
-function dlByTypeText(byType) {
+// `latest` says whether the list is the whole total: Egeria lists at most the survey's maxPathViolations (100 by
+// default), so when it lists fewer than violationCount the counts are of the first N listed, never totals, and a kind
+// with none listed may still have some. "None of the kinds was found" only of a check that found none.
+function dlByTypeText(byType, latest) {
   if (!byType) return null;
   var kinds = Object.keys(byType), found = kinds.filter(function(k) { return byType[k] > 0; });
   var none = kinds.length - found.length;
   var head = found.map(function(k) { return (DL_KINDS[k] || k) + ' ' + byType[k]; }).join(' · ');
-  if (!found.length) return 'None of the ' + kinds.length + ' kinds of problem was found.';
+  if (latest && latest.violationsComplete === false) {
+    var n = latest.violationsListedCount;
+    return n && found.length ? 'Of the first ' + n + ' listed: ' + head + '.' : null;
+  }
+  if (!found.length) return latest && latest.violationCount > 0 ? null : 'None of the ' + kinds.length + ' kinds of problem was found.';
   return head + (none ? '; none of the other ' + none + (none === 1 ? ' kind' : ' kinds') : '') + '.';
+}
+
+// When Egeria lists only some of a result's violations: what part the table shows. null when the list is the whole total
+// (or nothing says it is not).
+function dlListedOfText(latest) {
+  if (!latest || latest.violationsComplete !== false) return null;
+  var n = latest.violationsListedCount, m = latest.violationCount;
+  if (!n) return "Egeria's result lists none of its " + m + ' violations (the survey was set to list none).';
+  return 'Egeria lists the first ' + n + ' of ' + m + " violations (the survey's maxPathViolations is " + n +
+    '); the rest are not shown here.';
 }
 
 // Which model a folder's layout is: a folder layout specification (with its version) or the older directory layout.
@@ -358,10 +375,18 @@ function dlBelowState(below, results, reading) {
     if (p.kind === 'counting') counting++; else if (p.count === null || p.partial) unknown++;
   });
   var out = [];
-  if (n) out.push(n + ' below'); else if (!counting && !unknown && !reading) out.push('none below');
-  if (counting || reading) out.push(out.length ? 'still counting' : 'counting below…');
-  if (unknown) out.push(unknown + (unknown === 1 ? ' folder' : ' folders') + ' below with no full count');
+  if (n) out.push(n + ' in folders inside it'); else if (!counting && !unknown && !reading) out.push('none in folders inside it');
+  if (counting || reading) out.push(out.length ? 'still counting' : 'counting the folders inside it…');
+  if (unknown) out.push(unknown + (unknown === 1 ? ' folder' : ' folders') + ' inside it with no full count');
   return { count: n, counting: !!(counting || reading), unknown: unknown, words: out.join(', ') };
+}
+
+// A row's own problems and those of the folders inside it, so neither reads as part of the other:
+// "none here, 3 in folders inside it".
+function dlRowProblemsText(own, below) {
+  if (!below) return own.words;
+  if (own.count === null) return own.words + '; ' + below.words;
+  return (own.count === 0 && !own.partial && below.count ? 'none' : own.words) + ' here, ' + below.words;
 }
 
 // The nodes of the tree to show, each with `dim` when it is there only to show where another one is. Without a filter, all.
@@ -444,15 +469,18 @@ function dlLinkTo(pathname, open) {
 }
 
 function dlDatesText(x) {
-  return 'Found ' + dlDate(x.found) + ', last confirmed ' + dlDate(x.lastConfirmed) +
+  return 'Found ' + dlDate(x.found) + (dlDate(x.found) === dlDate(x.lastConfirmed) ? '' : ', last confirmed ' + dlDate(x.lastConfirmed)) +
     ', by ' + (x.producer || 'engine not known') + '.';
 }
 
 // "Checked 2026-12-17 10:00 UTC in the survey of …": a folder is also checked by a survey of a folder above it. Says nothing
-// about whose survey it was when that isn't known, or is a folder the viewer isn't shown.
+// about whose survey it was when that isn't known, or is a folder the viewer isn't shown. Egeria keeps one result while it
+// stays the same, so when it was first found is added only when that was another time.
 function dlCheckedText(latest) {
   var of = latest.surveyOf;
-  return 'Checked ' + dlDate(latest.lastConfirmed) + (!of ? '.' : of.own ? ' in a survey of this folder.' : ' in the survey of ' + of.displayName + '.');
+  var when = dlDate(latest.lastConfirmed), first = latest.found ? dlDate(latest.found) : when;
+  return 'Checked ' + when + (!of ? '' : of.own ? ' in a survey of this folder' : ' in the survey of ' + of.displayName) +
+    ', by ' + (latest.producer || 'engine not known') + '.' + (first === when ? '' : ' First found ' + first + '.');
 }
 
 // For a layout the latest survey of the folder didn't check: never "0 problems".
@@ -656,6 +684,10 @@ function _dlViolationsTable(rows, openRow, setOpenRow, ruleNames) {
     : _dlTable(['Path', 'Kind', 'Allowed here'], ['38%', '18%', '44%'], out);
 }
 
+// A plain button in the page's own colours: without them the browser draws it white on the dark page.
+var _DL_BTN = { fontSize: 11, padding: '3px 8px', borderRadius: 4, border: '1px solid var(--border)', background: 'var(--card)',
+  color: 'var(--text)', cursor: 'pointer' };
+
 // Copies the address of a folder's result, and says whether it worked.
 function _DlCopyLink({ folderGuid }) {
   var _c = React.useState(''), said = _c[0], setSaid = _c[1];
@@ -663,7 +695,7 @@ function _DlCopyLink({ folderGuid }) {
     onClick: function() {
       copyToClipboard(window.location.origin + dlLinkTo(window.location.pathname, { folder: folderGuid }))
         .then(function(ok) { setSaid(ok ? 'Link copied' : 'Couldn’t copy the link'); setTimeout(function() { setSaid(''); }, 2500); });
-    }, style: { fontSize: 11 } }, said || 'Copy link');
+    }, style: _DL_BTN }, said || 'Copy link');
 }
 
 function _dlPre(text) { return React.createElement('pre', { style: { fontSize: 11, whiteSpace: 'pre-wrap' } }, text); }
@@ -709,17 +741,17 @@ function _DlLayoutResult({ section, titled, nav, children, earlier }) {
       React.createElement('div', { style: _DL_HDR }, 'Latest conformance'),
       dlVerdictText(latest) ? React.createElement('div', { 'data-dl-verdict': 'conforms' }, _dlNote(dlVerdictText(latest), 'var(--text)'))
         : _dlNote(dlHeadline(latest), 'var(--text)'),
-      dlByTypeText(latest.byType) && React.createElement('div', { 'data-dl-by-type': '' }, _dlNote(dlByTypeText(latest.byType))),
+      dlByTypeText(latest.byType, latest) && React.createElement('div', { 'data-dl-by-type': '' }, _dlNote(dlByTypeText(latest.byType, latest))),
       latest.rule && !(rule && rule.qualifiedName === latest.rule) && _dlNote('Checked under the rule ' + latest.rule + '.'),
       _dlNote(dlCheckedText(latest)),
-      _dlNote(dlDatesText(latest)),
+      dlListedOfText(latest) && React.createElement('div', { 'data-dl-listed-of': '' }, _dlNote(dlListedOfText(latest), '#fbbf24')),
       !latest.violationsListed ? _dlNote('The result does not list its violations.', '#fbbf24')
         : f.violations.length ? React.createElement('div', null,
             // Unmarked rows must not read as "no actions raised".
             f.violationsKnown === false ? _dlNote(DL_ACTIONS_NOT_KNOWN, '#fbbf24')
               : !f.violations.some(function(v) { return v.action; }) && _dlNote(dlNoActionText(latest, f.violationsKnown)),
             _dlViolationsTable(f.violations, openRow, setOpenRow, [rule]))
-        : _dlNote('The finding lists no violations.'),
+        : latest.violationCount === 0 && !dlVerdictText(latest) && _dlNote('The finding lists no violations.'),
       latest.expression && React.createElement('details', null,
         React.createElement('summary', { style: { fontSize: 12, cursor: 'pointer' } }, 'Layout checked'), _dlPre(latest.expression))),
     (f.notes || []).map(function(n) { return React.createElement(React.Fragment, { key: n }, _dlNote(n, '#fbbf24')); }),
@@ -756,7 +788,7 @@ function FolderLayoutCard({ folderGuid, creds, embedded, onNavigate, resolveNav,
   var s = _useDlJson('/api/tech-catalog/folders/' + encodeURIComponent(folderGuid) + '/layout', creds, attempt);
   if (s.loading) return _dlNote('Reading the directory layout…');
   if (s.error) return React.createElement('div', null, _dlNote('Couldn’t read this folder’s layout: ' + s.error, '#f87171'),
-    React.createElement('button', { onClick: function() { setAttempt(attempt + 1); } }, '↻ Try again'));
+    React.createElement('button', { onClick: function() { setAttempt(attempt + 1); }, style: _DL_BTN }, '↻ Try again'));
   var d = s.data;
   if (d.state !== 'read') return _dlNote(d.words, '#fbbf24');
   var layouts = d.layouts, only = layouts.length === 1 ? layouts[0] : null, distinct = dlByLayout(layouts);
@@ -846,7 +878,7 @@ function _DlLayoutDetail({ guid, creds, attempt, onNavigate, resolveNav, onOpenF
   var st = d.schemaType;
   return React.createElement('div', { style: { minWidth: 0, overflowWrap: 'anywhere' } },
     React.createElement('div', { style: { fontSize: 18, fontWeight: 700 } }, st.displayName || st.qualifiedName + ' ',
-      React.createElement('button', { 'data-dl-refresh': '', title: 'Read this layout again', style: { marginLeft: 8 },
+      React.createElement('button', { 'data-dl-refresh': '', title: 'Read this layout again', style: Object.assign({ marginLeft: 8 }, _DL_BTN),
         onClick: function() { setRefreshed(refreshed + 1); } }, '↻')),
     dlRememberedText(d) && _dlNote('Rules and folders ' + dlRememberedText(d) + '. ↻ reads them again.'),
     st.description && _dlNote(st.description, 'var(--text)'),
@@ -864,7 +896,7 @@ function _DlLayoutDetail({ guid, creds, attempt, onNavigate, resolveNav, onOpenF
                    border: '1px solid ' + (on ? 'var(--accent)' : 'var(--border)'), color: on ? 'var(--accent)' : 'var(--text)' } }, p.words);
       })),
     React.createElement('div', { style: _DL_HDR }, 'Expected structure'),
-    d.mermaidGraph && React.createElement('button', { onClick: function() { setGraph(!graph); } }, graph ? 'Show the tree' : 'Show the graph'),
+    d.mermaidGraph && React.createElement('button', { onClick: function() { setGraph(!graph); }, style: _DL_BTN }, graph ? 'Show the tree' : 'Show the graph'),
     graph ? React.createElement(MermaidDiagram, { code: d.mermaidGraph, label: 'Directory layout' })
       : d.segments.length ? _dlTable(['Name pattern', 'Expectation', 'Artifact role'], ['52%', '28%', '20%'], _dlSegments(d.segments, 0))
       : _dlNote('This layout has no path segments.'),
@@ -963,7 +995,7 @@ function _DlSpecVersion({ guid, creds, attempt, nav, onOpenFolder }) {
               : r.folders.length ? _dlFolderLinks('Folders:', r.folders, onOpenFolder) : _dlNote('No folder is governed by it.'));
         }),
     React.createElement('div', { style: _DL_HDR }, 'Layout'),
-    d.mermaidGraph && React.createElement('button', { onClick: function() { setGraph(!graph); } }, graph ? 'Show the tree' : 'Show the graph'),
+    d.mermaidGraph && React.createElement('button', { onClick: function() { setGraph(!graph); }, style: _DL_BTN }, graph ? 'Show the tree' : 'Show the graph'),
     graph ? React.createElement(MermaidDiagram, { code: d.mermaidGraph, label: 'Folder layout specification ' + (d.version || '') })
       : rows.length ? _dlTable(['Name pattern', 'Rule', 'Tokens'], ['50%', '22%', '28%'], rows.map(function(r, i) {
           return { key: i, cells: [React.createElement('span', { title: dlPatternMeaning(r.name), style: { paddingLeft: r.depth * 16 } },
@@ -1084,12 +1116,14 @@ function DirectoryLayoutsView({ creds, navTarget, onNavigate, resolveNav }) {
   var _c = React.useState({}), closed = _c[0], setClosed = _c[1];   // {folder GUID: true}: every row starts open
   var readingFolders = folderItems.some(function(i) { return i.useRead === null; });
   var problems = _useDlProblems(folders, creds, attempt);
-  var selected = open && (open.folder || open.layout);
+  // What is open, when it belongs to the tab being shown: another tab must not keep the last one's page beside its list.
+  var shown = open && (open.spec ? 'specifications' : open.layout || open.from ? 'layouts' : 'folders') === view ? open : null;
+  var selected = shown && (shown.folder || shown.layout);
   // The open element is published for the Promise/Memento toggle (the address) and for "Back" after a View.
   var openName = !open ? '' : open.folder ? ((folders.filter(function(f) { return f.guid === open.folder; })[0] || {}).displayName || open.name || '')
     : (items.filter(function(i) { return i.guid === open.layout; })[0] || {}).displayName || '';
   React.useEffect(function() {
-    window.__egeriaNavExtra = selected ? { guid: selected, view: open.folder ? 'folder-layout' : null } : { view: null };
+    window.__egeriaNavExtra = selected ? { guid: selected, view: shown.folder ? 'folder-layout' : null } : { view: null };
     window.__egeriaNavView = selected ? { guid: selected, label: openName } : {};
     return function() { window.__egeriaNavExtra = {}; window.__egeriaNavView = {}; };
   }, [selected || '', openName]);
@@ -1145,7 +1179,7 @@ function DirectoryLayoutsView({ creds, navTarget, onNavigate, resolveNav }) {
         React.createElement('input', { className: 'search-input', type: 'search', value: filter,
           placeholder: isFolders ? 'Filter by folder, path or layout…' : isSpecs ? 'Filter by layout or version…' : 'Filter by layout or folder…',
           onChange: function(e) { setFilter(e.target.value); } }),
-        React.createElement('button', { onClick: function() { setAttempt(attempt + 1); }, title: 'Refresh' }, '↻')),
+        React.createElement('button', { onClick: function() { setAttempt(attempt + 1); }, title: 'Refresh', style: _DL_BTN }, '↻')),
       isFolders && React.createElement('label', { style: { fontSize: 12, padding: '2px 10px 6px', display: 'flex', gap: 6, alignItems: 'center' } },
         React.createElement('input', { type: 'checkbox', checked: onlyProblems, 'data-dl-only-problems': '',
           onChange: function(e) { setOnlyProblems(e.target.checked); } }), 'only with problems'),
@@ -1166,14 +1200,14 @@ function DirectoryLayoutsView({ creds, navTarget, onNavigate, resolveNav }) {
             return React.createElement(React.Fragment, { key: f.guid },
               path && !said && React.createElement('div', { 'data-dl-between': '', style: { fontSize: 11, color: 'var(--dim)', padding: '4px 10px 0', paddingLeft: 10 + n.depth * 18 } }, path + '/'),
               _dlListRow(f.guid, selected, function() { go({ folder: f.guid, name: f.displayName }); }, f.displayName,
-                [f.path, dlFolderLayoutsText(f, problems[f.guid]), { text: p.words + (below ? ' (' + below.words + ')' : ''), color: p.count || (below && below.count) ? '#fbbf24' : null },
+                [f.path, dlFolderLayoutsText(f, problems[f.guid]), { text: dlRowProblemsText(p, below), color: p.count || (below && below.count) ? '#fbbf24' : null },
                   dlByPathText(n)],
                 { depth: n.depth, dim: n.dim, toggle: !n.below.length || narrowed ? null : { open: !closed[f.guid], flip: function() {
                   setClosed(function(c) { var m = Object.assign({}, c); if (m[f.guid]) delete m[f.guid]; else m[f.guid] = true; return m; });
                 } } }));
           })
           : isSpecs ? shownSpecs.map(function(l) {
-            return _dlListRow('spec:' + l.layout, open && open.spec ? 'spec:' + open.spec : null, function() { go({ spec: l.layout }); },
+            return _dlListRow('spec:' + l.layout, shown && shown.spec ? 'spec:' + shown.spec : null, function() { go({ spec: l.layout }); },
               l.layout, [dlSpecVersionsText(l)]);
           })
           : shownLayouts.map(function(i) {
@@ -1183,20 +1217,20 @@ function DirectoryLayoutsView({ creds, navTarget, onNavigate, resolveNav }) {
         isFolders && !listMsg && React.createElement('div', { style: { padding: '0 10px' } }, _dlNote('A folder that follows no directory layout or folder layout specification isn’t listed here.')))),
     React.createElement(ResizeDivider, { onMouseDown: onDivDown }),
     React.createElement('div', { className: 'main', style: { minWidth: 0, overflowY: 'auto', padding: '16px 22px' } },
-      open && open.folder ? React.createElement('div', null,
-          open.from && React.createElement('button', { 'data-dl-from': '', onClick: function() { go({ layout: open.from.guid }); } },
-            '← ' + (open.from.name || 'Layout')),
-          React.createElement(FolderLayoutCard, { key: open.folder + '-' + attempt, folderGuid: open.folder, creds: creds, onNavigate: onNavigate, resolveNav: resolveNav,
-            place: placeOf(open.folder), onOpenFolder: function(f) { go({ folder: f.guid, name: f.displayName }); } }))
-        : open && open.spec ? (function() {
-            var l = specLayouts.filter(function(x) { return x.layout === open.spec; })[0];
-            return l ? React.createElement(_DlSpecLayout, { key: open.spec + '-' + attempt, layout: l, creds: creds, attempt: attempt,
+      shown && shown.folder ? React.createElement('div', null,
+          shown.from && React.createElement('button', { 'data-dl-from': '', style: _DL_BTN, onClick: function() { go({ layout: shown.from.guid }); } },
+            '← ' + (shown.from.name || 'Layout')),
+          React.createElement(FolderLayoutCard, { key: shown.folder + '-' + attempt, folderGuid: shown.folder, creds: creds, onNavigate: onNavigate, resolveNav: resolveNav,
+            place: placeOf(shown.folder), onOpenFolder: function(f) { go({ folder: f.guid, name: f.displayName }); } }))
+        : shown && shown.spec ? (function() {
+            var l = specLayouts.filter(function(x) { return x.layout === shown.spec; })[0];
+            return l ? React.createElement(_DlSpecLayout, { key: shown.spec + '-' + attempt, layout: l, creds: creds, attempt: attempt,
                 nav: { onNavigate: onNavigate, resolveNav: resolveNav }, onOpenFolder: function(f) { go({ folder: f.guid, name: f.displayName }); } })
               : specs.loading ? _dlNote('Loading…') : _dlNote('This layout is no longer listed.', '#fbbf24');
           })()
-        : open && open.layout ? React.createElement(_DlLayoutDetail, { key: open.layout, guid: open.layout, creds: creds, attempt: attempt,
+        : shown && shown.layout ? React.createElement(_DlLayoutDetail, { key: shown.layout, guid: shown.layout, creds: creds, attempt: attempt,
           onNavigate: onNavigate, resolveNav: resolveNav,
-          onOpenFolder: function(f) { go({ folder: f.guid, name: f.displayName, from: { guid: open.layout, name: openName } }); } })
+          onOpenFolder: function(f) { go({ folder: f.guid, name: f.displayName, from: { guid: shown.layout, name: openName } }); } })
         : data && data.state !== 'read' ? _dlNote(data.words, '#fbbf24')
         : _dlNote(isFolders ? 'Select a folder to see how it follows its directory layout.'
           : isSpecs ? 'Select a layout to see its versions side by side.' : 'Select a directory layout to see it.')));
