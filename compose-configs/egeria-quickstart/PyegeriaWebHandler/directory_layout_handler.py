@@ -444,11 +444,20 @@ def _span(reports: list) -> dict:
 
 
 def conformance_view(annotation: dict, data: dict) -> dict:
+    """One conformance result. `violationCount` is the survey's true total. Egeria lists at most the survey's
+    maxPathViolations of them (FolderSurveyService: DEFAULT_MAX_PATH_VIOLATIONS = 100, any value >= 0 may be asked), so
+    `violationsListedCount` says how many the result lists, and `violationsComplete` whether that is all of them: True
+    or False when the total is recorded, None when it is not (then the count is the list's own length, and nothing
+    says whether the list was cut short)."""
     p = annotation.get("properties") or {}
     listed = data.get("violations")
     count = data.get("violationCount")
-    if not isinstance(count, int):
-        count = len(listed) if isinstance(listed, list) else None
+    listed_n = len(listed) if isinstance(listed, list) else None
+    if isinstance(count, int):
+        complete = (count == 0) if listed_n is None else count == listed_n
+    else:
+        complete = None
+        count = listed_n
     checked = data.get("checkedCount") if isinstance(data.get("checkedCount"), int) else None
     unchecked = data.get("uncheckedCount") if isinstance(data.get("uncheckedCount"), int) else None
     return {"score": p.get("conformanceScore"), "expression": p.get("expression") or "",
@@ -457,7 +466,8 @@ def conformance_view(annotation: dict, data: dict) -> dict:
             "enforcementMode": str(data.get("enforcementMode") or "").lower(),
             "checkedCount": checked, "violationCount": count,
             "conformingCount": checked - count if checked is not None and count is not None else None,
-            "violationsListed": isinstance(listed, list)}
+            "violationsListed": isinstance(listed, list), "violationsListedCount": listed_n,
+            "violationsComplete": complete}
 
 
 def _layout_of(data: dict) -> str:
@@ -484,12 +494,17 @@ def _violation_type(annotation: dict) -> str:
 
 
 def violation_counts(rows: list, model: str) -> Optional[dict]:
-    """{kind: count} of a specification survey's violations: all eight kinds, 0 included (such a survey checks each
-    one), then any other kind as written. None for the older model, whose surveys report fewer kinds."""
+    """{kind: count} of a specification survey's listed violations: all eight kinds, 0 included (such a survey checks
+    each one), then any other kind as written. None for the older model, whose surveys report fewer kinds. Only the
+    rows of the conformance list are counted (`listed`), never a path violation action the list does not name. When
+    the list is not the whole total (`violationsComplete` False) these are counts of the listed rows, not totals, and
+    the page says so."""
     if model != "specification":
         return None
     counts = {t: 0 for t in VIOLATION_TYPES}
     for r in rows:
+        if not r.get("listed", True):
+            continue
         kind = r.get("violationType") or "not readable"
         counts[kind] = counts.get(kind, 0) + 1
     return counts
@@ -523,10 +538,11 @@ def violation_rows(data: dict, actions: list) -> list:
         if match:
             left.remove(match)
         rows.append({"violationType": key[0], "path": key[1], "expectedPattern": v.get("expectedPattern") or "",
-                     "ruleId": v.get("ruleId") or (match or {}).get("ruleId") or "", "action": match})
+                     "ruleId": v.get("ruleId") or (match or {}).get("ruleId") or "", "action": match, "listed": True})
     for a in left:
         rows.append({"violationType": a["violationType"], "path": a["relativePath"],
-                     "expectedPattern": a["expectedPattern"], "ruleId": a.get("ruleId") or "", "action": a})
+                     "expectedPattern": a["expectedPattern"], "ruleId": a.get("ruleId") or "", "action": a,
+                     "listed": False})
     return rows
 
 
