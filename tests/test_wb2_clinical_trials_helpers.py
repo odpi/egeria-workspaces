@@ -86,6 +86,7 @@ class FakeEgeria:
         self.answers = {k: list(v) for k, v in (answers or {}).items()}
         self.ends = {"action-" + k: list(v) for k, v in (ends or {}).items()}
         self.lookups, self.started, self.reads, self.onboarding = [], [], [], "onboarding"
+        self.refreshes, self.refresh_error = 0, None
         self.hospital = NOT_FOUND
         self.runs, self.run_ends, self.appears_after = ["run-0"], process_graph(("COMPLETED",)), 0       # one earlier run
 
@@ -109,6 +110,17 @@ class FakeEgeria:
         self.step = next((e["element"] for e in graph["elementList"] if e["type"]["typeName"] == "ActionRequester"), None) \
             if isinstance(graph, dict) else None
         return graph
+
+    def get_servers_by_name(self, filter_string):
+        assert filter_string == "qs-integration-daemon"
+        return [{"elementHeader": {"guid": "daemon"}}]
+
+    def refresh_integration_connector(self, connector_name, server_guid):
+        assert (connector_name, server_guid) == ("FilesCataloguer", "daemon")
+        self.refreshes += 1
+        if self.refresh_error:
+            raise self.refresh_error
+        self.appears_after = 0
 
     def get_related_elements(self, guid, relationship_type, start_at_end=1):
         """The onboarding process's runs: the delivery starts another one, `appears_after` reads later. As in Egeria, the
@@ -300,6 +312,14 @@ def test_a_delivery_waits_for_the_onboarding_run_it_starts(wb2, clock, capsys):
     assert "Deliver sample-data/x/week1.csv: completed" in said and "Onboard sample-data/x/week1.csv: completed" in said
 
 
+def test_the_files_connector_is_refreshed_when_it_does_not_watch_the_folder_yet(wb2, clock, capsys):
+    client = _client(DELIVERY, [action_graph("COMPLETED")])
+    client.appears_after = 10_000
+    _deliver(wb2, client)
+    assert client.refreshes == 1 and sum(clock["sleeps"]) == 35            # one more look after the refresh
+    assert "Onboard sample-data/x/week1.csv: completed" in capsys.readouterr().out
+
+
 def test_a_failed_onboarding_stops_the_notebook(wb2, clock):
     client = _client(DELIVERY, [action_graph("COMPLETED")])
     client.run_ends = process_graph(("FAILED", "the file could not be moved"))
@@ -309,7 +329,7 @@ def test_a_failed_onboarding_stops_the_notebook(wb2, clock):
 
 def test_an_onboarding_that_never_starts_stops_after_the_connectors_hourly_refresh(wb2, clock):
     client = _client(DELIVERY, [action_graph("COMPLETED")])
-    client.appears_after = 10_000
+    client.appears_after, client.refresh_error = 10_000, OSError("no answer")
     with pytest.raises(TimeoutError, match="was delivered, but its onboarding had not started after 3900 s"):
         _deliver(wb2, client)
 
