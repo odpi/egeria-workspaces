@@ -84,7 +84,7 @@ def test_the_install_cell_is_the_same_pin_as_04a():
     pin = [c for c in cells() if c["cell_type"] == "code" and "".join(c["source"]).startswith("%pip")]
     pin04a = [c for c in cells(NB04A) if c["cell_type"] == "code" and "".join(c["source"]).startswith("%pip")]
     assert len(pin) == 1 and pin[0]["source"] == pin04a[0]["source"]
-    assert "pyegeria==6.3.11" in "".join(pin[0]["source"])
+    assert "pyegeria>=6.3.15" in "".join(pin[0]["source"])
 
 
 def test_not_wired_up_cells_are_marked_and_do_nothing():
