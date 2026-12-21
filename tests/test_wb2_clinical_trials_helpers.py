@@ -66,8 +66,9 @@ def process_graph(*actions):
 
 
 def action_graph(status, message=""):
-    """What Egeria returns for an engine action that was started on its own."""
-    return {"startingElement": _action(status, message), "elementList": []}
+    """An engine action that was started on its own: nothing is linked to it, so Egeria finds no related elements for it, and
+    it is answered only when it is read itself."""
+    return _action(status, message)
 
 
 REFUSED = ("GOVERNANCE-ACTION-SAMPLES-400-002 The onboard-hospital governance action service has detected that hospital Old Market "
@@ -94,9 +95,16 @@ class FakeEgeria:
             return self.hospital
         queue = self.ends.get(guid, [process_graph(("COMPLETED",))])
         graph = queue.pop(0) if len(queue) > 1 else queue[0]
+        self.alone = NOT_FOUND
+        if isinstance(graph, dict) and "startingElement" not in graph:
+            self.alone = graph
+            return NOT_FOUND
         self.step = next((e["element"] for e in graph["elementList"] if e["type"]["typeName"] == "ActionRequester"), None) \
             if isinstance(graph, dict) else None
         return graph
+
+    def get_metadata_element_by_guid(self, guid):
+        return self.alone
 
     def get_element_guid_by_unique_name(self, name):
         self.lookups.append(name)
