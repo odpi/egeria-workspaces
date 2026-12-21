@@ -2,7 +2,7 @@
 
 Each notebook stands alone, so each has its own copy: the first test holds them to one text. The rest run it against a small
 fake of the elements Egeria returns: a process instance is linked to its FIRST step only (ActionRequester), and each step to
-the next (ControlFlow)."""
+the next (ControlFlow). An element with nothing linked to it has no related elements to read, only itself."""
 from __future__ import annotations
 
 import json
@@ -43,8 +43,16 @@ class Egeria:
                                         "elementProperties": {"propertiesAsStrings": self.process}},
                     "elementList": [link("ActionRequester", 0)] if self.steps else []}
         n = int(guid.split("-")[1])
+        if self.process is None:
+            return "No elements found"
         return {"startingElement": self._step(n), "elementList": ([link("ControlFlow", n - 1, True)] if n else [])
                 + ([link("ControlFlow", n + 1)] if n + 1 < len(self.steps) else [])}
+
+
+    def get_metadata_element_by_guid(self, guid):
+        if not self.steps:
+            return "No elements found"
+        return self._step(int(guid.split("-")[1]))
 
 
 @pytest.fixture
@@ -81,4 +89,12 @@ def test_a_failed_second_step_stops_the_notebook_with_its_message(wait):
 
 
 def test_an_engine_action_started_on_its_own(wait):
+    """The file delivery is one: nothing is linked to it, so Egeria finds no related elements and it is read directly."""
     assert wait["read_action_status"](Egeria([("FAILED", "why")], {}), "step-0") == ("FAILED", "why")
+    assert wait["read_action_status"](Egeria([("FAILED", "why")], None), "step-0") == ("FAILED", "why")
+    assert wait["read_action_status"](Egeria([RUNNING], None), "step-0") == ("IN_PROGRESS", "")
+    assert wait["wait_for_action"](Egeria([DONE], None), "step-0", "Deliver week1.csv") is True
+
+
+def test_an_engine_action_that_cannot_be_read_yet_is_still_waited_for(wait):
+    assert wait["read_action_status"](Egeria([], None), "step-0") == ("", "")
