@@ -80,6 +80,12 @@ jobs:
         pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_demo_token_persona_only.py
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_demo_platform_body_persona_only.py
         pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_demo_platform_body_persona_only.py
+
+    - name: No built-in service password, in the handlers or the set-up scripts (both stacks)
+      run: |
+        pytest tests/test_po45_compose_and_start_script.py tests/test_po45_compose_service_password.py
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_po45_no_builtin_service_password.py
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_po45_no_builtin_service_password.py
         (cd compose-configs/egeria-quickstart/PyegeriaWebHandler && pytest tests/test_mcp_tool_credentials.py)
         (cd compose-configs/egeria-freshstart/PyegeriaWebHandler && pytest tests/test_mcp_tool_credentials.py)
 
@@ -123,9 +129,17 @@ jobs:
       run: |
         pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_first_sign_in.py
 
+    - name: Freshstart Admin shows digital accounts on request, enables accounts, and protects its own
+      run: |
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_admin_digital_accounts.py
+
     - name: The Audit page's account status change sends Egeria a complete request (both stacks)
       run: |
         pytest tests/test_audit_user_status.py
+
+    - name: Every command in a document the data-initialization batches run can succeed
+      run: |
+        pytest tests/test_seeded_documents_commands.py
 
     - name: Run start-script image build tests
       run: |

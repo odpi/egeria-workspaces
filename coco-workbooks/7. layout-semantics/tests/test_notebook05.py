@@ -297,7 +297,7 @@ def test_notebook_is_committed_clean_and_holds_no_secret_or_local_path():
     assert not re.search(r"/Users/|user_pass\s*=\s*['\"]|PASSWORD['\"]\s*,\s*['\"]", text)
     assert "\nWRITE_TO_EGERIA = False " in text, "committed switched off"
     assert "Not wired up yet" not in text
-    assert '%pip install -q "pyegeria==6.3.15"' in text, "the release pin at the top"
+    assert '%pip install -q "pyegeria>=6.3.15"' in text, "the release pin at the top"
     assert not re.search(r"github\.com/odpi/egeria-python@[0-9a-f]{40}", text) and "Trial only" not in text, "no trial install left"
 
 

@@ -99,6 +99,7 @@
     .pw-reveal input { padding-right: 2.2rem; }
     .pw-reveal .eye { position: absolute; right: 0.6rem; top: 50%; transform: translateY(-50%); cursor: pointer; color: var(--muted); font-size: 0.85rem; user-select: none; }
     .divider { height: 1px; background: var(--border); margin: 1rem 0; }
+      .digital-toggle { display:inline-flex; align-items:center; gap:0.35rem; margin-left:0.75rem; font-size:0.82rem; color:var(--muted); cursor:pointer; }
   </style>
 </head>
 <body>
@@ -128,6 +129,9 @@
     <button class="refresh-btn" onclick="loadEgeriaUsers()">↻ Refresh</button>
     <div class="section-title">Egeria User Accounts</div>
     <button class="create-btn" onclick="openCreateModal()">+ Create User</button>
+    <label class="digital-toggle" title="Digital accounts are for systems, services and connectors. Egeria servers may sign in with them.">
+      <input type="checkbox" id="showDigital" onchange="loadEgeriaUsers()"> Show digital accounts
+    </label>
     <table id="egeriaUsersTable">
       <thead><tr><th>User ID</th><th>Display Name</th><th>Type</th><th>Status</th><th>Roles</th><th>Actions</th></tr></thead>
       <tbody id="egeriaUsersBody"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
@@ -747,7 +751,9 @@
   // ── Egeria Users ──────────────────────────────────────────────────────────
 
   function loadEgeriaUsers() {
-    fetch('/api/admin/egeria-users').then(r => r.json()).then(function(users) {
+    var showDigital = document.getElementById('showDigital');
+    var url = '/api/admin/egeria-users' + (showDigital && showDigital.checked ? '?include_digital=true' : '');
+    fetch(url).then(r => r.json()).then(function(users) {
       if (!Array.isArray(users)) {
         document.getElementById('egeriaUsersBody').innerHTML = '<tr><td colspan="6" class="empty">Error loading users</td></tr>';
         return;
@@ -762,13 +768,19 @@
         var type = u.userAccountType || '—';
         var status = u.userAccountStatus || 'ACTIVE';
         var roles = (u.securityRoles || []).join(', ') || '—';
-        var disabled = status === 'DISABLED';
-        var editBtn   = '<button class="btn-xs" onclick="openEditModal(' + JSON.stringify(u).replace(/"/g,'&quot;') + ')">Edit</button>';
-        var disableBtn= !disabled
-          ? '<button class="btn-xs danger" onclick="disableUser(' + JSON.stringify(uid).replace(/"/g,'&quot;') + ')">Disable</button>'
-          : '<span class="badge badge-disabled" style="font-size:0.72rem">disabled</span>';
-        var resetBtn  = '<button class="btn-xs" onclick="openResetModal(' + JSON.stringify(uid).replace(/"/g,'&quot;') + ')">Reset Pw</button>';
-        var deleteBtn = '<button class="btn-xs danger" onclick="deleteUser(' + JSON.stringify(uid).replace(/"/g,'&quot;') + ',' + JSON.stringify(name).replace(/"/g,'&quot;') + ')">Delete</button>';
+        var blocked = status === 'DISABLED' || status === 'LOCKED';
+        var digital = type === 'DIGITAL';
+        var q = function(v) { return JSON.stringify(v).replace(/"/g,'&quot;'); };
+        var editBtn   = '<button class="btn-xs" onclick="openEditModal(' + q(u) + ')">Edit</button>';
+        // The Portal's own Egeria account can't be disabled or deleted here (the server refuses too).
+        var disableBtn= u.protected
+          ? '<span class="badge" style="font-size:0.72rem" title="The account the Portal uses to work with Egeria">Portal service account</span>'
+          : (blocked
+              ? '<button class="btn-xs" onclick="enableUser(' + q(uid) + ')">Enable</button>'
+              : '<button class="btn-xs danger" onclick="disableUser(' + q(uid) + ')">Disable</button>');
+        var resetBtn  = '<button class="btn-xs" onclick="openResetModal(' + q(uid) + ')">Reset Pw</button>';
+        var deleteBtn = u.protected ? ''
+          : '<button class="btn-xs danger" onclick="deleteUser(' + q(uid) + ',' + q(name) + ',' + (digital ? 'true' : 'false') + ')">Delete</button>';
         return '<tr><td style="font-family:monospace;font-size:0.78rem">'+esc(uid)+'</td><td>'+esc(name)+'</td><td>'+esc(type)+'</td><td>'+statusBadge(status)+'</td><td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:0.75rem;color:var(--muted)">'+esc(roles)+'</td><td style="display:flex;gap:0.35rem;flex-wrap:wrap;padding:0.55rem 0.75rem">'+editBtn+' '+disableBtn+' '+resetBtn+' '+deleteBtn+'</td></tr>';
       }).join('');
     }).catch(function() {
@@ -926,6 +938,17 @@
     .catch(function(e) { showGlobalMsg('error', e.message || 'Failed to disable user'); });
   }
 
+  // ── Enable ────────────────────────────────────────────────────────────────
+
+  function enableUser(userId) {
+    fetch('/api/admin/egeria-users/' + encodeURIComponent(userId) + '/enable', { method: 'POST' })
+    .then(function(r) {
+      if (!r.ok) return r.json().then(d => { throw new Error(d.detail || 'Failed to enable user'); });
+      return r.json();
+    }).then(function() { showGlobalMsg('success', '"' + userId + '" enabled'); loadEgeriaUsers(); })
+    .catch(function(e) { showGlobalMsg('error', e.message || 'Failed to enable user'); });
+  }
+
   // ── Reset password ────────────────────────────────────────────────────────
 
   function openResetModal(userId) {
@@ -947,8 +970,14 @@
 
   // ── Delete ────────────────────────────────────────────────────────────────
 
-  function deleteUser(userId, name) {
-    if (!confirm('Permanently delete user "' + name + '" (' + userId + ')? This cannot be undone.')) return;
+  function deleteUser(userId, name, digital) {
+    var warning = 'Permanently delete user "' + name + '" (' + userId + ')? This cannot be undone.';
+    if (digital) {
+      warning = 'Permanently delete the DIGITAL account "' + name + '" (' + userId + ')?\n\n'
+        + 'Digital accounts are for systems, services and connectors. If an Egeria server or connector signs in '
+        + 'with this account, it will stop working. This cannot be undone.';
+    }
+    if (!confirm(warning)) return;
     fetch('/api/admin/egeria-users/' + encodeURIComponent(userId), { method: 'DELETE' })
     .then(function(r) {
       if (!r.ok) return r.json().then(d => { throw new Error(d.detail || 'Delete failed'); });

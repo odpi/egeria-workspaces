@@ -3,7 +3,7 @@
 
 # 7. Layout semantics
 
-Workbooks that show what the layout recognizer in pyegeria, [`pyegeria.layout`](https://github.com/odpi/egeria-python/blob/main/docs/layout-recognition.md) (pinned to pyegeria 6.3.11) can say about a folder tree, by names
+Workbooks that show what the layout recognizer in pyegeria, [`pyegeria.layout`](https://github.com/odpi/egeria-python/blob/main/docs/layout-recognition.md) (in pyegeria 6.3.15 or later) can say about a folder tree, by names
 (and a few named manifest fields) only.
 
 Which layout profiles ship with pyegeria, which notebook here covers each, and what Egeria can validate of each, is
@@ -14,7 +14,7 @@ a page generated from the profiles themselves.
   survey? Generate a synthetic BIDS-shaped tree, check it against the `bids-dataset` profile, inject deviations, survey again (95% conformant;
   13 findings), report drift (13 new since last survey), then the real ds000117 file list, reported and not scored. That part runs locally with
   Python and PyYAML. A second, **trial** part records a hand-written layout (`bids-study-template.txt`) in an Egeria 6.4 platform, has Egeria
-  survey the two studies, and compares the findings (`layout_egeria.py`). It needs the network, uses pyegeria 6.3.11, and
+  survey the two studies, and compares the findings (`layout_egeria.py`). It needs the network, needs pyegeria 6.3.15 or later, and
   writes elements named `trial-nb05-...`; those cells do nothing until you set `WRITE_TO_EGERIA = True` in the notebook. The Resource Explorer step is not wired up yet.
   `layout_show.py`, beside the notebooks, draws the trees and tables.
 - [04a Simulation-case layout](04a%20simulation-case-layout.ipynb): which cases of a parametric FEA sweep exist, which ran, which are not part of
@@ -40,5 +40,5 @@ a page generated from the profiles themselves.
   own, and check them together: the store passes while one sweep has three faults, and a fourth that only the full profile can see. That part
   runs locally. A second, **trial** part records the three layouts, advisory rules and folder links in an Egeria 6.4 platform and has one survey
   check all four folders, after first showing that a missing link leaves a study out with no error. It writes elements named `trial-nb08-...`;
-  those cells do nothing until you set `WRITE_TO_EGERIA = True` in the notebook. It needs pyegeria 6.3.13, newer than the
-  other notebooks here, because earlier releases don't carry a profile's list of files to ignore into the layout that Egeria checks.
+  those cells do nothing until you set `WRITE_TO_EGERIA = True` in the notebook. It needs pyegeria 6.3.15 or later, as do the
+  other notebooks here; releases before 6.3.13 don't carry a profile's list of files to ignore into the layout that Egeria checks.

@@ -398,6 +398,11 @@ class _UserStatusBody(BaseModel):
     status: str
 
 
+def _portal_accounts() -> set[str]:
+    """The accounts the Portal itself signs in to Egeria with."""
+    return {os.environ.get("EGERIA_USER", "erinoverview"), os.environ.get("EGERIA_ADMIN_CALLER_ID", "bootstrap")}
+
+
 @router.post("/api/audit/users/status", summary="Change a user's account status (admin only)")
 def set_user_status(request: Request, body: _UserStatusBody):
     # Privileged mutation — admin only. Reuse the demo/freshstart admin gate.
@@ -407,6 +412,9 @@ def set_user_status(request: Request, body: _UserStatusBody):
         _is_admin = None
     if _is_admin is not None and not _is_admin(request):
         raise HTTPException(status_code=403, detail="Changing an account status requires an administrator.")
+    if body.status != "AVAILABLE" and body.user_id in _portal_accounts():
+        raise HTTPException(status_code=409, detail=f"{body.user_id!r} is the account the Portal uses to work with "
+                                                    "Egeria, so it can only be set to AVAILABLE here.")
     try:
         so = _security_officer()
         # get-modify-put: fetch the account, set the new status, write it back.

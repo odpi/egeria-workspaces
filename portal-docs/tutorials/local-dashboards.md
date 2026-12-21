@@ -516,8 +516,6 @@ means:
     ### Analytic Parameters
     type_name: Project
 
-    ___
-
     ## Create Report
     ### Display Name
     Term Count
@@ -565,7 +563,7 @@ looked up when the page shows it:
 ```markdown
 ## Add Text on Dashboard Sheet
 ### Dashboard Sheet Name
-<your-sheet-name>
+my-team-dashboard
 
 ### Placement Name
 Intro Caption
@@ -580,12 +578,14 @@ full
 
 ### Placement Emphasis
 panel
+
+___
 ```
 
-Replace `<your-sheet-name>` with the sheet's `Display Name`. (The placeholder is
-deliberate: the *Local Dashboards* data-initialization batch processes the copy
-of this tutorial in the shared Dr.Egeria folder, and a sheet that does not
-exist makes the command stop instead of writing to Egeria.)
+`Dashboard Sheet Name` is the `Display Name` of a sheet that already exists, here
+the one from Step 2. Keep the closing `___`: it ends the command, so whatever you
+write after it is not read as part of the last value. (The *Local Dashboards*
+data-initialization batch also runs the commands on this page, in order.)
 
 Re-running with the same `Dashboard Sheet Name` + `Placement Name` updates
 the text in place (same replace-by-name behavior as `Link Report to Dashboard
@@ -896,21 +896,29 @@ them) — added BACKLOG.md NEXT-19/NEXT-21:
 ```markdown
 ## Link Report to Dashboard Sheet
 ### Dashboard Sheet Name
-<your-sheet-name>
+my-team-dashboard
 
 ### Report Name
-Governance Coverage
+My Team Work Items
+
+### Placement Span
+full
+
+### Placement Emphasis
+panel
 
 ### Placement Perspectives
 governance, steward
 
 ### Placement Detail Spec
 Collection Members
+
+___
 ```
 
-Replace `<your-sheet-name>` with your sheet's `Display Name` (the placeholder
-makes the copy of this tutorial that the data-initialization batch processes
-stop with "Dashboard Sheet … does not exist" instead of writing).
+This changes the placement made in Step 3: a sheet holds one placement per
+report, so linking the same report again replaces its settings. Give the sheet
+and the report by the `Display Name` you created them with.
 
 **Viewer-facing parameter overrides (no Dr.Egeria command needed).**
 Independent of both attributes above: anyone looking at a Local Dashboard
