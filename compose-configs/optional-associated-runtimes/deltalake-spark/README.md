@@ -148,6 +148,6 @@ spark.read.format("delta").load("s3a://datalake/events").show()
 
 
 ## Image notes
-- This stack now uses official Apache Spark images (`apache/spark:3.5.1`) instead of Bitnami.
+- This stack now uses official Apache Spark images (`apache/spark:3.5.8`) instead of Bitnami.
 - Spark configuration is mounted to `/opt/spark/conf` inside the containers.
 - If your network restricts access to Maven Central, pre-download or mirror the packages set in `spark.jars.packages`.

@@ -86,7 +86,7 @@ services:
     command: ["/opt/hive/bin/hive", "--service", "metastore", "-p", "9083"]
 
   spark-master:
-    image: apache/spark:3.5.1
+    image: apache/spark:3.5.8@sha256:1916d1d43a6ff0e4d7ac682c84c0412e4a609fca11dd56cfdae592dcde3a378c
     container_name: dl-spark-master
     environment:
       - SPARK_LOG_LEVEL=INFO
@@ -106,7 +106,7 @@ services:
       - egeria_network
 
   spark-worker:
-    image: apache/spark:3.5.1
+    image: apache/spark:3.5.8@sha256:1916d1d43a6ff0e4d7ac682c84c0412e4a609fca11dd56cfdae592dcde3a378c
     container_name: dl-spark-worker
     environment:
       - MINIO_ROOT_USER=${MINIO_ROOT_USER:-minioadmin}
