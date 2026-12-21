@@ -86,14 +86,14 @@ class FakeEgeria:
         self.answers = {k: list(v) for k, v in (answers or {}).items()}
         self.ends = {"action-" + k: list(v) for k, v in (ends or {}).items()}
         self.lookups, self.started, self.reads, self.onboarding = [], [], [], "onboarding"
-        self.refreshes, self.refresh_error = 0, None
+        self.refreshes, self.refresh_error, self.ignored, self.found = 0, None, 0, 0
         self.hospital = NOT_FOUND
         self.runs, self.run_ends, self.appears_after = ["run-0"], process_graph(("COMPLETED",)), 0       # one earlier run
 
     def get_all_related_elements(self, guid, graph_query_depth=5):
         if guid == "ea-1":                      # the step of the process that was read last
             return {"startingElement": self.step, "elementList": []}
-        if guid == "run-1":
+        if guid.startswith("run-"):
             self.step = self.run_ends["elementList"][-1]["element"]
             return self.run_ends
         self.reads.append(guid)
@@ -116,23 +116,30 @@ class FakeEgeria:
         return [{"elementHeader": {"guid": "daemon"}}]
 
     def refresh_integration_connector(self, connector_name, server_guid):
+        """As in Egeria, the connector finds a delivered file only when it refreshes. `ignored` requests have no effect first."""
         assert (connector_name, server_guid) == ("FilesCataloguer", "daemon")
         self.refreshes += 1
         if self.refresh_error:
             raise self.refresh_error
-        self.appears_after = 0
+        if self.ignored:
+            self.ignored -= 1
+        else:
+            self._refresh()
+
+    def _refresh(self):
+        self.found = sum("simulate-ftp" in str(step) for step in self.started)
 
     def get_related_elements(self, guid, relationship_type, start_at_end=1):
-        """The onboarding process's runs: the delivery starts another one, `appears_after` reads later. As in Egeria, the
-        process is at end 2 of its GovernedBy links and nothing is found from end 1."""
+        """The onboarding process's runs: one for each delivered file that a refresh has found, `appears_after` reads later.
+        As in Egeria, the process is at end 2 of its GovernedBy links and nothing is found from end 1."""
         assert (guid, relationship_type) == ("onboarding", "GovernedBy")
         if start_at_end != 2:
             return NOT_FOUND
-        if self.started and self.runs == ["run-0"]:
-            if self.appears_after == 0:
-                self.runs.append("run-1")
-            else:
+        while len(self.runs) <= self.found:
+            if self.appears_after:
                 self.appears_after -= 1
+                break
+            self.runs.append("run-" + str(len(self.runs)))
         # As Egeria answers: each run is the entry itself, not under "relatedElement".
         return [{"class": "OpenMetadataRootElement", "elementHeader": {"guid": run, "type": {"typeName": "GovernanceActionProcessInstance"}},
                  "requestedActions": [], "governedBy": []} for run in self.runs] \
@@ -314,12 +321,38 @@ def test_a_delivery_waits_for_the_onboarding_run_it_starts(wb2, clock, capsys):
     assert "Deliver sample-data/x/week1.csv: completed" in said and "Onboard sample-data/x/week1.csv: completed" in said
 
 
-def test_the_files_connector_is_refreshed_when_it_does_not_watch_the_folder_yet(wb2, clock, capsys):
+def test_every_delivery_asks_for_a_refresh_at_once(wb2, clock, capsys):
     client = _client(DELIVERY, [action_graph("COMPLETED")])
-    client.appears_after = 10_000
+    for deliveries in (1, 2, 3):                # a later delivery needs one too: the connector does not watch the folder
+        _deliver(wb2, client)
+        assert client.refreshes == deliveries and clock["sleeps"] == []
+    assert capsys.readouterr().out.count("Onboard sample-data/x/week1.csv: completed") == 3
+
+
+def test_a_refresh_that_was_ignored_is_asked_for_again_after_five_minutes(wb2, clock):
+    client = _client(DELIVERY, [action_graph("COMPLETED")])
+    client.ignored = 1
     _deliver(wb2, client)
-    assert client.refreshes == 1 and sum(clock["sleeps"]) == 35            # one more look after the refresh
-    assert "Onboard sample-data/x/week1.csv: completed" in capsys.readouterr().out
+    assert client.refreshes == 2 and sum(clock["sleeps"]) == 300
+
+
+def test_a_refused_refresh_shows_what_egeria_said_and_the_wait_goes_on(wb2, clock, capsys):
+    refused = RuntimeError("refused")
+    refused.response, refused.response_egeria_msg = object(), "OPEN-METADATA-SECURITY-403-001 not authorized to operate the server"
+    client = _client(DELIVERY, [action_graph("COMPLETED")])
+    client.refresh_error = refused
+    with pytest.raises(TimeoutError, match="its onboarding had not started after 3900 s"):
+        _deliver(wb2, client)
+    said = capsys.readouterr().out
+    assert "Egeria refused the refresh. It says: OPEN-METADATA-SECURITY-403-001 not authorized" in said and "No answer" not in said
+
+
+def test_a_refresh_with_no_answer_is_said_as_that(wb2, clock, capsys):
+    client = _client(DELIVERY, [action_graph("COMPLETED")])
+    client.refresh_error = OSError("timed out")
+    with pytest.raises(TimeoutError):
+        _deliver(wb2, client)
+    assert "No answer to the refresh request (OSError)" in capsys.readouterr().out
 
 
 def test_a_failed_onboarding_stops_the_notebook(wb2, clock):
@@ -331,7 +364,7 @@ def test_a_failed_onboarding_stops_the_notebook(wb2, clock):
 
 def test_an_onboarding_that_never_starts_stops_after_the_connectors_hourly_refresh(wb2, clock):
     client = _client(DELIVERY, [action_graph("COMPLETED")])
-    client.appears_after, client.refresh_error = 10_000, OSError("no answer")
+    client.refresh_error = OSError("no answer")
     with pytest.raises(TimeoutError, match="was delivered, but its onboarding had not started after 3900 s"):
         _deliver(wb2, client)
 
