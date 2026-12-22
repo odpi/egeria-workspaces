@@ -93,6 +93,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Airflow starts quickly when it has many old logs**, and removes logs older than 7 days (`AIRFLOW_LOG_RETENTION_DAYS`) ([#972](https://github.com/odpi/egeria-workspaces/pull/972)).
 - **The Jupyter image builds again** on a machine that has never built it ([#974](https://github.com/odpi/egeria-workspaces/pull/974)).
 - **Links from workbook 5 to other files work on any machine**, and a sample notebook no longer shows an old token in its output.
+- **Freshstart's Admin user list shows each person's roles and groups.** The Roles column showed a dash for a role given in Admin, because Egeria keeps it in the role's own list rather than in the person's entry. The list now counts them as Egeria does, inherited ones included.
+- **A platform address may end in a slash**, quickstart and freshstart. The Portal accepted one, but the calls it then made to Egeria were refused. The slash is now dropped.
 
 ### Security
 - **The Portal's Kroki diagram route is rate-limited**, quickstart and freshstart: `POST /api/diagrams/mermaid` takes 60 draws a minute per client (`DIAGRAM_LIMIT`, keyed on the real client address as the sign-in limits are). Any signed-in user could send it source, and each draw is a headless-browser render on the host. Pele draws in the browser and is not affected; only the Kroki backup counts, or every diagram where the renderer is set to Kroki.

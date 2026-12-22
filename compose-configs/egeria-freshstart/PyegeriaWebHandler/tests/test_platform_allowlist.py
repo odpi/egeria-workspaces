@@ -105,7 +105,7 @@ def test_empty_url_is_the_default():
 
 
 def test_allow_listed_is_allowed():
-    assert resolve_platform("https://EGERIA.home.test:9443/") == "https://EGERIA.home.test:9443/"
+    assert resolve_platform("https://EGERIA.home.test:9443/") == "https://EGERIA.home.test:9443"
 
 
 def test_extra_allowlist_env(monkeypatch):
@@ -431,7 +431,7 @@ def test_a_platform_url_is_a_base_address_only(extra):
 
 @pytest.mark.parametrize("extra", ["", "/", "/egeria"])
 def test_a_platform_url_may_carry_a_proxy_prefix(extra):
-    assert resolve_platform(HOME + extra) == HOME + extra
+    assert resolve_platform(HOME + extra) == HOME + extra.rstrip("/")
 
 
 def test_the_token_route_takes_a_base_address_only(app_client, fake_mint):
@@ -439,3 +439,26 @@ def test_the_token_route_takes_a_base_address_only(app_client, fake_mint):
                                                    "password": "own"})
     assert r.status_code == 400, r.text
     assert "Invalid platform URL" in r.text
+
+
+@pytest.mark.parametrize("url", [HOME + "/", HOME + "//", " " + HOME + "/ "])
+def test_a_trailing_slash_does_not_reach_the_client(app_client, monkeypatch, url):
+    """Egeria's paths are appended to this URL, and Egeria refuses the double slash."""
+    import operations_handler as oh
+    seen = []
+    monkeypatch.setattr(oh, "_runtime_manager", lambda url, *a, **k: (seen.append(url), _FakeRM())[1])
+    r = app_client.get("/api/operations/platforms", params={"server": "a b&c", "url": url})
+    assert r.status_code == 200, r.text
+    assert seen == [HOME]
+
+
+def test_a_trailing_slash_in_a_body_is_dropped():
+    class Body(egeria_auth.PlatformBody):
+        url: str = ""
+    assert Body(url=HOME + "/").url == HOME and Body().url == ""
+
+
+def test_a_query_without_a_trailing_slash_is_left_as_it_was():
+    same = b"q=a%20b&url=https%3A%2F%2Fegeria.home.test%3A9443&x="
+    assert egeria_auth._query_with_base_address(same) == same and egeria_auth._query_with_base_address(b"") == b""
+    assert egeria_auth._query_with_base_address(b"q=a%2Fb/&url=https://h/&x=") == b"q=a%2Fb%2F&url=https%3A%2F%2Fh&x="

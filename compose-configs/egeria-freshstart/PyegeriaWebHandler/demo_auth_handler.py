@@ -765,6 +765,15 @@ async def list_egeria_users(include_digital: bool = False, admin: CurrentUser = 
     data = _read_omsecrets()
     users = _secrets_users(data)
     protected = _protected_accounts()
+    named = {name: entry or {} for name, entry in (_secrets_named_lists(data) or {}).items()}
+
+    def lists(uid: str, entry: dict, field: str) -> list[str]:
+        """The roles or groups the person has, as Egeria counts them: those in their own entry, and those of the lists
+        that name them, outer lists included. Egeria keeps a role given in Admin in its list, not in the entry."""
+        held = _with_outer_lists(named, {n for n, lst in named.items() if uid in (lst.get("userMembers") or [])})
+        return sorted(set(entry.get(field) or [])
+                      | {n for n in held if named[n].get("listTypeName") == _LIST_TYPES[field]})
+
     return [
         {
             "userId": uid,
@@ -773,8 +782,8 @@ async def list_egeria_users(include_digital: bool = False, admin: CurrentUser = 
             "surname": (entry or {}).get("surname", ""),
             "userAccountStatus": (entry or {}).get("userAccountStatus", "AVAILABLE"),
             "userAccountType": (entry or {}).get("userAccountType", "DIGITAL"),
-            "securityRoles":  (entry or {}).get("securityRoles",  []),
-            "securityGroups": (entry or {}).get("securityGroups", []),
+            "securityRoles":  lists(uid, entry or {}, "securityRoles"),
+            "securityGroups": lists(uid, entry or {}, "securityGroups"),
             "protected": uid in protected,
         }
         for uid, entry in users.items()

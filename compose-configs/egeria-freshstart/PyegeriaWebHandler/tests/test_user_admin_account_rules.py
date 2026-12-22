@@ -420,3 +420,9 @@ def test_a_late_answer_for_another_person_does_not_fill_the_form():
                  " await settle(); saveUser();")
     assert page["groups"] == []
     assert page["sent"] == [{"userName": "Second"}]
+
+
+def test_the_account_list_shows_the_same_roles_and_groups_as_the_account(portal):
+    """Egeria keeps a role given in Admin in its named list, not in the person's own entry."""
+    row = next(u for u in portal.http.get("/api/admin/egeria-users").json() if u["userId"] == "person")
+    assert (row["securityRoles"], row["securityGroups"]) == (ROLES, GROUPS)
