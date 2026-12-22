@@ -165,7 +165,11 @@ between freshstart/quickstart/`--demo`, see
    - The list shows people's accounts. Tick **Show digital accounts** to see the system and service accounts too
      (Egeria servers and connectors may sign in with them, so deleting one asks you to confirm).
    - **Disable** blocks a sign-in and **Enable** allows it again; both keep the password.
-   - The account the Portal itself uses (`EGERIA_ADMIN_CALLER_ID`) can't be disabled or deleted from Admin.
+   - **Reset Pw** sets a temporary password, and the person chooses a new one at their next sign-in. For a digital
+     account it asks you to confirm first: a server or connector can't choose a new password, so Egeria refuses it.
+   - The account the Portal itself uses (`EGERIA_ADMIN_CALLER_ID`) can't be disabled, deleted or have its password reset
+     from Admin. To change its password, click **Set new password** on the sign-in page, then update
+     `EGERIA_ADMIN_CALLER_PASSWORD` in `.env` and run `./fresh-start-local` again.
 
 ### Required `.env` settings
 

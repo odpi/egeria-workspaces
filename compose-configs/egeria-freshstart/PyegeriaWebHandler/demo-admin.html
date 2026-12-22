@@ -772,13 +772,14 @@
         var digital = type === 'DIGITAL';
         var q = function(v) { return JSON.stringify(v).replace(/"/g,'&quot;'); };
         var editBtn   = '<button class="btn-xs" onclick="openEditModal(' + q(u) + ')">Edit</button>';
-        // The Portal's own Egeria account can't be disabled or deleted here (the server refuses too).
+        // The Portal's own Egeria account can't be disabled, deleted or have its password reset here (the server refuses too).
         var disableBtn= u.protected
           ? '<span class="badge" style="font-size:0.72rem" title="The account the Portal uses to work with Egeria">Portal service account</span>'
           : (blocked
               ? '<button class="btn-xs" onclick="enableUser(' + q(uid) + ')">Enable</button>'
               : '<button class="btn-xs danger" onclick="disableUser(' + q(uid) + ')">Disable</button>');
-        var resetBtn  = '<button class="btn-xs" onclick="openResetModal(' + q(uid) + ')">Reset Pw</button>';
+        var resetBtn  = u.protected ? ''
+          : '<button class="btn-xs" onclick="openResetModal(' + q(uid) + ',' + (digital ? 'true' : 'false') + ')">Reset Pw</button>';
         var deleteBtn = u.protected ? ''
           : '<button class="btn-xs danger" onclick="deleteUser(' + q(uid) + ',' + q(name) + ',' + (digital ? 'true' : 'false') + ')">Delete</button>';
         return '<tr><td style="font-family:monospace;font-size:0.78rem">'+esc(uid)+'</td><td>'+esc(name)+'</td><td>'+esc(type)+'</td><td>'+statusBadge(status)+'</td><td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:0.75rem;color:var(--muted)">'+esc(roles)+'</td><td style="display:flex;gap:0.35rem;flex-wrap:wrap;padding:0.55rem 0.75rem">'+editBtn+' '+disableBtn+' '+resetBtn+' '+deleteBtn+'</td></tr>';
@@ -951,7 +952,11 @@
 
   // ── Reset password ────────────────────────────────────────────────────────
 
-  function openResetModal(userId) {
+  function openResetModal(userId, digital) {
+    if (digital && !confirm('Reset the password of the DIGITAL account "' + userId + '"?\n\n'
+        + 'Digital accounts are for systems, services and connectors. A reset password is temporary: whoever signs in '
+        + 'next must choose a new one, and a server or connector can\'t. If one signs in with this account, Egeria will '
+        + 'refuse it.')) return;
     var pw = prompt('Enter a new temporary password for "' + userId + '":');
     if (!pw) return;
     fetch('/api/admin/egeria-users/' + encodeURIComponent(userId) + '/reset-password', {

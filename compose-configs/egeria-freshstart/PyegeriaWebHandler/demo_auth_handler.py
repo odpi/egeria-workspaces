@@ -717,8 +717,8 @@ def _build_user_account_body(req: CreateUserRequest) -> dict:
 
 
 def _protected_accounts() -> set[str]:
-    """Accounts the Portal itself signs in as. Disabling or deleting one would stop the Portal working with Egeria
-    (the admin caller is the one these pages use), so Admin refuses both."""
+    """Accounts the Portal itself signs in as. Disabling or deleting one, or resetting its password, would stop the
+    Portal working with Egeria (the admin caller is the one these pages use), so Admin refuses all three."""
     return {a for a in (EGERIA_ADMIN_CALLER_ID, os.environ.get("EGERIA_USER")) if a}
 
 
@@ -879,6 +879,11 @@ async def reset_egeria_password(
     req: ResetPasswordRequest,
     admin: CurrentUser = Depends(require_admin),
 ):
+    if target_id in _protected_accounts():
+        raise HTTPException(status_code=409, detail=(
+            f"{target_id!r} is the account the Portal uses to work with Egeria, so its password can't be reset here. "
+            "To change it, use \"Set new password\" on the sign-in page, then update EGERIA_ADMIN_CALLER_PASSWORD in "
+            ".env and run ./fresh-start-local again."))
     current = await _fetch_account(target_id)
     current["userAccountStatus"] = "CREDENTIALS_EXPIRED"
     current["secrets"] = {"clearPassword": req.clearPassword}
