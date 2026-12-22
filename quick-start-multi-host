@@ -23,7 +23,7 @@ Options:
                       Before starting, pull the latest demo user/feedback data
                       (demo_auth + demo schemas) from another machine that
                       isn't running the Portal right now — e.g.
-                      --sync-from hedwig:egeria-workspaces/runtime-volumes/demo-sync
+                      --sync-from other-host:egeria-workspaces/runtime-volumes/demo-sync
                       Requires key-based SSH to HOST already working (unless
                       --remote-password is used). Failure only warns;
                       startup continues with local data.

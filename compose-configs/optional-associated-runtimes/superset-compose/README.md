@@ -17,7 +17,18 @@ you can alter this to meet your requirements.
 
 From the superset-compose directory, issue:
 
-`docker compose -f egeria-superset-compose.yml up`
+```bash
+./gen-secret-key.sh    # once: makes this install's own signing key, in docker/.env-local
+docker compose -f egeria-superset-compose.yml up
+```
+
+Superset signs sessions, and encrypts the database passwords it stores, with that key. Keep `docker/.env-local`, and
+never commit it.
+
+**If you already use this Superset,** a new key can't read the database passwords stored with the old one. Enter each
+database password again in Superset after you make the key.
+
+The passwords in `docker/.env` are for demos on your own machine. Change them before you use this for anything else.
 
 From a browser, navigate to `http://localhost:8088` and login with user/pwd of `admin`
 

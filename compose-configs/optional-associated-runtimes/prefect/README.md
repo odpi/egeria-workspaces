@@ -85,7 +85,7 @@ that worker's pool and both its deployments.
   `TRELLIS_DB_CREDENTIAL_KEY`, and a step dispatched to this worker decrypts them. Add the key to
   `.env.re-worker` in this directory, with **exactly the same value** as in `../trellis/.env`, so all three RE
   processes (`trellis-re-web`, `trellis-re-worker` and this worker) share ONE key. Never generate a second one.
-  Compose refuses to start the worker without it (see `../trellis/DEPLOYING-TRELLIS.md` §1.4).
+  Compose refuses to start the worker without it (see `../trellis/README.md`, step 1).
 
   ```bash
   # .env.re-worker (gitignored): copy the value from ../trellis/.env

@@ -1,6 +1,6 @@
 [project]
 name = "egeria-workspaces"
-version = "6.0"
+version = "6.4.0"
 description = "Developer environment for the Egeria workspaces notebooks, Portal and DAGs"
 authors = [{ name = "Dan Wolfson", email = "dwolfson@users.noreply.github.com" }]
 readme = "README.md"
