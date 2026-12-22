@@ -80,6 +80,7 @@ jobs:
         pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_demo_token_persona_only.py
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_demo_platform_body_persona_only.py
         pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_demo_platform_body_persona_only.py
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_platform_allowlist.py
 
     - name: No built-in service password, in the handlers or the set-up scripts (both stacks)
       run: |
@@ -136,6 +137,11 @@ jobs:
     - name: The Audit page's account status change sends Egeria a complete request (both stacks)
       run: |
         pytest tests/test_audit_user_status.py
+
+    - name: The Audit page's status dialog and the accounts it refuses (both stacks)
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_audit_status_dialog.py
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_audit_status_dialog.py
 
     - name: Every command in a document the data-initialization batches run can succeed
       run: |

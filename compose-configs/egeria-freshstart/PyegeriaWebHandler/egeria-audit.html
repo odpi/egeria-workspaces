@@ -652,6 +652,12 @@ var USER_STATUSES = ['AVAILABLE', 'DISABLED', 'LOCKED', 'CREDENTIALS_EXPIRED'];
 var USER_TYPES    = ['EMPLOYEE', 'CONTRACTOR', 'EXTERNAL', 'DIGITAL'];
 function _statusLabel(s){ return USER_STATUS_LABEL[s] || s || ''; }
 function _typeLabel(t){ return USER_TYPE_LABEL[t] || t || ''; }
+// Extra words for the confirm dialog. An account with no type is treated as a digital one, as the Admin page does.
+function _statusWarning(user, status) {
+  if (status !== 'CREDENTIALS_EXPIRED' || (user.userAccountType || 'DIGITAL') !== 'DIGITAL') return '';
+  return 'This is a DIGITAL account, for a system, service or connector. Whoever signs in next must choose a new '
+    + "password, and a server or connector can't. If one signs in with this account, Egeria will refuse it.";
+}
 
 function UsersTab({ creds }) {
   var _p  = useState([]),             plats   = _p[0],   setPlats   = _p[1];
@@ -826,6 +832,8 @@ function UsersTab({ creds }) {
         el('div', { style: { fontSize: 13, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.5 } },
           'Set ', el('b', { style: { color: 'var(--text)' } }, confirm.user.userName), ' to ',
           el('b', { style: { color: 'var(--accent)' } }, _statusLabel(confirm.status)), ' on ', plat ? plat.displayName : '', "? This changes the user's access."),
+        _statusWarning(confirm.user, confirm.status) && el('div', { role: 'alert', style: { fontSize: 12, color: 'var(--text)', border: '1px solid #f59e0b', borderRadius: 5, padding: '8px 10px', marginBottom: 14, lineHeight: 1.5 } },
+          _statusWarning(confirm.user, confirm.status)),
         statusErr && el('div', { style: { fontSize: 12, color: '#f87171', marginBottom: 10 } }, statusErr),
         el('div', { style: { display: 'flex', gap: 8, justifyContent: 'flex-end' } },
           el('button', { onClick: function(){ setConfirm(null); setStatusErr(null); }, style: { padding: '6px 14px', borderRadius: 5, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', cursor: 'pointer', fontSize: 13 } }, 'Cancel'),
