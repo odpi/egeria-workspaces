@@ -82,6 +82,9 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
   server, so the steps after it can't be run.
 - **Data lake files can be catalogued twice** after you run the clinical trials workbook. The files themselves are not
   changed.
+- **Freshstart's Admin can't open or change accounts for the first few minutes** after its first start. Egeria reports
+  that it is healthy while it is still loading its starter content, and until that is done Admin says that no platform
+  was found. Wait about three minutes and try again.
 - **Directory Layouts lists at most 100 violations for a folder** by default. The count is the true total, and the page
   says when the list is shorter.
 

@@ -90,7 +90,7 @@ def test_empty_url_is_the_default():
 
 
 def test_allow_listed_is_allowed():
-    assert resolve_platform("https://EGERIA.home.test:9443/") == "https://EGERIA.home.test:9443/"
+    assert resolve_platform("https://EGERIA.home.test:9443/") == "https://EGERIA.home.test:9443"
 
 
 def test_extra_allowlist_env(monkeypatch):
@@ -413,4 +413,17 @@ def test_a_platform_url_is_a_base_address_only(monkeypatch, extra):
 def test_a_platform_url_may_carry_a_proxy_prefix(monkeypatch, url):
     monkeypatch.setenv("EGERIA_PLATFORM_URL", "https://egeria-main:9443")
     import egeria_auth
-    assert egeria_auth.resolve_platform(url) == url
+    assert egeria_auth.resolve_platform(url) == url.rstrip("/")
+
+
+def test_a_trailing_slash_is_dropped_from_query_and_body(monkeypatch):
+    """Egeria's paths are appended to this URL, and Egeria refuses the double slash."""
+    import egeria_auth
+    same = b"q=a%20b&url=https%3A%2F%2Fegeria.home.test%3A9443&x="
+    assert egeria_auth._query_with_base_address(same) == same and egeria_auth._query_with_base_address(b"") == b""
+    assert egeria_auth._query_with_base_address(b"q=a%2Fb/&url=https://h/&x=") == b"q=a%2Fb%2F&url=https%3A%2F%2Fh&x="
+
+    class Body(egeria_auth.PlatformBody):
+        url: str = ""
+    monkeypatch.setenv("EGERIA_PLATFORM_URL", "https://egeria-main:9443")
+    assert Body(url="https://egeria-main:9443/").url == "https://egeria-main:9443" and Body().url == ""
