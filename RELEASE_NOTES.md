@@ -1,3 +1,121 @@
+# Egeria Workspaces 6.4
+
+This release helps you see how your data is laid out, and makes the Portal steadier and safer to run:
+
+* **Directory Layouts** in The Catalog shows how folders should be laid out, and what Egeria found when it checked them.
+* **Egeria 6.4's new content** has pages of its own: solution boundaries and roles, decisions, configuration values, and
+  analytics models with their runs.
+* **You can run it on Kubernetes or OpenShift**, with Helm charts.
+* **Updates reach you.** The start scripts now rebuild what changed on every run, so a new checkout is what you get.
+
+This release goes with **Egeria 6.4** and needs **pyegeria 6.3.15 or later**. For the changes to the Egeria platform
+itself, see the [Egeria release notes](https://egeria-project.org/release-notes/latest/). Please read the
+[upgrade notes](#upgrade-notes) before you upgrade.
+
+## Try it
+
+- **Live demo**: try everything at [egeria.pdr-associates.com](https://egeria.pdr-associates.com) without installing
+  anything. Register for free, pick a Coco Pharmaceuticals persona, and explore.
+- **Run it yourself**: follow [Getting started](https://github.com/odpi/egeria-workspaces#getting-started) to run
+  Quickstart or Freshstart on your own machine with Docker or Podman.
+- **Learn by doing**: start with the [Portal tutorials](portal-docs/tutorials/overview.md) or the
+  [Coco Pharmaceuticals workbooks](coco-workbooks).
+
+---
+
+## The Catalog: what your folders look like
+
+- **Directory Layouts** lists each layout Egeria holds, with its versions, the folders it applies to and the rule that
+  enforces it ([#973](https://github.com/odpi/egeria-workspaces/pull/973), [#1023](https://github.com/odpi/egeria-workspaces/pull/1023)).
+- **Folders are a tree.** Each folder shows its own problems and those inside it as separate numbers. You can filter by
+  folder, path or layout, or see only the folders with problems ([#1012](https://github.com/odpi/egeria-workspaces/pull/1012), [#1018](https://github.com/odpi/egeria-workspaces/pull/1018)).
+- **It never guesses.** A count that is still being read, or could not be read, is not shown as 0, and a folder with no
+  layout says so instead of passing.
+- **What a file is for**: Data Assets shows when Egeria has classified content as scratch, archive or generated, and how
+  sure it is ([#999](https://github.com/odpi/egeria-workspaces/pull/999)).
+- **Back** returns you from a View to where you were ([#998](https://github.com/odpi/egeria-workspaces/pull/998)).
+
+## New in Egeria 6.4, and in the Portal
+
+- **Solution boundaries and roles** have their own tabs on the Solution Architect page, with who holds each role
+  ([#923](https://github.com/odpi/egeria-workspaces/pull/923), [#928](https://github.com/odpi/egeria-workspaces/pull/928)). New Dr.Egeria templates create boundaries ([#927](https://github.com/odpi/egeria-workspaces/pull/927)).
+- **Decisions** appear in Egeria Explorer, and **Configuration Values** and **Models and Runs** in The Catalog
+  ([#911](https://github.com/odpi/egeria-workspaces/pull/911)). On an Egeria 6.3 platform, these say that they need 6.4.
+- **The Resource Locator's Popular tile** is ranked by how much each resource is really used ([#935](https://github.com/odpi/egeria-workspaces/pull/935), [#944](https://github.com/odpi/egeria-workspaces/pull/944)).
+- **My Egeria** lets a project's leaders run their projects from it ([#1021](https://github.com/odpi/egeria-workspaces/pull/1021)).
+
+## The Portal is steadier and safer
+
+- **Diagrams draw in your browser**, with the names exactly as Egeria sends them. A server-side backup draws any that
+  the browser can't ([#996](https://github.com/odpi/egeria-workspaces/pull/996), [#1003](https://github.com/odpi/egeria-workspaces/pull/1003)).
+- **No outside sites are needed to draw a page**: the Portal serves its own browser libraries ([#943](https://github.com/odpi/egeria-workspaces/pull/943), [#953](https://github.com/odpi/egeria-workspaces/pull/953)).
+- **Set-up recovers more sensibly.** When a set-up batch fails, the Portal records which files failed, waits longer
+  between tries, and says on the Data Initialization page what needs attention ([#1007](https://github.com/odpi/egeria-workspaces/pull/1007)).
+- **Sign-in is stricter.** Freshstart checks who is asking on the server for every page of data, sign-in attempts are
+  limited, and passwords stay out of command lines and logs ([#912](https://github.com/odpi/egeria-workspaces/pull/912), [#914](https://github.com/odpi/egeria-workspaces/pull/914), [#1000](https://github.com/odpi/egeria-workspaces/pull/1000)).
+- **Freshstart's Admin page** can show system accounts, enable a disabled account, and gives Egeria's own reason when it
+  refuses a change ([#1021](https://github.com/odpi/egeria-workspaces/pull/1021), [#1028](https://github.com/odpi/egeria-workspaces/pull/1028)).
+
+## Workbooks
+
+- **Layout semantics** (new) explains what the shape of a folder tree tells you, and publishes a layout to Egeria.
+- **Manufacturing** (new) follows a tablet-compaction study and checks each campaign's folders ([#975](https://github.com/odpi/egeria-workspaces/pull/975)).
+- **Clinical trials** now waits for each step it depends on, and says what is missing if one doesn't arrive ([#1004](https://github.com/odpi/egeria-workspaces/pull/1004)).
+
+## For administrators
+
+- **Helm charts** for the platform, the Portal and Resource Explorer, with guides for deployment, configuration,
+  operations and OpenShift: see [charts/docs](charts/docs) ([#908](https://github.com/odpi/egeria-workspaces/pull/908)).
+- **Resource Explorer and Egeria Advisor from published images**, with one start command for each kind of machine: see
+  [the Trellis runtime](compose-configs/optional-associated-runtimes/trellis/README.md).
+- **Optional runtimes for DataHub and NATS**, for evaluating them beside Egeria ([#977](https://github.com/odpi/egeria-workspaces/pull/977), [#978](https://github.com/odpi/egeria-workspaces/pull/978)).
+- **Mail for the demo Portal** can go through your own SMTP server ([#911](https://github.com/odpi/egeria-workspaces/pull/911)).
+- **Containers reach Egeria directly**, which ends a build-up of unused connections on Macs ([#1006](https://github.com/odpi/egeria-workspaces/pull/1006)).
+
+---
+
+## Known issues
+
+- **The clinical trials workbook runs once on each Egeria.** If you run it a second time, the hospitals' deliveries are
+  refused. To run it again, start from a new Egeria.
+- **The Unity Catalog notebook stops at "Provision a new catalog".** Egeria refuses to link the new catalog to its
+  server, so the steps after it can't be run.
+- **Data lake files can be catalogued twice** after you run the clinical trials workbook. The files themselves are not
+  changed.
+- **Directory Layouts lists at most 100 violations for a folder** by default. The count is the true total, and the page
+  says when the list is shorter.
+
+---
+
+## Upgrade notes
+
+- **Start the usual way.** After you update your checkout, `./quick-start-local` and `./fresh-start-local` rebuild
+  whatever changed, including the Egeria platform, so the first start takes longer. Use `--no-build` to keep the images
+  you have.
+- **On Linux, give the Kafka data a new owner before the first start.** The shared Kafka is now 4.4.0 and runs as a
+  different user. See *Kafka image versions* in the
+  [shared infrastructure README](compose-configs/shared-infra/README.md) ([#918](https://github.com/odpi/egeria-workspaces/pull/918)).
+- **MCP clients need the new token.** The token that used to be published is refused. Each stack makes its own on the
+  first start; read `MCP_ACCESS_TOKEN` from the stack's `.env` ([#914](https://github.com/odpi/egeria-workspaces/pull/914)).
+- **Superset**: if you already run it, replacing its old secret key means entering its stored database passwords again.
+  See the [Superset README](compose-configs/optional-associated-runtimes/superset-compose/README.md).
+- **Resource Explorer's roles come from Egeria**, from the groups `ResourceExplorerAdmins` and
+  `ResourceExplorerCurators`. The quickstart has both ([#1011](https://github.com/odpi/egeria-workspaces/pull/1011)). In a freshstart, add them yourself.
+- **The Curation Coverage tile looks for Resource Explorer on port 8810.** If yours runs somewhere else, set
+  `RESOURCE_EXPLORER_API_URL` in `compose-configs/egeria-quickstart/.env`.
+- **If you run `dr_egeria` in your own scripts**, it now ends with an error code when a command fails.
+- **If you build the Call Dr. Egeria plugin**, run `npm ci` first; its dependencies are no longer in the repository
+  ([#969](https://github.com/odpi/egeria-workspaces/pull/969)).
+- **Developers use uv, not Poetry**: run `uv sync` in the repository root ([#1009](https://github.com/odpi/egeria-workspaces/pull/1009)).
+- **Some sustainability documents are now links.** They belong to other publishers; the README beside them says where to
+  get each one.
+
+## Where the detail lives
+
+The full list of changes, with links to each pull request, is in [CHANGELOG.md](CHANGELOG.md).
+
+---
+
 # Egeria Workspaces 6.3
 
 Since the 6.2 release on October 9, our work on `egeria-workspaces` has focused on:

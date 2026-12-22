@@ -29,10 +29,9 @@ Currently there are compose configurations for:
         * Delta Lake - a storage layer for Apache Spark that provides ACID transactions, scalable metadata handling, and more
         * Minio - an S3 compatible object store
         * Hive metastore - a metadata store for managing tables and databases
-    * Trellis - Resource Explorer and Egeria Advisor, containerized (demo profile); see
-        trellis/DEPLOYING-TRELLIS.md for the demo, Mac-developer and Linux-developer
-        configurations, and trellis/README.md for the compose detail and GPU overlays for
-        Ollama (ROCm, NVIDIA).
+    * Trellis - Resource Explorer and Egeria Advisor, in containers; see trellis/README.md for the
+        start command for each kind of machine (NVIDIA, AMD, Mac, or no graphics card), and for a link to
+        the full guide in the Trellis repository.
     * TestGen - DataKitchen's DataOps TestGen, seeded with one project per coco database, for
         comparing its profiles and generated tests with Resource Explorer's quality checks;
         metadata in the shared Postgres; UI 8501 / API 8531 bound to 127.0.0.1 only. See
