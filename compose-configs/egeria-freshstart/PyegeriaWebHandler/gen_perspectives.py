@@ -2,9 +2,11 @@
 """Generate a loadable Dr.Egeria doc for the Overview dashboard Perspective/Question
 library, from the PERSPECTIVES data in egeria-overview.html. Single source of truth."""
 import re, html as htmllib
+from pathlib import Path
 
-SRC = "/Users/dwolfson/localGit/egeria-v6/egeria-workspaces-fs/compose-configs/egeria-freshstart/PyegeriaWebHandler/egeria-overview.html"
-OUT = "/Users/dwolfson/localGit/egeria-v6/egeria-workspaces-fs/compose-configs/egeria-freshstart/PyegeriaWebHandler/OVERVIEW_PERSPECTIVES.dr-egeria.md"
+HERE = Path(__file__).resolve().parent
+SRC = HERE / "egeria-overview.html"
+OUT = HERE / "OVERVIEW_PERSPECTIVES.dr-egeria.md"
 
 # 2026-08-27: unlike quickstart, freshstart's Egeria instance is genuinely
 # separate/isolated (its own fs-metadata-store, no shared data with

@@ -1125,7 +1125,7 @@ wheels = [
 
 [[package]]
 name = "egeria-workspaces"
-version = "6.0"
+version = "6.4.0"
 source = { virtual = "." }
 dependencies = [
     { name = "apache-airflow" },

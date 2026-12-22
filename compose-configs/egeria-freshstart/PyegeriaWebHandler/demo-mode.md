@@ -5,14 +5,9 @@
 
 ---
 
-> **⚠ Known issue (tracked as SHARE-3 in `BACKLOG.md`):** most of this file was
-> copied from quickstart's equivalent doc and describes quickstart's
-> `--demo`/JWT+email/SQLite-style flow, which **does not apply to freshstart**
-> (freshstart has no `--demo` flag and uses Egeria itself as the user store —
-> see [`compose-configs/egeria-freshstart/README.md`](../README.md)'s "Portal
-> and Authentication" section for what's actually accurate). Only the
-> **SSL / HTTPS** section below has been corrected so far; the rest needs a
-> proper freshstart-specific rewrite.
+> **This page mostly describes quickstart's demo mode, which freshstart doesn't have.** Freshstart has no `--demo`
+> flag, and its users are Egeria's own. Only the **SSL / HTTPS** section below is about freshstart. For the rest, see
+> "Portal and Authentication" in [`compose-configs/egeria-freshstart/README.md`](../README.md).
 
 ## Overview
 
