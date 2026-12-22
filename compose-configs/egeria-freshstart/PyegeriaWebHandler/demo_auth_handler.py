@@ -36,6 +36,7 @@ import os
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
+from urllib.parse import quote
 
 import httpx
 import yaml
@@ -587,17 +588,23 @@ def _check_egeria_answer(r: httpx.Response, what: str) -> dict:
 _LISTS_REFUSED = "YAML-SECRETS-STORE-CONNECTOR-400-001"
 
 
-async def _fetch_account(target_id: str) -> dict:
-    """The account as Egeria has it: roles and groups include the inherited ones, and secrets are left out."""
+async def _find_account(target_id: str) -> Optional[dict]:
+    """The account as Egeria has it: roles and groups include the inherited ones, and secrets are left out. None when
+    there is no such user (Egeria answers 200 with no account); an HTTPException when it can't say."""
     guid = await _get_platform_guid()
     admin_token = await _get_admin_egeria_token()
     async with httpx.AsyncClient(verify=False) as client:
         r = await client.get(
-            f"{_SECURITY_OFFICER_BASE}/platforms/{guid}/user-accounts/{target_id}",
+            f"{_SECURITY_OFFICER_BASE}/platforms/{guid}/user-accounts/{quote(target_id, safe='')}",
             headers=_egeria_headers(admin_token),
             timeout=30,
         )
-    account = _check_egeria_answer(r, "could not return this account").get("userAccount")
+    return _check_egeria_answer(r, "could not return this account").get("userAccount") or None
+
+
+async def _fetch_account(target_id: str) -> dict:
+    """_find_account, or a 404 when there is no such user."""
+    account = await _find_account(target_id)
     if not account:
         raise HTTPException(status_code=404, detail=f"User {target_id!r} not found in Egeria")
     return account
@@ -757,6 +764,10 @@ async def list_egeria_users(include_digital: bool = False, admin: CurrentUser = 
 
 @router.post("/api/admin/egeria-users")
 async def create_egeria_user(req: CreateUserRequest, admin: CurrentUser = Depends(require_admin)):
+    # Egeria's save replaces an account that has this user ID, password included, so only a new ID gets that far.
+    if req.userId in _protected_accounts() or await _find_account(req.userId):
+        raise HTTPException(status_code=409, detail=f"There is already an account with the user ID {req.userId!r}. "
+                                                    "Choose another ID, or edit the existing account.")
     # SecurityOfficer: immediate in-memory effect (user can log in right away)
     body = _build_user_account_body(req)
     body["userAccount"].update(_complete_lists(req.userId, req.securityRoles, req.securityGroups))
@@ -908,7 +919,7 @@ async def delete_egeria_user(target_id: str, admin: CurrentUser = Depends(requir
     admin_token = await _get_admin_egeria_token()
     async with httpx.AsyncClient(verify=False) as client:
         r = await client.delete(
-            f"{_SECURITY_OFFICER_BASE}/platforms/{guid}/user-accounts/{target_id}",
+            f"{_SECURITY_OFFICER_BASE}/platforms/{guid}/user-accounts/{quote(target_id, safe='')}",
             headers=_egeria_headers(admin_token),
             timeout=30,
         )
