@@ -9,7 +9,7 @@ It is designed to act as a **federation server**, allowing you to query multiple
 
 ## Features
 - **Postgres Compatibility**: Connect using any Postgres client (psql, DBeaver, Superset, etc.) on port `5433`.
-- **Pre-installed Extensions**: Includes `postgres`, `mysql`, `sqlite`, `httpfs`, `iceberg`, `delta`, `spatial`, and `excel`.
+- **Pre-installed Extensions**: Includes `postgres`, `mysql`, `sqlite`, `httpfs`, `iceberg`, `delta`, `spatial`, `excel`, and `bigquery`.
 - **Local File Access**: Automatically mounts `exchange-quickstart`, `exchange-freshstart`, and `runtime-volumes` for easy access to local Parquet, CSV, or JSON files.
 
 ## Getting Started
@@ -82,16 +82,6 @@ LOAD bigquery;
 
 -- Attach BigQuery project
 -- ATTACH 'project_id' AS bq (TYPE bigquery);
-```
-
-### Oracle (via JDBC)
-The server is pre-installed with the `jdbc` extension and a Java runtime. To connect to Oracle, you will need to provide the Oracle JDBC driver (JAR file) in a volume mount.
-```sql
--- Load JDBC extension
-LOAD jdbc;
-
--- Example of connecting via JDBC (requires driver JAR)
--- CALL jdbc_attach('oracle', 'jdbc:oracle:thin:@host:port:sid', user='...', password='...', driver='/path/to/ojdbc8.jar');
 ```
 
 ## Surveying and Metadata
