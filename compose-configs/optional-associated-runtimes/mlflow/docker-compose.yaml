@@ -19,7 +19,8 @@ services:
     ports:
       - "${EGERIA_BIND_IP:-127.0.0.1}:9005:9000" # Host: 9005 -> Container: 9000 (API)
       - "${EGERIA_BIND_IP:-127.0.0.1}:9006:9001" # Host: 9006 -> Container: 9001 (Console UI)
-    command: server /data --console-address ":9001"
+    # A folder in /data is a bucket: this creates the one MLflow stores its artifacts in.
+    entrypoint: sh -c 'mkdir -p /data/mlflow-artifacts && exec minio server /data --console-address ":9001"'
     networks:
       - egeria_network # Connect to your existing network
 
@@ -34,17 +35,21 @@ services:
     container_name: mlflow_tracking_server
     restart: always
     environment:
-      # Connect MLflow to your EXTERNAL PostgreSQL
-      # Note: 'host.docker.internal' works on Mac/Windows, but you may need the host IP address on Linux.
-      BACKEND_STORE_URI: postgresql://mlflow_user:mlflow_password@host.docker.internal:5442/mlflow_db
+      # MLflow reads these MLFLOW_ settings itself, so the command below does not repeat them.
+      # Runs and metrics go to the shared PostgreSQL.  psycopg2 is named because it is the driver the image has.
+      MLFLOW_BACKEND_STORE_URI: postgresql+psycopg2://mlflow_user:mlflow_password@egeria-shared-postgres:5442/mlflow_db
 
-      # Connect MLflow to the internal MinIO service
+      # Artifacts go through the MLflow server to the internal MinIO service, so clients need no MinIO access.
+      MLFLOW_ARTIFACTS_DESTINATION: s3://mlflow-artifacts
       MLFLOW_S3_ENDPOINT_URL: http://minio:9000 # Use internal Docker network name and default container port
       AWS_ACCESS_KEY_ID: minio_access_key
       AWS_SECRET_ACCESS_KEY: minio_secret_key
-      ARTIFACT_ROOT: s3://mlflow-artifacts/
 
-    command: mlflow server --backend-store-uri $BACKEND_STORE_URI --default-artifact-root $ARTIFACT_ROOT --host 0.0.0.0 --port 5000
+      # MLflow refuses requests for any other host name.  To reach it by this machine's name, set
+      # MLFLOW_SERVER_ALLOWED_HOSTS to this list with that name added.
+      MLFLOW_SERVER_ALLOWED_HOSTS: ${MLFLOW_SERVER_ALLOWED_HOSTS:-localhost:*,127.0.0.1:*,host.docker.internal:*,mlflow:*,mlflow_tracking_server:*}
+
+    command: mlflow server --host 0.0.0.0 --port 5000
     ports:
       - "${EGERIA_BIND_IP:-127.0.0.1}:5025:5000" # Host: 5025 -> Container: 5000 (MLflow UI)
     depends_on:
