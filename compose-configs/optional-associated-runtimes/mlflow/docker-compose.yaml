@@ -8,21 +8,25 @@ services:
   # MinIO API (Default 9000) exposed on 9005
   # MinIO Console (Default 9001) exposed on 9006
   minio:
-    image: minio/minio:latest
+    # MinIO's own images are gone from Docker Hub and Quay. This is Milvus's copy of a MinIO release.
+    image: milvusdb/minio:RELEASE.2024-12-18T13-15-44Z@sha256:1dce27c494a16bae114774f1cec295493f3613142713130c2d22dd5696be6ad3
     container_name: mlflow_minio_server
     restart: always
     environment:
       MINIO_ROOT_USER: minio_access_key
       MINIO_ROOT_PASSWORD: minio_secret_key
     volumes:
-      - minio_data:/data # Persistent storage for artifacts
+      # Not the older minio_data volume: a newer MinIO wrote that one, and this release can't read it.
+      - mlflow_artifacts:/data # Persistent storage for artifacts
     ports:
       - "${EGERIA_BIND_IP:-127.0.0.1}:9005:9000" # Host: 9005 -> Container: 9000 (API)
       - "${EGERIA_BIND_IP:-127.0.0.1}:9006:9001" # Host: 9006 -> Container: 9001 (Console UI)
     # A folder in /data is a bucket: this creates the one MLflow stores its artifacts in.
     entrypoint: sh -c 'mkdir -p /data/mlflow-artifacts && exec minio server /data --console-address ":9001"'
     networks:
-      - egeria_network # Connect to your existing network
+      egeria_network: # Connect to your existing network
+        aliases:
+          - mlflow-minio # "minio" is also the name of the deltalake-spark stack's service on this network
 
   # 2. MLflow Tracking Server
   # MLflow UI (Default 5000) exposed on 5005
@@ -41,7 +45,7 @@ services:
 
       # Artifacts go through the MLflow server to the internal MinIO service, so clients need no MinIO access.
       MLFLOW_ARTIFACTS_DESTINATION: s3://mlflow-artifacts
-      MLFLOW_S3_ENDPOINT_URL: http://minio:9000 # Use internal Docker network name and default container port
+      MLFLOW_S3_ENDPOINT_URL: http://mlflow-minio:9000 # Use internal Docker network name and default container port
       AWS_ACCESS_KEY_ID: minio_access_key
       AWS_SECRET_ACCESS_KEY: minio_secret_key
 
@@ -62,4 +66,4 @@ networks:
     external: true
 
 volumes:
-  minio_data:
+  mlflow_artifacts:
