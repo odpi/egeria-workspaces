@@ -47,7 +47,8 @@ When you're ready to run your own copy, see [Getting started](#getting-started) 
 ### Requirements
 
 - [Docker Desktop](https://www.docker.com/get-started/) (or podman + podman-compose; see [Monitoring Podman with PyCharm](design-docs/Monitoring%20Podman%20with%20PyCharm.md))
-- Egeria platform image `6.0` or later (use tag `stable` or a specific post-6.0 tag if you have older cached images)
+- Nothing else to choose: the start scripts build their images on this machine, from the Egeria platform release that
+  each stack's `Dockerfile-egeria-platform` names. The first run downloads the base images, so it takes longer.
 
 ### Start the platform
 
@@ -81,10 +82,11 @@ To reach the stack by machine name or from other machines, add `--lan`:
 #### Force a clean rebuild
 
 ```bash
-# Pull latest images and rebuild from scratch
+# Rebuild every image from scratch, without the build cache
 NO_CACHE=1 ./quick-start-local
 
-# Force-refresh only the Egeria platform base image
+# Move to the newest build of the Egeria release the stack uses
+# (this updates the image digest in Dockerfile-egeria-platform)
 ./quick-start-local --refresh-platform
 
 # Every run does a cached build of each image it starts, so a pulled checkout's
@@ -94,7 +96,7 @@ NO_CACHE=1 ./quick-start-local
 
 # pyegeria-web + jupyter install the latest pyegeria from PyPI on every run
 # (a cached no-op when it hasn't changed). To hold a specific release instead:
-./quick-start-local --pyegeria-version 6.1.20   # pin; persists across re-runs
+./quick-start-local --pyegeria-version 6.3.15   # pin; persists across re-runs
 ./quick-start-local --pyegeria-version latest   # clear the pin
 ./quick-start-local --no-refresh-pyegeria       # skip the check (e.g. offline)
 ```
@@ -170,7 +172,7 @@ Both scripts automatically bring up the shared infrastructure stack. Run them si
 | Pre-loaded content         | [Coco Pharmaceuticals](https://egeria-project.org/practices/coco-pharmaceuticals/) personas & data | Clean defaults — set up your own environment |
 | Server prefix              | `qs-*`                                                           | `fs-*`                                                                                                                                  |
 | Authentication             | None (direct portal access)                                      | Registration-gated                                                                                                                      |
-| Platform secrets           | Image-bundled (no host mount required)                           | Seeded from `compose-configs/egeria-freshstart/secrets/` templates into `runtime-volumes/freshstart-platform-data/secrets` on first run |
+| Platform secrets           | Installed from `compose-configs/egeria-quickstart/secrets/` into `runtime-volumes/quickstart-platform-data/secrets` on every run | Seeded from `compose-configs/egeria-freshstart/secrets/` templates into `runtime-volumes/freshstart-platform-data/secrets` on first run |
 | Exchange tree              | `exchange-quickstart/`                                           | `exchange-freshstart/`                                                                                                                  |
 | Runtime data               | `runtime-volumes/quickstart-platform-data/`                      | `runtime-volumes/freshstart-platform-data/`                                                                                             |
 | Further information        | [Quickstart README](compose-configs/egeria-quickstart/README.md) | [Freshstart README](compose-configs/egeria-freshstart/README.md)                                                                        |
@@ -182,14 +184,14 @@ flowchart TB
     Browser(["🌐 Browser / Client"])
 
     subgraph QS["🚀 Egeria Quickstart  (ports 88xx)"]
-        QS_Apache["Apache  :8885"]
+        QS_Apache["Apache (Portal)  :8843"]
         QS_API["pyegeria-web FastAPI  :8800"]
         QS_Egeria["Egeria Platform  :9443"]
         QS_Jupyter["Jupyter Lab  :8888"]
     end
 
     subgraph FS["🌱 Egeria Freshstart  (ports 78xx)"]
-        FS_Apache["Apache  :7885"]
+        FS_Apache["Apache (Portal)  :7843"]
         FS_API["pyegeria-web FastAPI  :7800"]
         FS_Egeria["Egeria Platform  :8443"]
         FS_Jupyter["Jupyter Lab  :7888"]
@@ -303,7 +305,7 @@ Two MCP servers are available for connecting AI assistants (Claude Desktop or an
 | **Dr. Egeria MCP** | `dr-egeria` | Author metadata using Dr. Egeria notebook-style commands; dynamic tool discovery, hot-reloading |
 | **pyegeria MCP** | `pyegeria` | Lower-level metadata queries and operations via the pyegeria API |
 
-Configure both in `~/.config/Claude/claude_desktop_config.json` — see `exchange-quickstart/claude_desktop_config.json.md` for a combined example. The quickstart examples use `https://localhost:9443` and `qs-view-server`; switch to `https://localhost:8443` and `fs-view-server` for freshstart.
+Configure both in Claude Desktop's `claude_desktop_config.json`. In Claude Desktop, **Settings > Developer > Edit Config** opens it; it is in `~/Library/Application Support/Claude/` on macOS, `%APPDATA%\Claude\` on Windows and `~/.config/Claude/` on Linux. See `exchange-quickstart/claude_desktop_config.json.md` for a combined example. The quickstart examples use `https://localhost:9443` and `qs-view-server`; switch to `https://localhost:8443` and `fs-view-server` for freshstart.
 
 **Example: author and verify a glossary entry**
 ```
@@ -383,7 +385,8 @@ Ports follow a consistent scheme so both environments can run simultaneously wit
 | Function | Quickstart | Freshstart | Container | Notes |
 |----------|------------|------------|-----------|-------|
 | Egeria platform (+ JVM debug) | `9443` / `5005` | `8443` / `5006` | same | **fixed — not renumbered** |
-| Apache web portal | **`8885`** | **`7885`** | `8085` | main entry point |
+| Egeria Portal (HTTPS) | **`8843`** | **`7843`** | `443` | main entry point; the browser warns once about the self-signed certificate |
+| Egeria Portal (HTTP) | `8885` | `7885` | `8085` | redirects to the HTTPS port |
 | Jupyter (notebook / debug) | **`8888`** / `8889` | **`7888`** / `7889` | `7888` / `5678` | password `egeria` |
 | pyegeria-web (FastAPI/MCP) | **`8800`** | **`7800`** | `8000` | |
 | my-egeria (`my-profile` TUI) | **`8820`** | *`7820`* (reserved) | `8020` | via Apache `/my-egeria/` |
@@ -413,10 +416,10 @@ The `user-sync` command (and the `--sync-*` flags in `quick-start-local`) allows
 
 ```bash
 # Pull demo data from a remote host to your local machine
-./user-sync --sync-from hedwig:egeria-workspaces/runtime-volumes/demo-sync
+./user-sync --sync-from other-host:egeria-workspaces/runtime-volumes/demo-sync
 
 # Push local demo data to a remote host
-./user-sync --sync-to hedwig:egeria-workspaces/runtime-volumes/demo-sync
+./user-sync --sync-to other-host:egeria-workspaces/runtime-volumes/demo-sync
 
 # Use specific SSH credentials if needed
 ./user-sync --sync-to remote-host:path --remote-user myuser --remote-password mypass

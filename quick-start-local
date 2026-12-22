@@ -23,7 +23,7 @@ Options:
                       the latest base image.
   --pyegeria-version VERSION
                       Pin pyegeria-web, jupyter and my-profile to a specific pyegeria
-                      release (e.g. 6.1.20). Persists in
+                      release (e.g. 6.3.15). Persists in
                       compose-configs/egeria-quickstart/.env.pyegeria, so plain re-runs
                       stay pinned; pass `latest` to clear the pin. Without a
                       pin, every run installs the latest release from PyPI
@@ -52,7 +52,7 @@ Options:
                       Before starting, pull the latest demo user/feedback data
                       (demo_auth + demo schemas) from another machine that
                       isn't running the Portal right now — e.g.
-                      --sync-from hedwig:egeria-workspaces/runtime-volumes/demo-sync
+                      --sync-from other-host:egeria-workspaces/runtime-volumes/demo-sync
                       Requires key-based SSH to HOST already working (unless
                       --remote-password is used). Failure only warns;
                       startup continues with local data.
@@ -359,6 +359,7 @@ pushd compose-configs/egeria-quickstart >/dev/null
   _advisor_url="$(_get_env_var EGERIA_ADVISOR_URL .env)"
   _advisor_secret="$(_get_env_var EGERIA_ADVISOR_SSO_SECRET .env)"
   _explorer_url="$(_get_env_var EGERIA_RESOURCE_EXPLORER_URL .env)"
+  _explorer_api_url="$(_get_env_var RESOURCE_EXPLORER_API_URL .env)"
   _alert_email="$(_get_env_var ALERT_EMAIL_TO .env)"
   # The Apache vhost hostnames for the two trellis apps (see the
   # ssl-define.conf block further down). Same trap a third time: they were
@@ -431,6 +432,7 @@ pushd compose-configs/egeria-quickstart >/dev/null
     # every run and the Portal tile silently falls back to http://localhost:8810/
     # -- wrong for anyone whose browser is not on this box.
     _explorer_url="$(_pick EGERIA_RESOURCE_EXPLORER_URL)"
+    _explorer_api_url="$(_pick RESOURCE_EXPLORER_API_URL)"
     _re_server_name="$(_pick EGERIA_RE_SERVER_NAME)"
     _ea_server_name="$(_pick EGERIA_EA_SERVER_NAME)"
     for _k in $_CARRY_MAIL_KEYS; do
@@ -542,6 +544,7 @@ SITE_URL=${_site_url_override}
 EGERIA_ADVISOR_URL=${_advisor_url}
 EGERIA_ADVISOR_SSO_SECRET=${_advisor_secret}
 EGERIA_RESOURCE_EXPLORER_URL=${_explorer_url}
+RESOURCE_EXPLORER_API_URL=${_explorer_api_url}
 EGERIA_RE_SERVER_NAME=${_re_server_name}
 EGERIA_EA_SERVER_NAME=${_ea_server_name}
 ALERT_EMAIL_TO=${_alert_email}
@@ -631,6 +634,7 @@ EOF
       echo "EGERIA_ADVISOR_URL=${_advisor_url}"
       echo "EGERIA_ADVISOR_SSO_SECRET=${_advisor_secret}"
       echo "EGERIA_RESOURCE_EXPLORER_URL=${_explorer_url}"
+      echo "RESOURCE_EXPLORER_API_URL=${_explorer_api_url}"
       echo "EGERIA_RE_SERVER_NAME=${_re_server_name}"
       echo "EGERIA_EA_SERVER_NAME=${_ea_server_name}"
       echo "ALERT_EMAIL_TO=${_alert_email}"
@@ -661,6 +665,7 @@ EOF
       if [[ -n "$_advisor_url" ]];    then echo "EGERIA_ADVISOR_URL=${_advisor_url}"; fi
       if [[ -n "$_advisor_secret" ]]; then echo "EGERIA_ADVISOR_SSO_SECRET=${_advisor_secret}"; fi
       if [[ -n "$_explorer_url" ]];   then echo "EGERIA_RESOURCE_EXPLORER_URL=${_explorer_url}"; fi
+      if [[ -n "$_explorer_api_url" ]]; then echo "RESOURCE_EXPLORER_API_URL=${_explorer_api_url}"; fi
       if [[ -n "$_re_server_name" ]]; then echo "EGERIA_RE_SERVER_NAME=${_re_server_name}"; fi
       if [[ -n "$_ea_server_name" ]]; then echo "EGERIA_EA_SERVER_NAME=${_ea_server_name}"; fi
       if [[ -n "$_alert_email" ]];    then echo "ALERT_EMAIL_TO=${_alert_email}"; fi
