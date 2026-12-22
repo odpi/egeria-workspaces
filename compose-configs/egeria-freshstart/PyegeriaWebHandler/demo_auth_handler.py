@@ -101,18 +101,38 @@ _admin_token_cache: Optional[tuple[str, datetime]] = None
 _admin_token_lock = asyncio.Lock()
 
 
+# An Egeria platform signs its tokens with a key it makes at start-up, so a restart ends every token it issued.
+_TOKEN_CHECK_URL = f"{EGERIA_PLATFORM_URL}/open-metadata/platform-services/server-platform/origin"
+
+
+async def _platform_accepts_token(token: str) -> bool:
+    """False only when the platform answers 401 to `token`. Any other answer, or none, says nothing about the token
+    (the platform may be starting or busy), so it stays in use. The origin call needs no sign-in, but the platform
+    answers 401 when it is sent a token it does not accept."""
+    try:
+        async with httpx.AsyncClient(verify=False) as client:
+            r = await client.get(_TOKEN_CHECK_URL, headers={"Authorization": f"Bearer {token}"}, timeout=3)
+    except httpx.HTTPError as exc:
+        logger.info(f"Could not check the kept admin token: {type(exc).__name__}")
+        return True
+    return r.status_code != 401
+
+
 async def _get_admin_egeria_token() -> str:
     """Return a cached Egeria bearer token for admin/SecurityOfficer operations.
 
     Refreshes automatically every 20 minutes so it stays valid regardless of
-    the portal JWT lifetime.
+    the portal JWT lifetime, and at once when the platform no longer accepts it.
     """
     global _admin_token_cache
     now = datetime.utcnow()
-    if _admin_token_cache:
-        token, expires_at = _admin_token_cache
-        if now < expires_at:
-            return token
+    kept = _admin_token_cache
+    if kept and now < kept[1]:
+        # Outside the lock: a platform that is slow to answer must not make admin calls wait for each other.
+        if await _platform_accepts_token(kept[0]):
+            return kept[0]
+        if _admin_token_cache is kept:      # not one that another call has just fetched
+            _admin_token_cache = None
     async with _admin_token_lock:
         if _admin_token_cache:
             token, expires_at = _admin_token_cache
