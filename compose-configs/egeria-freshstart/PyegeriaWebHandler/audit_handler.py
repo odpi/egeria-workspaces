@@ -421,6 +421,9 @@ def set_user_status(request: Request, body: _UserStatusBody):
         acc = so.get_user_account(body.platform_name, body.user_id, body.platform_guid)
         if not isinstance(acc, dict):
             raise HTTPException(status_code=404, detail=f"User {body.user_id!r} not found")
+        # What is saved is the account Egeria returned, so it must be the one asked for.
+        if acc.get("userId") != body.user_id:
+            raise HTTPException(status_code=404, detail=f"User {body.user_id!r} not found")
         acc = dict(acc)
         acc["userAccountStatus"] = body.status
         so.set_user_account(body.platform_name, {"class": "UserAccountRequestBody", "userAccount": acc},

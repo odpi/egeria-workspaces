@@ -100,3 +100,33 @@ def test_the_server_keeps_the_portals_own_account_available(monkeypatch, user, s
     r = TestClient(app).post("/api/audit/users/status", json={"platform_guid": "g", "user_id": user, "status": status})
     assert r.status_code == answer, r.text
     assert saved == ([{"userId": user, "userAccountStatus": status}] if answer == 200 else [])
+
+
+@pytest.mark.parametrize("asked", ["portalcaller?x", "portalcaller#x", "robot?x", "./portalcaller", "portalcaller%3Fx"])
+@pytest.mark.parametrize("status", ["DISABLED", "CREDENTIALS_EXPIRED", "AVAILABLE"])
+def test_only_the_account_asked_for_is_changed(monkeypatch, asked, status):
+    """pyegeria's own client builds the request; only the sending is faked. It must not end up at another account."""
+    import httpx
+    import demo_feedback_handler
+    from pyegeria.omvs.security_officer import SecurityOfficer
+    sent = []
+
+    class Officer(SecurityOfficer):
+        def __init__(self):
+            self.security_officer_base_url = "https://egeria.test/security-officer"
+
+        async def _async_get_guid(self, *a, **k):
+            return "g"
+
+        async def _async_make_request(self, method, url, payload=None, *a, **k):
+            sent.append((method, httpx.URL(url), payload))
+            user = httpx.URL(url).path.rsplit("/", 1)[-1]
+            return httpx.Response(200, json={"userAccount": {"userId": user, "userAccountStatus": "AVAILABLE"}})
+    monkeypatch.setattr(demo_feedback_handler, "_is_admin", lambda request: True)
+    monkeypatch.setattr(audit_handler, "_security_officer", Officer)
+    monkeypatch.setenv("EGERIA_USER", "portalcaller")
+    app = FastAPI()
+    app.include_router(audit_handler.router)
+    r = TestClient(app).post("/api/audit/users/status", json={"platform_guid": "g", "user_id": asked, "status": status})
+    assert [m for m, _, _ in sent] == ["GET"], sent       # it was looked up, and nothing was saved
+    assert r.status_code == 404
