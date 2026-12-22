@@ -1,15 +1,9 @@
-## Alignment
-- This release aligns with Egeria release `v6.2` and pyegeria `6.2.0`.
+## Goes with
+- Egeria 6.4 and pyegeria 6.3.15 or later.
 
-## Highlights
-- Add short bullets of the most important user-visible changes.
-- Call out any behavior changes in startup scripts, ports, paths, or defaults.
-- Mention major docs updates.
+## Highlights, known issues and upgrade notes
+- See [RELEASE_NOTES.md](https://github.com/odpi/egeria-workspaces/blob/main/RELEASE_NOTES.md). Read the upgrade notes
+  before you update an existing install.
 
-## Upgrade Notes
-- Add required migration steps (if any).
-- Add any compatibility constraints.
-
-## Validation
-- Add the smoke tests/commands used to verify this release.
-
+## Every change
+- See [CHANGELOG.md](https://github.com/odpi/egeria-workspaces/blob/main/CHANGELOG.md).

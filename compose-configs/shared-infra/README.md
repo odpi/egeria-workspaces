@@ -137,10 +137,10 @@ Both root startup scripts (`quick-start-*` and `fresh-start-*`) call `ensure-sha
 3. starts OpenLineage proxy, Kafka, PostgreSQL, and Kroki when they are missing or stopped,
 4. waits until all services are ready.
 
-`ensure-shared-infra.sh` now also refreshes images during startup:
+On each run, `ensure-shared-infra.sh`:
 
-- it rebuilds the local proxy image with `docker compose build --pull`, and
-- it starts services with `docker compose up -d --pull always` so Docker checks for newer remote images before using cached ones.
+- rebuilds the local proxy image with `docker compose build --pull`, and
+- downloads the other images only if they are not on this machine yet.
 
 To bypass the local build cache for the proxy build, set `NO_CACHE=1` before running the script.
 
@@ -243,7 +243,7 @@ You can also manage the shared stack directly from this directory:
 ./ensure-shared-infra.sh
 NO_CACHE=1 ./ensure-shared-infra.sh
 docker compose -p egeria-shared-infra -f shared-infra.yaml build --pull proxy
-docker compose -p egeria-shared-infra -f shared-infra.yaml up -d --pull always proxy kafka postgres kroki kroki-mermaid
+docker compose -p egeria-shared-infra -f shared-infra.yaml up -d proxy kafka postgres kroki kroki-mermaid
 docker compose -p egeria-shared-infra -f shared-infra.yaml ps
 docker compose -p egeria-shared-infra -f shared-infra.yaml down
 ```
