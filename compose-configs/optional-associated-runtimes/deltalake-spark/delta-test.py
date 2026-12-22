@@ -18,7 +18,7 @@ try:
     spark = (
         SparkSession.builder
         .appName("delta-local-mac")
-        .config("spark.sql.extensions", "org.apache.spark.sql.delta.extensions.DeltaSparkSessionExtension")
+        .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
         .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog")
         .config("spark.sql.catalogImplementation", "hive")
         .config("spark.hadoop.hive.metastore.uris", "thrift://localhost:9083")
@@ -29,7 +29,7 @@ try:
         .config("spark.hadoop.fs.s3a.path.style.access", "true")
         .config("spark.hadoop.fs.s3a.connection.ssl.enabled", "false")
         # Add these for better error messages
-        .config("spark.sql.warehouse.dir", "/tmp/spark-warehouse")
+        .config("spark.sql.warehouse.dir", "s3a://datalake/warehouse")
         .config("spark.driver.extraJavaOptions", "-Dlog4j.configuration=file:log4j.properties")
         .getOrCreate()
     )

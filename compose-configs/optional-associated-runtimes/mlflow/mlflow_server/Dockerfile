@@ -14,7 +14,7 @@ ENV PIP_ROOT_USER_ACTION=ignore \
 # 3. boto3: AWS SDK for Python, required for S3-compatible storage like MinIO.
 # 4. minio: Optional, but good practice for connecting to MinIO.
 RUN pip install --no-cache-dir \
-    mlflow==2.11.3 \
+    mlflow==3.19.0 \
     psycopg2-binary \
     boto3
 
@@ -31,4 +31,4 @@ WORKDIR /home/mlflow_user
 # The 'command' in docker-compose.yml will override the ENTRYPOINT, 
 # so we don't need to define one here.
 # The command from the docker-compose.yml is:
-# mlflow server --backend-store-uri $BACKEND_STORE_URI --default-artifact-root $ARTIFACT_ROOT --host 0.0.0.0 --port 5000
+# mlflow server --host 0.0.0.0 --port 5000
