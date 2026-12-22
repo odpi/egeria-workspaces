@@ -100,7 +100,9 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
 - **Superset**: if you already run it, replacing its old secret key means entering its stored database passwords again.
   See the [Superset README](compose-configs/optional-associated-runtimes/superset-compose/README.md).
 - **Resource Explorer's roles come from Egeria**, from the groups `ResourceExplorerAdmins` and
-  `ResourceExplorerCurators`. The quickstart has both ([#1011](https://github.com/odpi/egeria-workspaces/pull/1011)). In a freshstart, add them yourself.
+  `ResourceExplorerCurators`. The quickstart has both ([#1011](https://github.com/odpi/egeria-workspaces/pull/1011)). A new
+  freshstart has them with no members, so add your people. A freshstart you already have keeps its own user directory:
+  add the groups there yourself.
 - **The Curation Coverage tile looks for Resource Explorer on port 8810.** If yours runs somewhere else, set
   `RESOURCE_EXPLORER_API_URL` in `compose-configs/egeria-quickstart/.env`.
 - **If you run `dr_egeria` in your own scripts**, it now ends with an error code when a command fails.
