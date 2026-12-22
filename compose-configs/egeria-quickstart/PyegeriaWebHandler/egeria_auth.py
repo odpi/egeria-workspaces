@@ -418,6 +418,36 @@ def remember_token(key: str, token: str) -> None:
     _token_reuse_prune(now)
 
 
+def forget_token(key: str, token: str) -> None:
+    """Stop reusing `token` for `key`. A newer token another request has stored meanwhile is left alone."""
+    hit = _TOKEN_REUSE.get(key)
+    if hit and hit[0] == token:
+        _TOKEN_REUSE.pop(key, None)
+
+
+# An Egeria platform signs its tokens with a key it makes at start-up, so a restart ends every token it
+# issued, whatever their exp says. Before a stored token is handed back, the platform is asked whether it
+# still accepts it. The origin call needs no sign-in, but the platform answers 401 when a token is sent that
+# it does not accept. About 12 ms on hedwig, against 275 ms to mint.
+_TOKEN_CHECK_PATH = "/open-metadata/platform-services/server-platform/origin"
+_TOKEN_CHECK_TIMEOUT = 3.0
+
+
+async def platform_accepts_token(url: str, token: str) -> bool:
+    """False only when the platform answers 401 to `token`. Any other answer, or none, says nothing about
+    the token (the platform may be starting or busy), so it stays in use, as it did before this check.
+    `url` must already have passed resolve_platform."""
+    import httpx
+    from pyegeria.core import _globals       # ssl_verify: the certificate check the sign-in itself uses
+    try:
+        async with httpx.AsyncClient(verify=_globals.ssl_verify, timeout=_TOKEN_CHECK_TIMEOUT) as client:
+            r = await client.get(url.rstrip("/") + _TOKEN_CHECK_PATH, headers={"Authorization": f"Bearer {token}"})
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        logger.info(f"could not check a stored token: {type(exc).__name__}")
+        return True
+    return r.status_code != 401
+
+
 def token_reuse_lock(key: str):
     import asyncio
     lock = _TOKEN_REUSE_LOCKS.get(key)
@@ -489,7 +519,9 @@ def resolve_platform(url: Optional[str], *, has_caller_password: bool = False,
     if not url or not str(url).strip():
         return default_platform_url()
     norm = normalize_platform_url(url)
-    if not norm:
+    # Every Egeria call appends its own path to this URL, so it is a base address only: a query or fragment
+    # would swallow that path. normalize_platform_url looks at scheme, host and port only.
+    if not norm or any(c in "?#" or c.isspace() or not c.isprintable() for c in str(url).strip()):
         raise PlatformRefused(400, "Invalid platform URL.")
     bound = token_platform(token)
     if token and bound and bound != norm:
