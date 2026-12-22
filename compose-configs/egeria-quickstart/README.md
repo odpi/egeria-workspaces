@@ -306,10 +306,13 @@ To stop the stack, remove locally-built images, pull the latest egeria-workspace
 
 ### Partial refresh
 
-The startup scripts now automatically refresh images more aggressively than before:
+Each run of `./quick-start-local` builds the stack's own images again, using Docker's build cache:
 
-- local compose images are rebuilt with `docker compose build --pull`, which checks for newer base images before building, and
-- containers are started with `docker compose up -d --pull always`, which checks for newer remote images before using cached ones.
+- a change in this checkout (a new Egeria release, a newer pyegeria) reaches the running stack, and an unchanged image
+  takes only a moment;
+- images that come from a registry are downloaded only if they are not on this machine yet;
+- the Egeria platform stays at the exact build that `Dockerfile-egeria-platform` names, until you update the checkout or
+  ask for a newer build (below).
 
 If you want to force a completely clean rebuild that ignores Docker's local build cache, set `NO_CACHE=1` when starting the stack from the repository root:
 
@@ -320,18 +323,16 @@ NO_CACHE=1 ./quick-start-multi-host
 
 Accepted truthy values are `1`, `true`, `yes`, and `on`. Falsey values are unset, `0`, `false`, `no`, and `off`.
 
-Every run does a cached build of each image it starts, so a checkout's Dockerfile changes (a new Egeria pin, a new
-pyegeria floor) reach the running stack; an unchanged image is a quick cache hit. `./quick-start-local --no-build`
-starts the images already on the machine instead, building only a missing one.
+To start the images already on the machine instead, building only a missing one, use `./quick-start-local --no-build`.
 
-If you want to force refresh the `egeria-main` image (even when `egeria-quickstart-platform:local` already exists), run:
+To move to the newest build of the Egeria release this stack uses, run:
 
 ```bash
 ./quick-start-local --refresh-platform
 ```
 
-This triggers a rebuild of the platform service with `docker compose build --pull` so Docker checks for a newer
-`quay.io/odpi/egeria-platform:latest` base image.
+This looks up the newest build of the tag in `Dockerfile-egeria-platform`, writes its digest into that file, and rebuilds
+the platform image. It never changes to another Egeria release. `./quick-start-multi-host` does this lookup on every run.
 
 Every run installs the latest pyegeria release from PyPI into `pyegeria-web` and `jupyter`, unless a
 version has been pinned. The resolved version is the cache key for pyegeria's own Docker layer, so when the
@@ -340,7 +341,7 @@ latest hasn't changed the step is a cache hit; when it has, only that layer rebu
 recreated (e.g. by `--refresh-platform`), so use these flags instead:
 
 ```bash
-./quick-start-local --pyegeria-version 6.1.20   # pin a release; saved in .env.pyegeria, persists across re-runs
+./quick-start-local --pyegeria-version 6.3.15   # pin a release; saved in .env.pyegeria, persists across re-runs
 ./quick-start-local --pyegeria-version latest   # clear the pin, go back to tracking the latest
 ./quick-start-local --no-refresh-pyegeria       # skip the PyPI check and keep the images' current version
 ./quick-start-local --refresh-pyegeria          # force the pyegeria layer to rebuild even if the version is unchanged
@@ -356,15 +357,13 @@ You can control the containers with docker compose commands - see [docker compos
 
 To access jupyter, open a browser to `http://localhost:8888`. At the password prompt, enter `egeria`. This should open up your notebook environment.
 
->Note: You only need to use the --build option if you want to rebuild the Jupyter image.
-
 ## Advanced: Manual Docker Compose
 
 If you prefer to run Docker Compose manually instead of using the root scripts, from this directory you can run:
 
 ```bash
 docker compose -f egeria-quickstart.yaml build --pull
-docker compose -f egeria-quickstart.yaml up -d --pull always
+docker compose -f egeria-quickstart.yaml up -d
 ```
 
 For the local overlay (host-gateway mappings):
@@ -378,7 +377,7 @@ docker compose \
 docker compose \
   -f egeria-quickstart.yaml \
   -f egeria-quickstart-local.yaml \
-  up -d --pull always
+  up -d
 ```
 
 For the multi-host overlay (external Kafka listeners / FQDN):
@@ -392,7 +391,7 @@ docker compose \
 docker compose \
   -f egeria-quickstart.yaml \
   -f egeria-quickstart-cluster.yaml \
-  up -d --pull always
+  up -d
 ```
 
 To bypass the local build cache during the manual build step, add `--no-cache`:
@@ -437,8 +436,11 @@ quickstart/`--demo`/freshstart, see
 ## Secrets Location for Quickstart
 
 - Quickstart platform secrets are resolved at `/deployments/secrets` inside the container.
-- By default, these come from the Egeria platform image — no host secrets mount is required.
-- To customise secrets, add a volume mount from a host directory to `/deployments/secrets` in `egeria-quickstart.yaml`.
+- `./quick-start-local` copies them from `compose-configs/egeria-quickstart/secrets/` to
+  `runtime-volumes/quickstart-platform-data/secrets/` on every run, filling in the passwords this machine generated, and
+  the platform reads them from there.
+- To change them, edit the files in `compose-configs/egeria-quickstart/secrets/` and run the script again. A change made
+  only in `runtime-volumes` is overwritten by the next run. Never commit a real password.
 - `exchange-quickstart/loading-bay/secrets` is optional and not used by the default startup.
 
 ## Local vs multi-host

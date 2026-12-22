@@ -368,6 +368,8 @@ services:
       EGERIA_ADVISOR_SSO_SECRET: "${EGERIA_ADVISOR_SSO_SECRET:-}"
       # Resource Explorer — same trellis family/SSO secret as Advisor above.
       EGERIA_RESOURCE_EXPLORER_URL: "${EGERIA_RESOURCE_EXPLORER_URL:-http://localhost:8810/}"
+      # Where the Portal itself calls Resource Explorer (the Curation Coverage tile); the one above is for browsers.
+      RESOURCE_EXPLORER_API_URL: "${RESOURCE_EXPLORER_API_URL:-http://host.docker.internal:8810}"
     extra_hosts:
       - "${HOST_FQDN}:${HOST_GATEWAY_IP:-host-gateway}"
       - "host.docker.internal:${HOST_GATEWAY_IP:-host-gateway}"

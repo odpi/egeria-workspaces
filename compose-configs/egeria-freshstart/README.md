@@ -37,10 +37,13 @@ These scripts:
 They also build `freshstart-egeria-main` from `Dockerfile-egeria-platform`, which copies
 no deployment-specific secrets into the image. Runtime secrets are mounted from the runtime volume.
 
-The startup scripts now automatically refresh images during startup:
+Each run of `./fresh-start-local` builds the stack's own images again, using Docker's build cache:
 
-- local compose images are rebuilt with `docker compose build --pull`, which checks for newer base images before building, and
-- containers are started with `docker compose up -d --pull always`, which checks for newer remote images before using cached ones.
+- a change in this checkout (a new Egeria release, a newer pyegeria) reaches the running stack, and an unchanged image
+  takes only a moment;
+- images that come from a registry are downloaded only if they are not on this machine yet;
+- the Egeria platform stays at the exact build that `Dockerfile-egeria-platform` names, until you update the checkout or
+  ask for a newer build (below).
 
 If you want to force a completely clean rebuild that ignores Docker's local build cache, set `NO_CACHE=1` when starting the stack from the repository root:
 
@@ -51,20 +54,21 @@ NO_CACHE=1 ./fresh-start-multi-host
 
 Accepted truthy values are `1`, `true`, `yes`, and `on`. Falsey values are unset, `0`, `false`, `no`, and `off`.
 
-Every run does a cached build of each image it starts, so a checkout's Dockerfile changes (a new Egeria pin, a new
-pyegeria floor) reach the running stack; an unchanged image is a quick cache hit. `./fresh-start-local --no-build`
-starts the images already on the machine instead, building only a missing one.
+To start the images already on the machine instead, building only a missing one, use `./fresh-start-local --no-build`.
 
-If you want to refresh just the freshstart platform base image (even when `egeria-freshstart-platform:local` already exists), run:
+To move to the newest build of the Egeria release this stack uses, run:
 
 ```bash
 ./fresh-start-local --refresh-platform
 ```
 
+This looks up the newest build of the tag in `Dockerfile-egeria-platform`, writes its digest into that file, and rebuilds
+the platform image. It never changes to another Egeria release. `./fresh-start-multi-host` does this lookup on every run.
+
 Every run installs the latest pyegeria release from PyPI into freshstart-pyegeria-web and jupyter (the version is the cache key for that image layer, so an unchanged release costs nothing). An upgrade done *inside* a running container is lost whenever the container is recreated, so use these flags instead:
 
 ```bash
-./fresh-start-local --pyegeria-version 6.1.20   # pin a release; saved in .env.pyegeria, persists across re-runs
+./fresh-start-local --pyegeria-version 6.3.15   # pin a release; saved in .env.pyegeria, persists across re-runs
 ./fresh-start-local --pyegeria-version latest   # clear the pin, go back to tracking the latest
 ./fresh-start-local --no-refresh-pyegeria       # skip the PyPI check and keep the images' current version
 ./fresh-start-local --refresh-pyegeria          # force the pyegeria layer to rebuild even if the version is unchanged
@@ -74,14 +78,14 @@ If you prefer to run Docker Compose manually from this directory, use:
 
 ```bash
 docker compose -f egeria-freshstart.yaml build --pull
-docker compose -f egeria-freshstart.yaml -f egeria-freshstart-local.yaml -f egeria-freshstart-docker.yaml up -d --pull always
+docker compose -f egeria-freshstart.yaml -f egeria-freshstart-local.yaml -f egeria-freshstart-docker.yaml up -d
 ```
 
 For the multi-host overlay:
 
 ```bash
 docker compose -f egeria-freshstart.yaml build --pull
-docker compose -f egeria-freshstart.yaml -f egeria-freshstart-cluster.yaml -f egeria-freshstart-docker.yaml up -d --pull always
+docker compose -f egeria-freshstart.yaml -f egeria-freshstart-cluster.yaml -f egeria-freshstart-docker.yaml up -d
 ```
 
 `egeria-freshstart-docker.yaml` makes Jupyter wait for the Egeria platform to report healthy. Leave it out
@@ -210,7 +214,7 @@ The portal authenticates directly against Egeria's `POST /api/token` endpoint, i
 
 The portal admin role is controlled by the `EGERIA_ADMIN_USERS` environment variable in `egeria-freshstart.yaml` — a comma-separated list of Egeria user IDs that receive portal admin access. Default is `bootstrap`.
 
-For the full reference — config variables, REST API, user lifecycle, admin panel guide, and troubleshooting — see [`PyegeriaWebHandler/demo-mode.md`](PyegeriaWebHandler/demo-mode.md).
+For how this differs from quickstart and its demo mode, and for certificates, see [Configuring Security](../../docs/SECURITY-CONFIGURATION.md).
 
 ## Dr. Egeria Processing
 

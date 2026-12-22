@@ -25,9 +25,8 @@ look".
 
 RESOURCE_EXPLORER_API_URL is the server-to-server address of RE. It is
 separate from EGERIA_RESOURCE_EXPLORER_URL, which is sent to browsers. The
-default, http://host.docker.internal:8813, is the RE instance that runs on the
-host today. Where a deployed RE should live is still open, so set it per
-environment.
+default, http://host.docker.internal:8810, is Resource Explorer's port on this
+machine; set it if yours runs somewhere else.
 
 `report_specs()` is the tile's FormatSet, which analytics_registry_handler.py
 registers with pyegeria's register_report_specs (RUNTIME tier). It also
@@ -48,7 +47,7 @@ import httpx
 from loguru import logger
 
 RESOURCE_EXPLORER_API_URL = os.environ.get(
-    "RESOURCE_EXPLORER_API_URL", "http://host.docker.internal:8813").rstrip("/")
+    "RESOURCE_EXPLORER_API_URL", "http://host.docker.internal:8810").rstrip("/")
 
 TILE_LABEL = "Resource Explorer - Curation Coverage"
 TILE_FUNCTION = "re_curation_coverage_tile"          # registered name; report specs use this
