@@ -322,7 +322,7 @@ def ensure_folder(egeria, name, egeria_path, rule_guid=None, say=print, *, layou
     if rule_guid is None:
         return folder_guid
     if str(layout_qn).startswith(SPECIFICATION_PREFIX):
-        governed = lambda: [e["elementHeader"]["guid"] for e in egeria.related(folder_guid, "GovernedBy", start_at_end=2)]  # noqa: E731
+        governed = lambda: [e["elementHeader"]["guid"] for e in egeria.related(folder_guid, "GovernedBy", start_at_end=1)]  # noqa: E731
         if rule_guid not in governed():
             egeria.governance.attach_governed_by_definition(folder_guid, rule_guid)
         if rule_guid not in governed():

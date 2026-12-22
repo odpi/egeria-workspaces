@@ -340,7 +340,7 @@ class SpecFake(Fake):
             assert start_at_end == 1, "the rule is at end 1"
             return [{"elementHeader": {"guid": g}} for g in self.bound.get(guid, [])]
         if relationship == "GovernedBy":
-            assert start_at_end == 2, "the folder is at end 2"
+            assert start_at_end == 1, "the folder is at end 1"
             return [{"elementHeader": {"guid": g}} for g in self.governed.get(guid, [])]
         return super().related(guid, relationship, start_at_end)
 
