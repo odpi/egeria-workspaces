@@ -5,7 +5,7 @@ This plan outlines the steps to build a complete end-to-end demonstration scenar
 ## User Review Required
 
 > [!IMPORTANT]
-> - **Jupyter Integration:** We will create a new directory: `/Users/dwolfson/localGit/egeria-v6/egeria-workspaces-fs/coco-workbooks/5. sales-forecast-consolidation/` to store our interactive workbooks.
+> - **Jupyter Integration:** We will create a new directory: `coco-workbooks/5. sales-forecast-consolidation/` to store our interactive workbooks.
 > - **Data Generation:** Synthetic data will span 3 years (mid-2023 to mid-2026), incorporating seasonal peaks (e.g., Q4 spikes) and a 10–15% annual growth rate.
 > - **Metadata Inspection:** We will provide instructions on using Egeria Portal tools (Repository Explorer, Type Explorer) to inspect the resulting metadata graphs.
 
@@ -31,7 +31,7 @@ We will write a generation script to produce historical and current sales pipeli
 
 We will create a structured set of notebooks inside the workspaces directory to document and execute the scenario step-by-step.
 
-#### [NEW] Directory: `/Users/dwolfson/localGit/egeria-v6/egeria-workspaces-fs/coco-workbooks/5. sales-forecast-consolidation/`
+#### [NEW] Directory: `coco-workbooks/5. sales-forecast-consolidation/`
 
 *   #### [NEW] `1. generate-sales-data.ipynb`
     *   Notebook executing `generate_synthetic_sales_data.py` to create the PostgreSQL tables and export the UK CSV file. Contains pandas analyses to plot the 3-year growth and seasonal trends.
