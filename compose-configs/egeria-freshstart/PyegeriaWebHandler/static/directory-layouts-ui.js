@@ -49,6 +49,22 @@ function dlVerdictText(latest) {
     (typeof u === 'number' && u > 0 ? ' (' + u + ' not checked)' : '') + '.';
 }
 
+// Files and folders the layout allows but does not check (Egeria's uncheckedCount: what is inside such a folder is not
+// counted either). ", 32 not checked", or '' when there were none or the result doesn't say.
+function dlUncheckedWords(latest) {
+  var u = latest && latest.uncheckedCount;
+  return typeof u === 'number' && u > 0 ? ', ' + u + ' not checked' : '';
+}
+
+// The folder page's line about them. A specification's result that has no count says so; the older model never has one.
+function dlUncheckedText(latest) {
+  var u = latest && latest.uncheckedCount;
+  if (typeof u !== 'number') return latest && latest.layoutModel === 'specification' ? 'How much of this folder was not checked is not recorded.' : null;
+  if (u <= 0) return null;
+  return u + (u === 1 ? ' file or folder here was not checked: the layout allows it' : ' files and folders here were not checked: the layout allows them') +
+    ' without checking. Anything inside such a folder is not counted.';
+}
+
 // A specification check's problems by kind: those found, then how many kinds had none. null for the older model.
 // `latest` says whether the list is the whole total: Egeria lists at most the survey's maxPathViolations (100 by
 // default), so when it lists fewer than violationCount the counts are of the first N listed, never totals, and a kind
@@ -153,7 +169,7 @@ function dlRowFindings(f) {
   if (f.status === 'order-not-known') return ['Latest result not known', 'Not known'];
   var score = typeof f.score === 'number' ? f.score + '%' : 'Score not recorded';
   var count = typeof f.violationCount === 'number' ? String(f.violationCount) : 'Not recorded';
-  return [score, count + ' (' + dlDate(f.lastConfirmed) + ')'];
+  return [score, count + dlUncheckedWords(f) + ' (' + dlDate(f.lastConfirmed) + ')'];
 }
 
 // Tooltip for a folder row that shows "date not known"; null when the row needs none.
@@ -333,7 +349,8 @@ function dlSectionState(section) {
   var f = (section && section.findings) || {}, n = f.latest && f.latest.violationCount;
   if (f.status === 'not-checked') return { count: null, words: 'not yet checked' };
   if (f.status !== 'checked') return { count: null, words: 'latest result not known' };
-  return typeof n === 'number' ? { count: n, words: n + (n === 1 ? ' problem' : ' problems') } : { count: null, words: 'problems not recorded' };
+  return typeof n === 'number' ? { count: n, unchecked: f.latest.uncheckedCount > 0 ? f.latest.uncheckedCount : 0,
+    words: n + (n === 1 ? ' problem' : ' problems') + dlUncheckedWords(f.latest) } : { count: null, words: 'problems not recorded' };
 }
 
 // A folder's sections by layout: [[section, ...], ...]. Two rules may use one layout, each with a section.
@@ -348,6 +365,7 @@ function dlByLayout(sections) {
 
 // A folder's problem count, from its own result: undefined while it is being read. With several layouts it is all of their
 // problems, and says when some of them have no count. A layout used by two rules counts once, as it was last checked.
+// What was not checked is said with it. Each layout has its own number of those, never added up: they may be the same files.
 function dlProblemState(r) {
   if (r === undefined) return { kind: 'counting', count: null, partial: false, words: 'counting…' };
   if (!r || r.state !== 'read') return { kind: 'unknown', count: null, partial: false, words: 'problems not read' };
@@ -358,26 +376,30 @@ function dlProblemState(r) {
   }), known = all.filter(function(x) { return x.count !== null; });
   if (!known.length) return { kind: 'unknown', count: null, partial: false, words: (all[0] || { words: 'not yet checked' }).words };
   var n = known.reduce(function(t, x) { return t + x.count; }, 0), missing = all.length - known.length;
+  var not = known.map(function(x) { return x.unchecked; }).filter(Boolean);
   var words = (n ? n + (n === 1 ? ' problem' : ' problems') : 'no problems') +
+    (not.length ? ', ' + not.join(' and ') + ' not checked' + (all.length > 1 ? ',' : '') : '') +
     (missing ? ' in ' + known.length + ' of ' + all.length + ' layouts; ' + (missing === 1 ? 'the other has' : 'the others have') + ' no count'
       : all.length > 1 ? ' in ' + all.length + ' layouts' : '');
-  return { kind: n ? 'problems' : missing ? 'unknown' : 'none', count: n, partial: missing > 0, words: words };
+  return { kind: n ? 'problems' : missing ? 'unknown' : 'none', count: n, partial: missing > 0, unchecked: not.length > 0, words: words };
 }
 
 // The problems of the folders under one, apart from its own: each folder once. null when there are none under it.
 // `reading`: some layouts' folders are still being read, so more may appear.
 function dlBelowState(below, results, reading) {
   if (!below.length) return null;
-  var n = 0, counting = 0, unknown = 0;
+  var n = 0, counting = 0, unknown = 0, unchecked = 0;
   below.forEach(function(r) {
     var p = dlProblemState(results[r.guid]);
     n += p.count || 0;
+    if (p.unchecked) unchecked++;
     if (p.kind === 'counting') counting++; else if (p.count === null || p.partial) unknown++;
   });
   var out = [];
   if (n) out.push(n + ' in folders inside it'); else if (!counting && !unknown && !reading) out.push('none in folders inside it');
   if (counting || reading) out.push(out.length ? 'still counting' : 'counting the folders inside it…');
   if (unknown) out.push(unknown + (unknown === 1 ? ' folder' : ' folders') + ' inside it with no full count');
+  if (unchecked) out.push(unchecked + (unchecked === 1 ? ' folder' : ' folders') + ' inside it not fully checked');
   return { count: n, counting: !!(counting || reading), unknown: unknown, words: out.join(', ') };
 }
 
@@ -386,6 +408,7 @@ function dlBelowState(below, results, reading) {
 function dlRowProblemsText(own, below) {
   if (!below) return own.words;
   if (own.count === null) return own.words + '; ' + below.words;
+  if (own.unchecked) return own.words + ' here; ' + (below.count ? 'problems: ' : '') + below.words;
   return (own.count === 0 && !own.partial && below.count ? 'none' : own.words) + ' here, ' + below.words;
 }
 
@@ -527,7 +550,8 @@ function dlTotalsParts(t) {
   var parts = [{ key: 'following', filter: 'all', count: t.following, words: n(t.following, 'folder follows it', 'folders follow it') }];
   if (!t.following) return parts;
   if (t.checked) {
-    parts.push({ key: 'conforming', filter: 'conforming', count: t.conforming, words: n(t.conforming, 'conforms', 'conform') });
+    parts.push({ key: 'conforming', filter: 'conforming', count: t.conforming, words: n(t.conforming, 'conforms', 'conform') +
+      (t.conformingPartly ? ' (' + t.conformingPartly + ' not fully checked)' : '') });
     parts.push({ key: 'violations', filter: 'violations', count: t.withViolations,
       words: n(t.violations, 'violation', 'violations') + ' in all, in ' + n(t.withViolations, 'folder', 'folders') });
   } else {
@@ -741,6 +765,7 @@ function _DlLayoutResult({ section, titled, nav, children, earlier }) {
       React.createElement('div', { style: _DL_HDR }, 'Latest conformance'),
       dlVerdictText(latest) ? React.createElement('div', { 'data-dl-verdict': 'conforms' }, _dlNote(dlVerdictText(latest), 'var(--text)'))
         : _dlNote(dlHeadline(latest), 'var(--text)'),
+      dlUncheckedText(latest) && React.createElement('div', { 'data-dl-unchecked': '' }, _dlNote(dlUncheckedText(latest), '#fbbf24')),
       dlByTypeText(latest.byType, latest) && React.createElement('div', { 'data-dl-by-type': '' }, _dlNote(dlByTypeText(latest.byType, latest))),
       latest.rule && !(rule && rule.qualifiedName === latest.rule) && _dlNote('Checked under the rule ' + latest.rule + '.'),
       _dlNote(dlCheckedText(latest)),

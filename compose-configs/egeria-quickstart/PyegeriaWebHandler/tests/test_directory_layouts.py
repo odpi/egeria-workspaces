@@ -459,7 +459,7 @@ def test_detail(platform, api):
     assert d["segments"] == SHARED["segments"]
     assert d["rules"][0]["modeWords"].startswith("Enforced")
     assert d["folders"][0]["via"] == "GovernedBy"
-    assert d["folders"][0]["findings"] == {"status": "not-checked", "score": None, "violationCount": None,
+    assert d["folders"][0]["findings"] == {"status": "not-checked", "score": None, "violationCount": None, "uncheckedCount": None,
                                            "lastConfirmed": None, "earlier": []}
 
 
@@ -652,6 +652,52 @@ def test_a_problem_count_is_shown_only_when_measured(answer, kind, words):
     arg = answer if answer == "undefined" else json.dumps(answer)
     got = run_js(f"dlProblemState({arg})")
     assert (got["kind"], got["words"]) == (kind, words)
+
+
+def partly(*pairs):
+    """A folder's answer with (problems, not checked) for each of its layouts."""
+    got = checked(*(c for c, _ in pairs))
+    for x, (_, u) in zip(got["layouts"], pairs):
+        x["findings"]["latest"]["uncheckedCount"] = u
+    return got
+
+
+@pytest.mark.parametrize("answer, kind, words", [
+    (partly((0, 32)), "none", "no problems, 32 not checked"), (partly((2, 1)), "problems", "2 problems, 1 not checked"),
+    (partly((0, 0)), "none", "no problems"), (partly((0, None)), "none", "no problems"),
+    (partly((0, 32), (0, 5)), "none", "no problems, 32 and 5 not checked, in 2 layouts"),
+    (partly((0, 32), (None, 7)), "unknown", "no problems, 32 not checked, in 1 of 2 layouts; the other has no count")])
+def test_the_list_says_how_much_was_not_checked(answer, kind, words):
+    got = run_js(f"dlProblemState({json.dumps(answer)})")
+    assert (got["kind"], got["words"]) == (kind, words)
+
+
+def test_a_row_with_folders_inside_it_says_what_was_not_checked():
+    def row(own, below):
+        results = json.dumps({"a": below})
+        return run_js(f"dlRowProblemsText(dlProblemState({json.dumps(own)}), dlBelowState([{{guid: 'a'}}], {results}, false))")
+    assert row(partly((0, 32)), checked(3)) == "no problems, 32 not checked here; problems: 3 in folders inside it"
+    assert row(partly((0, 32)), checked(0)) == "no problems, 32 not checked here; none in folders inside it"
+    assert row(checked(0), partly((0, 4))) == "no problems here, none in folders inside it, 1 folder inside it not fully checked"
+    assert row(checked(0), checked(0)) == "no problems here, none in folders inside it"
+
+
+def test_the_folder_page_and_the_layouts_folders_say_it_too():
+    assert run_js("dlUncheckedText({uncheckedCount: 32, layoutModel: 'specification'})") == (
+        "32 files and folders here were not checked: the layout allows them without checking. "
+        "Anything inside such a folder is not counted.")
+    assert run_js("dlUncheckedText({uncheckedCount: 1})").startswith("1 file or folder here was not checked: the layout allows it")
+    assert run_js("dlUncheckedText({uncheckedCount: 0, layoutModel: 'specification'})") is None
+    assert run_js("dlUncheckedText({uncheckedCount: null, layoutModel: 'specification'})") == \
+        "How much of this folder was not checked is not recorded."
+    assert run_js("dlUncheckedText({uncheckedCount: null, layoutModel: 'template'})") is None
+    assert run_js("dlRowFindings({status: 'checked', score: 100, violationCount: 0, uncheckedCount: 32, "
+                  "lastConfirmed: '2026-12-06T20:37:56+00:00'})") == ["100%", "0, 32 not checked (2026-12-06 20:37 UTC)"]
+    t = dlh.folder_totals([{"findings": {"status": "checked", "violationCount": 0, "uncheckedCount": u}} for u in (32, 0, None)])
+    assert (t["conforming"], t["conformingPartly"]) == (3, 1)
+    assert run_js(f"dlTotalsParts({json.dumps(t)})")[1]["words"] == "3 conform (1 not fully checked)"
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert "dlUncheckedText(latest) && React.createElement('div', { 'data-dl-unchecked': '' }" in src
 
 
 def test_only_with_problems_says_what_it_cannot_judge():
