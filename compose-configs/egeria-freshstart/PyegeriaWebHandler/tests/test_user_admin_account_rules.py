@@ -72,7 +72,9 @@ class Egeria:
 
     def account(self, user):
         directory = self.read()
-        entry = directory["users"][user]
+        entry = directory["users"].get(user)
+        if entry is None:
+            return None                                                                  # a 200 with no account
         return {"class": "OpenMetadataUserAccount", "userId": user, **{k: v for k, v in entry.items() if k != "secrets"},
                 **{f: sorted(self.effective(user, entry.get(f), f, directory["namedLists"])) for f in TYPES}}
 
@@ -254,6 +256,48 @@ def test_a_refusal_inside_a_200_is_reported_and_nothing_is_written(portal, metho
     assert "can't be taken away on its own" in answer.json()["detail"]
     assert "read back as [editors, staff]" in answer.json()["detail"]
     assert portal.file.read_text() == before
+
+
+@pytest.mark.parametrize("user, kind", [("person", "EMPLOYEE"), ("robot", "DIGITAL")])
+def test_creating_a_user_never_replaces_an_existing_account(portal, user, kind):
+    directory = yaml.safe_load(portal.file.read_text())
+    directory["secretsCollections"]["userDirectory"]["users"]["robot"] = {"userName": "A Robot", "userAccountType": "DIGITAL"}
+    portal.file.write_text(yaml.dump(directory))
+    before = portal.file.read_text()
+    assert portal.egeria.account(user)["userAccountType"] == kind
+    answer = portal.http.post("/api/admin/egeria-users", json={"userId": user, "clearPassword": "x"})
+    assert answer.status_code == 409 and "already an account" in answer.json()["detail"]
+    assert portal.saved == [] and portal.file.read_text() == before
+
+
+def test_the_portals_own_account_cannot_be_created_over_even_if_egeria_does_not_list_it(portal):
+    answer = portal.http.post("/api/admin/egeria-users", json={"userId": dah.EGERIA_ADMIN_CALLER_ID, "clearPassword": "x"})
+    assert answer.status_code == 409 and portal.saved == []
+
+
+@pytest.mark.parametrize("code", [403, 404, 500])
+def test_a_user_is_not_created_when_egeria_cannot_say_whether_the_id_is_taken(portal, code):
+    portal.get_answer = {"relatedHTTPCode": code, "exceptionErrorMessage": "no answer"}
+    assert portal.http.post("/api/admin/egeria-users", json={"userId": "new", "clearPassword": "x"}).status_code == code
+    assert portal.saved == []
+
+
+def test_the_whole_user_id_is_looked_up(portal):
+    """An ID with characters that mean something in a URL is not cut short to another account's."""
+    assert portal.http.post("/api/admin/egeria-users", json={"userId": "person?x", "clearPassword": "x"}).status_code == 200
+    assert portal.saved[0]["userAccount"]["userId"] == "person?x"
+
+
+@pytest.mark.parametrize("method, path, body", [
+    ("DELETE", "", None), ("POST", "/disable", None), ("POST", "/reset-password", {"clearPassword": "x"})])
+def test_an_id_with_url_characters_never_reaches_another_account(portal, monkeypatch, method, path, body):
+    """person%3Fx is the ID "person?x", not a query on person."""
+    asked = []
+    real = dah._check_egeria_answer
+    monkeypatch.setattr(dah, "_check_egeria_answer", lambda r, what: asked.append(r.request.url.path) or real(r, what))
+    portal.http.request(method, "/api/admin/egeria-users/person%3Fx" + path, json=body)
+    assert asked and all(p.endswith("/user-accounts/person?x") for p in asked)
+    assert portal.saved == []
 
 
 def test_a_refused_new_user_is_not_added_to_the_list(portal):
