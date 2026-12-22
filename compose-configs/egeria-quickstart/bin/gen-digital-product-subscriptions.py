@@ -112,6 +112,16 @@ def read_products(root: str) -> dict:
     return products
 
 
+# Dr.Egeria reads a ## heading that starts with one of these words as a command.
+COMMAND_VERBS = ("Create Update Delete Link Attach Add Unlink Detach Remove Display Run View Search Find Provenance Validate "
+                 "Process Classify Reclassify Declassify Cancel Initiate Setup Clear Set Import Publish Count Report").lower().split()
+
+
+def section_heading(name):
+    """A product's section heading: its name, reworded where Dr.Egeria would read the name as a command."""
+    return f"The {name} product" if name.split()[0].lower() in COMMAND_VERBS else name
+
+
 def block(command: str, attributes: list[tuple[str, object]]) -> str:
     lines = ["___", "", f"## {command}", ""]
     for name, value in attributes:
@@ -263,7 +273,7 @@ products' owner in each subscription.
             schema = subs[0]["product_schema"]
             personal = group in PERSONAL_GROUPS or bool(PERSONAL_WORDS.search(product["display"]))
             license_qn = LICENSES["personal" if personal else "internal"]
-            out.append(f"\n## {product['display']}\n")
+            out.append(f"\n## {section_heading(product['display'])}\n")
             out.append(f"{len(subs)} subscriber(s): " + ", ".join(
                 f"{r['subscriber_name']} ({r['estate']}, {KINDS[r['kind']]['name'].lower()})" for r in subs) + ".\n")
             out.append(block("Link Assignment Scope", [
