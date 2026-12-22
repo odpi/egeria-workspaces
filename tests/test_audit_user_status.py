@@ -43,7 +43,7 @@ def _capture(audit, monkeypatch):
 
     async def request(method, url, payload=None, *args, **kwargs):
         if method == "GET":
-            return _Answer({"userAccount": dict(ACCOUNT)})
+            return _Answer({"userAccount": {**ACCOUNT, "userId": url.rsplit("/", 1)[1]}})
         sent.append((method, url, json.loads(payload)))
         return _Answer({})
 

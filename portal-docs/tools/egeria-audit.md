@@ -32,7 +32,7 @@ Lists the Egeria user accounts on the selected platform. Supports:
 - Free-text search across username and display name
 - Filter by account status (Available, Disabled, Locked, Credentials Expired) and account type (Employee, Contractor, External, Digital)
 - Click a user row to open a detail panel
-- **Change account status** — requires an admin-level Egeria account; a non-admin attempt returns a clear permission error rather than a silent failure
+- **Change account status** — requires an admin-level Egeria account; a non-admin attempt returns a clear permission error rather than a silent failure. Setting **Credentials expired** on a digital account shows a warning first: a server or connector that signs in with it can't choose a new password, so Egeria refuses it. The Portal's own account can only be set to Available
 
 ---
 
