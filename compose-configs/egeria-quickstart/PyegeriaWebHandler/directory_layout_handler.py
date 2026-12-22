@@ -358,8 +358,9 @@ def folder_totals(folders: list) -> dict:
     """Across the folders following a layout: how many follow it, were checked, conform (latest check found no
     violation), have violations, and the violations in all; and those not checked yet, not read, or whose results
     were read but couldn't be placed (no dated report, or a result that doesn't say its layout), so no folder is
-    counted as conforming because nothing was known about it. `lastCheck` is the latest check of any of them."""
-    t = {"following": len(folders), "checked": 0, "conforming": 0, "withViolations": 0, "violations": 0,
+    counted as conforming because nothing was known about it. `conformingPartly`: those of the conforming ones where the
+    check found files or folders that the layout allows without checking. `lastCheck` is the latest check of any of them."""
+    t = {"following": len(folders), "checked": 0, "conforming": 0, "conformingPartly": 0, "withViolations": 0, "violations": 0,
          "notChecked": 0, "notRead": 0, "notPlaced": 0, "violationsNotRecorded": 0, "lastCheck": None,
          "lastCheckLabel": LAST_CHECK_LABEL}
     latest = None
@@ -373,6 +374,8 @@ def folder_totals(folders: list) -> dict:
                 t["violationsNotRecorded"] += 1
             elif n == 0:
                 t["conforming"] += 1
+                if (fi.get("uncheckedCount") or 0) > 0:
+                    t["conformingPartly"] += 1
             else:
                 t["withViolations"] += 1
                 t["violations"] += n
@@ -1177,6 +1180,7 @@ async def get_directory_layout(guid: str, request: Request, response: Response, 
             earlier = [{"date": h["date"], "violationCount": h.get("violationCount")} for h in f.get("history") or []]
             return {**shown, "findings": {"status": f["status"], "score": latest.get("score"),
                                            "violationCount": latest.get("violationCount"),
+                                           "uncheckedCount": latest.get("uncheckedCount"),
                                            "lastConfirmed": latest.get("lastConfirmed"), "earlier": earlier}}
 
         async def details(rule):
