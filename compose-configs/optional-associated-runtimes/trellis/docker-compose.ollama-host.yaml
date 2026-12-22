@@ -1,10 +1,8 @@
 # Overlay for HOST-NATIVE Ollama: inference runs on the box itself (Metal on a
 # Mac, or a native CUDA/ROCm install on Linux) and the trellis containers reach
 # it via host.docker.internal. Use this INSTEAD of ../ollama/docker-compose.yaml
-# and the ollama-container/-rocm/-nvidia overlays. This is the shape the plan's
-# dev profile uses on the Mac, and the first-try shape on trevor (2026-09-04):
-# Docker Desktop for Linux cannot see the GPU, but a native Ollama can, and the
-# existing demo stack under Docker Desktop stays untouched.
+# and the ollama-container/-rocm/-nvidia overlays.
+# It also suits Docker Desktop for Linux, whose containers can't see the graphics card.
 #
 # Host Ollama must listen on all interfaces (OLLAMA_HOST=0.0.0.0:11434) or at
 # least on the Docker bridge; the default 127.0.0.1 is unreachable from a container.

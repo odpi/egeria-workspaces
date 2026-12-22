@@ -22,7 +22,7 @@ securityContext:
   fsGroup: 1000
 
 image:
-  repository: ""           # for example localhost:5001/trellis/resource-explorer (build: trellis repo, docker/Dockerfile.resource-explorer)
+  repository: ""           # for example ghcr.io/odpi/trellis-resource-explorer, with tag "6.4.0"; or your own build of docker/Dockerfile.resource-explorer in the Trellis repository
   tag: ""
   digest: ""               # required in production
   pullPolicy: IfNotPresent

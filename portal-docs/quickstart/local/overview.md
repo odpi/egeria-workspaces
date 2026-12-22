@@ -116,7 +116,7 @@ This stops the running stack, removes locally-built images, runs `git pull`, the
 ./quick-start-local --demo             # Enable demo mode (auth, HTTPS, SSL certs)
 ./quick-start-local --refresh-platform # Force pull of latest Egeria base image
 ./quick-start-local --no-build         # Start the images already here (default: a cached build of each, every run)
-./quick-start-local --pyegeria-version 6.1.20  # Pin pyegeria (default: latest from PyPI every run); `latest` clears
+./quick-start-local --pyegeria-version 6.3.15  # Pin pyegeria (default: latest from PyPI every run); `latest` clears
 ./quick-start-local --no-refresh-pyegeria      # Keep the pyegeria already in the images (e.g. offline)
 ./quick-start-local --help
 ```
