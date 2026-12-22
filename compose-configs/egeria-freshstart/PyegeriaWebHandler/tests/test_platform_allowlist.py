@@ -418,3 +418,24 @@ def test_percent_encoded_url_key_is_still_gated(app_client, no_outbound):
     r = app_client.get(f"/api/operations/platforms?%75rl={FOREIGN}")
     assert r.status_code == 400
     assert no_outbound == []
+
+
+@pytest.mark.parametrize("extra", ["?", "?x=1", "/some/path?x=", "#", "/some/path#x", "/a\tb", "/a\nb", "/a b", "/\x00"])
+def test_a_platform_url_is_a_base_address_only(extra):
+    """The Portal appends Egeria's paths to this URL, so nothing in it may swallow them."""
+    for kwargs in ({}, {"has_caller_password": True}):
+        with pytest.raises(PlatformRefused) as e:
+            resolve_platform(HOME + extra, **kwargs)
+        assert e.value.status_code == 400
+
+
+@pytest.mark.parametrize("extra", ["", "/", "/egeria"])
+def test_a_platform_url_may_carry_a_proxy_prefix(extra):
+    assert resolve_platform(HOME + extra) == HOME + extra
+
+
+def test_the_token_route_takes_a_base_address_only(app_client, fake_mint):
+    r = app_client.post("/api/egeria-token", json={"url": HOME + "/any/path?x=", "user_id": "peterprofile",
+                                                   "password": "own"})
+    assert r.status_code == 400, r.text
+    assert "Invalid platform URL" in r.text
