@@ -1774,6 +1774,63 @@ def test_the_tree_rows_the_page_draws():
     assert rows[1]["tokens"] == "1: n"
 
 
+def _node(name, *children, kinds=("allowed",)):
+    return {"namePattern": name, "kinds": list(kinds), "tokens": [], "contentFields": [], "children": list(children), "repeat": False}
+
+
+def _hidden():
+    return [_node(n, kinds=("unchecked",)) for n in ("node_modules", "venv", "{hidden:[^/]*\\.log}")]
+
+
+def test_the_layout_table_folds_what_it_already_showed():
+    """The same names under every level (hidden files, build output, a folder with the same contents) are one row each."""
+    def attempt(name):
+        return _node(name, _node("deck.inp"), _node("solve.log"), *_hidden())
+    tree = {"children": [_node("run_a", attempt("first"), *_hidden()), _node("run_b", attempt("second"), _node("own.txt"))]}
+
+    def drawn(flipped="{}"):
+        return run_js(f"dlSpecTreeRows({json.dumps(tree)}, {flipped}).map(function(r) {{ "
+                      "return [r.depth, r.name, dlSpecFoldText(r.fold), r.id]; })")
+    rows = drawn()
+    assert [r[:3] for r in rows] == [
+        [0, "run_a", ""], [1, "first", ""], [2, "deck.inp", ""], [2, "solve.log", ""],
+        [2, "", "3 names allowed here and not checked"], [1, "", "3 names allowed here and not checked"],
+        [0, "run_b", ""], [1, "second", "(the same contents as first above)"], [1, "own.txt", ""]]
+    assert len({r[3] for r in rows}) == len(rows)
+    # Each fold opens to exactly what it stands for, and an open folder closes.
+    second = next(r[3] for r in rows if r[1] == "second")
+    opened = drawn(json.dumps({second: True}))
+    at = [r[1] for r in opened].index("second")
+    assert [r[1] for r in opened[at + 1:at + 4]] == ["deck.inp", "solve.log", ""]
+    quiet = opened[at + 3][3]
+    assert [r[1] for r in drawn(json.dumps({second: True, quiet: True}))[at + 4:at + 7]] == [
+        "node_modules", "venv", "{hidden:[^/]*\\.log}"]
+    closed = drawn(json.dumps({rows[0][3]: True}))
+    assert closed[0][:3] == [0, "run_a", "(9 rows folded)"] and closed[1][1] == "run_b"
+
+
+def test_a_folder_that_only_looks_alike_is_not_folded():
+    tree = {"children": [_node("a", _node("x"), _node("y")), _node("b", _node("x"), _node("y", kinds=("required",))),
+                         _node("c", _node("x")), _node("d", _node("x"), _node("cache", kinds=("unchecked",)))]}
+    rows = run_js(f"dlSpecTreeRows({json.dumps(tree)})")
+    assert [r["name"] for r in rows] == ["a", "x", "y", "b", "x", "y", "c", "x", "d", "x", "cache"]
+
+
+def test_a_translated_description_is_read_not_dumped():
+    text = ("Translated from layout profile cae-sweep 0.3.0. Not carried: RQ-one (gap 5: a check Egeria's layouts do not have); "
+            "hide rule R-x (gap 10: files the profile hides, which Egeria may report); RQ-two (a; b) (gap 5: a check Egeria's layouts do not have).")
+    assert run_js(f"dlDescription({json.dumps(text)})") == {
+        "text": "Translated from layout profile cae-sweep 0.3.0.", "more": None, "left": [
+            {"why": "a check Egeria's layouts do not have", "items": ["RQ-one", "RQ-two (a; b)"]},
+            {"why": "files the profile hides, which Egeria may report", "items": ["hide rule R-x"]}]}
+    # Text of another form keeps every word.
+    assert run_js("dlDescription('Runs of the press.')") == {"text": "Runs of the press.", "more": None, "left": []}
+    for other in (text[:-1] + " and more words. " + "z" * 200, "word " * 100):
+        got = run_js(f"dlDescription({json.dumps(other)})")
+        assert got["left"] == [] and got["more"] == other.strip() and got["text"].endswith("…")
+    assert run_js("dlDescription(null)")["text"] == ""
+
+
 def test_the_page_has_a_specifications_tab_and_shows_each_rule_id():
     src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
     assert "tabButton('specifications', 'Specifications')" in src

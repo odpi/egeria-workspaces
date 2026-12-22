@@ -100,18 +100,81 @@ function dlModelText(section) {
   return 'Directory layout (the older model)';
 }
 
-// A specification's tree as rows to draw: {depth, name, kinds, repeat, tokens, contentFields}, top folder first.
-function dlSpecTreeRows(tree) {
-  var out = [];
-  (function walk(node, depth) {
-    (node.children || []).forEach(function(k) {
-      out.push({ depth: depth, name: k.namePattern, kinds: (k.kinds || []).join(' + ') || 'placed', repeat: !!k.repeat,
-        tokens: (k.tokens || []).map(function(t) { return t.position + ': ' + t.name; }).join(', '),
-        contentFields: (k.contentFields || []).length });
-      walk(k, depth + 1);
+// A specification's tree as rows to draw, top folder first: {id, depth, name, kinds, repeat, tokens, contentFields, fold}.
+// What says nothing new is folded: a folder whose contents were already shown under another one, and the names a folder
+// allows without checking, when there are several. `fold` is null, or {open, kind: 'folder' | 'same' | 'unchecked', count
+// (the rows it stands for), as (the folder with the same contents)}. `flipped` is {row id: true} for each fold the reader
+// changed from how it starts.
+function dlSpecTreeRows(tree, flipped) {
+  var out = [], ids = {}, next = 0, shown = {};
+  function sign(node) {                                     // equal numbers: the same contents, to any depth
+    if (node._in === undefined) {
+      node._rows = 0;
+      var key = JSON.stringify((node.children || []).map(function(k) {
+        sign(k); node._rows += 1 + k._rows;
+        return [k.namePattern, k.kinds, !!k.repeat, k.tokens, k.contentFields, k._in];
+      }));
+      node._in = ids[key] || (ids[key] = ++next);
+    }
+    return node._in;
+  }
+  function isOpen(id, start) { return (flipped || {})[id] ? !start : start; }
+  function row(k, id, depth, fold) {
+    out.push({ id: id, depth: depth, name: k.namePattern, kinds: (k.kinds || []).join(' + ') || 'placed', repeat: !!k.repeat,
+      tokens: (k.tokens || []).map(function(t) { return t.position + ': ' + t.name; }).join(', '),
+      contentFields: (k.contentFields || []).length, fold: fold });
+  }
+  function walk(node, above, depth) {
+    var kids = node.children || [];
+    var quiet = kids.filter(function(k) { return (k.kinds || []).join() === 'unchecked' && !(k.children || []).length && !k.repeat; });
+    if (quiet.length < 2) quiet = [];
+    kids.forEach(function(k, i) {
+      if (quiet.indexOf(k) >= 0) return;
+      var id = above + '/' + i, fold = null;
+      if ((k.children || []).length) {
+        var as = k._rows > 1 ? shown[k._in] : undefined;
+        if (as === undefined) shown[k._in] = k.namePattern;
+        fold = { open: isOpen(id, as === undefined), kind: as === undefined ? 'folder' : 'same', count: k._rows, as: as };
+      }
+      row(k, id, depth, fold);
+      if (fold && fold.open) walk(k, id, depth + 1);
     });
-  })(tree || {}, 0);
+    if (quiet.length) {
+      var qid = above + '/unchecked', open = isOpen(qid, false);
+      out.push({ id: qid, depth: depth, name: '', kinds: 'unchecked', repeat: false, tokens: '', contentFields: 0,
+        fold: { open: open, kind: 'unchecked', count: quiet.length } });
+      if (open) quiet.forEach(function(k, i) { row(k, qid + '/' + i, depth + 1, null); });
+    }
+  }
+  sign(tree || {});
+  walk(tree || {}, '', 0);
   return out;
+}
+
+// What a closed fold says it stands for.
+function dlSpecFoldText(fold) {
+  if (!fold) return '';
+  if (fold.kind === 'unchecked') return fold.count + ' names allowed here and not checked';
+  if (fold.kind === 'same') return '(the same contents as ' + fold.as + ' above)';
+  return fold.open ? '' : '(' + fold.count + (fold.count === 1 ? ' row' : ' rows') + ' folded)';
+}
+
+// A layout's description to read: {text, more, left}. pyegeria writes what it could not carry from a layout profile as one
+// sentence, "Not carried: <item> (gap <n>: <why>); …": `left` is that as [{why, items}], each reason once, without the gap
+// numbers. Any other long description is cut, with all of it in `more`. Nothing is dropped: text of another form stays.
+function dlDescription(description) {
+  var all = String(description || '').trim(), at = all.indexOf(' Not carried: ');
+  if (at > 0) {
+    var rest = all.slice(at + 14), re = /(.+?) \(gap (\d+): (.+?)\)(; |\.$)/g, by = {}, left = [], read = 0, m;
+    while ((m = re.exec(rest)) && m.index === read) {
+      read = re.lastIndex;
+      if (!by[m[3]]) left.push(by[m[3]] = { why: m[3], items: [] });
+      by[m[3]].items.push(m[1]);
+    }
+    if (read === rest.length) return { text: all.slice(0, at), more: null, left: left };
+  }
+  if (all.length <= 280) return { text: all, more: null, left: [] };
+  return { text: all.slice(0, 240).replace(/\s+\S*$/, '') + '…', more: all, left: [] };
 }
 
 // A layout's row in the Specifications list: its versions, oldest first.
@@ -724,6 +787,24 @@ function _DlCopyLink({ folderGuid }) {
 
 function _dlPre(text) { return React.createElement('pre', { style: { fontSize: 11, whiteSpace: 'pre-wrap' } }, text); }
 
+// A layout's or a version's description (dlDescription), with the long part folded.
+function _dlDescribed(description, color) {
+  var d = dlDescription(description);
+  if (!d.text) return null;
+  var count = d.left.reduce(function(n, g) { return n + g.items.length; }, 0);
+  var summary = { style: { fontSize: 12, cursor: 'pointer' } };
+  return React.createElement('div', { 'data-dl-description': '' }, _dlNote(d.text, color),
+    count > 0 && React.createElement('details', { 'data-dl-left-out': count },
+      React.createElement('summary', summary, 'What the profile has and this layout leaves out (' + count + ')'),
+      d.left.map(function(g) {
+        return React.createElement('div', { key: g.why, style: { fontSize: 12, margin: '6px 0 0 14px' } },
+          React.createElement('div', { style: { color: 'var(--dim)' } }, g.why.charAt(0).toUpperCase() + g.why.slice(1) + ':'),
+          React.createElement('ul', { style: { margin: '2px 0 0 16px', padding: 0 } },
+            g.items.map(function(x, i) { return React.createElement('li', { key: i }, x); })));
+      })),
+    d.more && React.createElement('details', null, React.createElement('summary', summary, 'All of the description'), _dlNote(d.more, color)));
+}
+
 // Results against layouts the folder no longer has.
 function _dlEarlierLayouts(list) {
   return React.createElement('div', null, _dlNote('Results against layouts this folder no longer follows'),
@@ -906,7 +987,7 @@ function _DlLayoutDetail({ guid, creds, attempt, onNavigate, resolveNav, onOpenF
       React.createElement('button', { 'data-dl-refresh': '', title: 'Read this layout again', style: Object.assign({ marginLeft: 8 }, _DL_BTN),
         onClick: function() { setRefreshed(refreshed + 1); } }, '↻')),
     dlRememberedText(d) && _dlNote('Rules and folders ' + dlRememberedText(d) + '. ↻ reads them again.'),
-    st.description && _dlNote(st.description, 'var(--text)'),
+    _dlDescribed(st.description, 'var(--text)'),
     // Summary first: how the layout is doing, across all folders, before its structure and rule. Egeria keeps no
     // record of a rule's own runs, so the latest check is a folder's.
     _dlNote(dlLastCheckText(d.folderTotals), 'var(--text)'),
@@ -1002,15 +1083,17 @@ function _dlListRow(guid, selected, onClick, title, lines, tree) {
 function _DlSpecVersion({ guid, creds, attempt, nav, onOpenFolder }) {
   var s = _useDlJson('/api/tech-catalog/layout-specifications/' + encodeURIComponent(guid), creds, attempt);
   var _g = React.useState(false), graph = _g[0], setGraph = _g[1];
+  var _f = React.useState({}), flipped = _f[0], setFlipped = _f[1];
   if (s.loading) return _dlNote('Loading…');
   if (s.error) return _dlNote('Couldn’t read this version: ' + s.error, '#f87171');
   var d = s.data;
   if (d.state !== 'read') return _dlNote(d.words, '#fbbf24');
-  var rows = dlSpecTreeRows(d.tree);
+  var rows = dlSpecTreeRows(d.tree, flipped);
+  function flip(id) { setFlipped(function(m) { var n = Object.assign({}, m); if (n[id]) delete n[id]; else n[id] = true; return n; }); }
   return React.createElement('div', { 'data-dl-spec-version': d.version || '', style: { minWidth: 280, flex: '1 1 0', overflowWrap: 'anywhere' } },
     React.createElement('div', { style: { fontSize: 14, fontWeight: 700, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
       'Version ' + (d.version || 'not recorded'), _dlViewButton({ guid: d.guid, typeName: 'DataFolderLayoutSpecification', displayName: d.displayName }, nav)),
-    d.description && _dlNote(d.description),
+    _dlDescribed(d.description),
     React.createElement('div', { style: _DL_HDR }, 'Standard'),
     d.rules.length === 0 ? _dlNote('No layout-standard rule is bound to this version, so no folder is checked against it.', '#fbbf24')
       : d.rules.map(function(r) {
@@ -1022,9 +1105,14 @@ function _DlSpecVersion({ guid, creds, attempt, nav, onOpenFolder }) {
     React.createElement('div', { style: _DL_HDR }, 'Layout'),
     d.mermaidGraph && React.createElement('button', { onClick: function() { setGraph(!graph); }, style: _DL_BTN }, graph ? 'Show the tree' : 'Show the graph'),
     graph ? React.createElement(MermaidDiagram, { code: d.mermaidGraph, label: 'Folder layout specification ' + (d.version || '') })
-      : rows.length ? _dlTable(['Name pattern', 'Rule', 'Tokens'], ['50%', '22%', '28%'], rows.map(function(r, i) {
-          return { key: i, cells: [React.createElement('span', { title: dlPatternMeaning(r.name), style: { paddingLeft: r.depth * 16 } },
-            React.createElement('code', null, r.name), r.repeat ? ' (shown above)' : ''), r.kinds,
+      : rows.length ? _dlTable(['Name pattern', 'Rule', 'Tokens'], ['50%', '22%', '28%'], rows.map(function(r) {
+          var words = dlSpecFoldText(r.fold);
+          return { key: r.id, cells: [React.createElement('div', { title: r.name ? dlPatternMeaning(r.name) : undefined, style: { paddingLeft: r.depth * 16 } },
+            r.fold && React.createElement('button', { 'data-dl-spec-fold': r.fold.kind, 'aria-expanded': r.fold.open,
+              'aria-label': (r.fold.open ? 'Close ' : 'Open ') + (r.name || words), onClick: function() { flip(r.id); },
+              style: { border: 'none', background: 'transparent', color: 'inherit', padding: '0 6px 0 0', cursor: 'pointer', font: 'inherit' } }, r.fold.open ? '▾' : '▸'),
+            r.name && React.createElement('code', null, r.name), r.repeat ? ' (shown above)' : '',
+            words && React.createElement('span', { style: { color: 'var(--dim)' } }, (r.name ? ' ' : '') + words)), r.kinds,
             r.tokens + (r.contentFields ? (r.tokens ? ' · ' : '') + r.contentFields + ' content fields' : '')] };
         }))
       : _dlNote('This specification places nothing.'));
