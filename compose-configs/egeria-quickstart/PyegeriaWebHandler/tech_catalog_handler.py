@@ -616,8 +616,8 @@ async def get_egeria_bearer_token(request: Request):
     names that platform. The body is read only as application/json (415 otherwise), so a cross-site
     text/plain "simple" POST cannot reach here."""
     from egeria_auth import (_token_expired as egeria_auth_token_expired, bind_token_platform,
-                             default_platform_url, demo_persona_refusal, is_caller_password, named_user_refusal, normalize_platform_url,
-                             remember_token, resolve_platform, reusable_token, service_user, token_reuse_key,
+                             default_platform_url, demo_persona_refusal, forget_token, is_caller_password, named_user_refusal, normalize_platform_url,
+                             platform_accepts_token, remember_token, resolve_platform, reusable_token, service_user, token_reuse_key,
                              token_reuse_lock)
     ctype = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
     if ctype != "application/json":
@@ -684,9 +684,15 @@ async def get_egeria_bearer_token(request: Request):
         # call. `renew: true` (sent by every page's 401 refresher) always mints. The platform gate has
         # already run above, so no lookup happens before it (R4).
         reuse_key = token_reuse_key(url, server, user_id, user_pwd) if caller_pwd is not None else None
+        reuse = bool(reuse_key) and body.get("renew") is not True
+        # A restarted platform refuses the tokens it issued before, so ask it before handing one back. Outside
+        # the lock: a platform that is slow to answer must not make page loads wait for each other.
+        stored = reusable_token(reuse_key) if reuse else None
+        if stored and not await platform_accepts_token(url, stored):
+            forget_token(reuse_key, stored)
         lock = token_reuse_lock(reuse_key) if reuse_key else contextlib.nullcontext()
         async with lock:
-            token = reusable_token(reuse_key) if reuse_key and body.get("renew") is not True else None
+            token = reusable_token(reuse_key) if reuse else None
             if token is None:
                 from pyegeria import AssetMaker
                 mgr = AssetMaker(view_server=server, platform_url=url, user_id=user_id, user_pwd=user_pwd)
