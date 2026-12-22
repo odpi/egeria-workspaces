@@ -15,7 +15,7 @@ This plan outlines the steps to build a complete end-to-end demonstration scenar
 
 We will write a generation script to produce historical and current sales pipeline records.
 
-#### [NEW] [generate_synthetic_sales_data.py](file:///Users/dwolfson/localGit/egeria-v6/egeria-workspaces-fs/coco-workbooks/5.%20sales-forecast-consolidation/sales_forecast_consolidation_setup/generate_synthetic_sales_data.py)
+#### [NEW] [generate_synthetic_sales_data.py](sales_forecast_consolidation_setup/generate_synthetic_sales_data.py)
 *   **Purpose:** Generate synthetic records containing rich sales pipeline attributes and populate PostgreSQL/CSVs.
 *   **Time Span:** 3 years (July 2023 to June 2026).
 *   **Growth & Trends:** Seasonality (Q4 spikes) and a steady 12% year-over-year compound growth in revenue values.
@@ -46,7 +46,7 @@ We will create a structured set of notebooks inside the workspaces directory to 
 
 We will write a Dr. Egeria plan for the semantic and organizational structures.
 
-#### [NEW] [sales_forecast_governance_plan.md](file:///Users/dwolfson/localGit/egeria-v6/egeria-advisor/sample-data/sales_forecast_governance_plan.md)
+#### [NEW] [sales_forecast_governance_plan.md](sales_forecast_governance_plan.md)
 *   **Purpose:** A markdown plan executed by Dr. Egeria defining:
     1.  **Organizational Setup:**
         *   Create `Person` profiles (e.g. Tom Tally, Harry Hopeful).
