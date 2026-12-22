@@ -18,7 +18,6 @@ files belong to their publishers. Check the publisher's page for the current ver
 | `Conversion_Factors_2020_*.xlsx`, `UK Conversion_Factors_2020_*.xlsx`, `UK ghg-conversion-factors-2023-*.xlsx` | [UK Government: conversion factors for company reporting](https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting) |
 | `JRC-CoM-EF-CoMW-EF-2017.pdf` | [European Commission, Joint Research Centre: Covenant of Mayors emission factors](https://data.jrc.ec.europa.eu/collection/id-0083) |
 | `raw emission factor data.csv` | [European Environment Agency: EMEP/EEA guidebook](https://www.eea.europa.eu/en/analysis/publications/emep-eea-guidebook-2023) |
-| `EPA GHG emission_Factors_for_Cross_Sector_Tools_V2.0_0(1).xlsx` | [GHG Protocol](https://ghgprotocol.org/calculation-tools-and-guidance), in spite of its name |
 
 ## Guidance to get from the publisher
 
@@ -28,6 +27,7 @@ These used to be in this folder. Get them from their publishers:
 |---|---|
 | Corporate Value Chain (Scope 3) Accounting and Reporting Standard, with its amendment on required greenhouse gases | [GHG Protocol](https://ghgprotocol.org/corporate-value-chain-scope-3-standard) |
 | Technical Guidance for Calculating Scope 3 Emissions | [GHG Protocol](https://ghgprotocol.org/scope-3-calculation-guidance-2) |
+| Emission Factors for Cross-Sector Tools, version 2.0 (the spreadsheet that was here with "EPA" in its name) | [GHG Protocol](https://ghgprotocol.org/calculation-tools-and-guidance) |
 | Scope 3 Greenhouse Gas Emissions Calculation: Guidance for the Pharmaceutical Industry | [Pharmaceutical Supply Chain Initiative](https://pscinitiative.org/) |
 | Scope 3 Greenhouse Gas (GHG) Emissions Dataset Methodology | [S&P Global Sustainable1](https://www.spglobal.com/sustainable1/en/) |
 | National Clinical Coding Standards ICD-10, 5th edition (2023) | [NHS England](https://classbrowser.nhs.uk/) |

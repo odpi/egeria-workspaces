@@ -96,7 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Chart definitions are checked before the Portal draws them** ([#957](https://github.com/odpi/egeria-workspaces/pull/957)), and diagrams are drawn in Mermaid's strict mode ([#929](https://github.com/odpi/egeria-workspaces/pull/929), [#930](https://github.com/odpi/egeria-workspaces/pull/930)).
 
 ### Removed
-- **Seven sustainability documents that belong to other publishers** (S&P Global, the GHG Protocol, the Pharmaceutical Supply Chain Initiative, NHS England and CCaLC). The README in `exchange-quickstart/loading-bay/Sustainability Files` links to each one and says who published the files that remain.
+- **Eight sustainability documents that belong to other publishers** (S&P Global, the GHG Protocol, the Pharmaceutical Supply Chain Initiative, NHS England and CCaLC). The README in `exchange-quickstart/loading-bay/Sustainability Files` links to each one and says who published the files that remain.
 - **The Airflow 2 compose file** in `optional-associated-runtimes/airflow-marquez/`. The Airflow 3 runtime replaced it.
 
 ## [6.3] - 2026-11-19
