@@ -396,3 +396,21 @@ def test_percent_encoded_url_key_is_still_gated(app_client, no_outbound):
     r = app_client.get(f"/api/local-dashboards?%75rl={FOREIGN}")
     assert r.status_code == 400
     assert no_outbound == []
+
+
+@pytest.mark.parametrize("extra", ["?", "?x=1", "/some/path?x=", "#", "/some/path#x", "/a\tb", "/a\nb", "/a b", "/\x00"])
+def test_a_platform_url_is_a_base_address_only(monkeypatch, extra):
+    """The Portal appends Egeria's paths to this URL, so nothing in it may swallow them."""
+    monkeypatch.setenv("EGERIA_PLATFORM_URL", "https://egeria-main:9443")
+    import egeria_auth
+    for kwargs in ({}, {"has_caller_password": True}):
+        with pytest.raises(egeria_auth.PlatformRefused) as e:
+            egeria_auth.resolve_platform("https://egeria-main:9443" + extra, **kwargs)
+        assert e.value.status_code == 400
+
+
+@pytest.mark.parametrize("url", ["https://egeria-main:9443", "https://egeria-main:9443/", "https://egeria-main:9443/egeria"])
+def test_a_platform_url_may_carry_a_proxy_prefix(monkeypatch, url):
+    monkeypatch.setenv("EGERIA_PLATFORM_URL", "https://egeria-main:9443")
+    import egeria_auth
+    assert egeria_auth.resolve_platform(url) == url

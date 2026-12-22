@@ -134,6 +134,10 @@ jobs:
       run: |
         pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_admin_digital_accounts.py
 
+    - name: The Portal reuses a sign-in token only while Egeria accepts it
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_po40_token_reuse.py
+
     - name: The Audit page's account status change sends Egeria a complete request (both stacks)
       run: |
         pytest tests/test_audit_user_status.py
