@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Resource Locator's Popular tile is ranked by real use**, from the usage readings that Egeria keeps, on quickstart ([#935](https://github.com/odpi/egeria-workspaces/pull/935)) and freshstart ([#944](https://github.com/odpi/egeria-workspaces/pull/944)). A resource with no readings says "not measured", never 0.
 - **Two new Coco workbooks**: *7. layout-semantics*, on what the shape of a folder tree tells you, and *8. manufacturing*, where a compaction sweep follows its campaign's layout ([#975](https://github.com/odpi/egeria-workspaces/pull/975)).
 - **Optional runtimes for DataHub** ([#978](https://github.com/odpi/egeria-workspaces/pull/978)) **and NATS with JetStream** ([#977](https://github.com/odpi/egeria-workspaces/pull/977)), for evaluating them beside Egeria. Neither is connected to Egeria.
-- **Security groups for Resource Explorer** in the quickstart user directory: `ResourceExplorerAdmins` and `ResourceExplorerCurators` ([#1011](https://github.com/odpi/egeria-workspaces/pull/1011)).
+- **Security groups for Resource Explorer** in the quickstart user directory: `ResourceExplorerAdmins` and `ResourceExplorerCurators` ([#1011](https://github.com/odpi/egeria-workspaces/pull/1011)). The freshstart directory has them too, with no members.
 
 ### Changed
 - **Freshstart Admin's Reset Pw** asks for confirmation on a digital account, and isn't offered for the account the Portal itself uses, whose password is changed from the sign-in page's **Set new password** (the README has the steps). **Create user** refuses a user ID that already has an account. The **Audit** page's Users tab, in quickstart and freshstart, warns in the same way before it sets **Credentials expired** on a digital account.
@@ -100,7 +100,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Chart definitions are checked before the Portal draws them** ([#957](https://github.com/odpi/egeria-workspaces/pull/957)), and diagrams are drawn in Mermaid's strict mode ([#929](https://github.com/odpi/egeria-workspaces/pull/929), [#930](https://github.com/odpi/egeria-workspaces/pull/930)).
 
 ### Removed
-- **Seven sustainability documents that belong to other publishers** (S&P Global, the GHG Protocol, the Pharmaceutical Supply Chain Initiative, NHS England and CCaLC). The README in `exchange-quickstart/loading-bay/Sustainability Files` links to each one and says who published the files that remain.
+- **Eight sustainability documents that belong to other publishers** (S&P Global, the GHG Protocol, the Pharmaceutical Supply Chain Initiative, NHS England and CCaLC). The README in `exchange-quickstart/loading-bay/Sustainability Files` links to each one and says who published the files that remain.
 - **The Airflow 2 compose file** in `optional-associated-runtimes/airflow-marquez/`. The Airflow 3 runtime replaced it.
 
 ## [6.3] - 2026-11-19
