@@ -14,13 +14,14 @@
 #
 # Access:
 # - MinIO Console: http://localhost:${MINIO_HOST_PORT_CONSOLE:-8201} (MINIO_ROOT_USER/MINIO_ROOT_PASSWORD; .env optional, defaults below)
-# - Spark Master UI: http://localhost:8080
-# - Spark Worker UI: http://localhost:8081
+# - Spark Master UI: http://localhost:${SPARK_MASTER_UI_HOST_PORT:-8080}
+# - Spark Worker UI: http://localhost:${SPARK_WORKER_UI_HOST_PORT:-8081}
 # - Hive Metastore Thrift: thrift://localhost:9083
 
 services:
   minio:
-    image: minio/minio:RELEASE.2024-12-18T13-15-44Z
+    # MinIO's own images are gone from Docker Hub and Quay. This is Milvus's copy of the same release.
+    image: milvusdb/minio:RELEASE.2024-12-18T13-15-44Z@sha256:1dce27c494a16bae114774f1cec295493f3613142713130c2d22dd5696be6ad3
     container_name: dl-minio
     command: server /data --console-address ":9001"
     ports:
@@ -40,21 +41,29 @@ services:
       - egeria_network
 
   minio-mc-init:
-    image: minio/mc:RELEASE.2025-03-12T17-29-24Z
+    image: milvusdb/minio:RELEASE.2024-12-18T13-15-44Z@sha256:1dce27c494a16bae114774f1cec295493f3613142713130c2d22dd5696be6ad3
     container_name: dl-minio-mc-init
     depends_on:
       minio:
         condition: service_healthy
-    entrypoint: ["/bin/sh", "-c"]
-    command: "set -e; until (curl -sf http://minio:9000/minio/health/live >/dev/null); do echo 'Waiting for MinIO...'; sleep 2; done; mc alias set local http://minio:9000 ${MINIO_ROOT_USER:-minioadmin} ${MINIO_ROOT_PASSWORD:-minioadmin123}; mc mb -p local/${S3_BUCKET:-datalake} || true; mc anonymous set download local/${S3_BUCKET:-datalake} || true; echo 'MinIO initialized'"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin123}
+      S3_BUCKET: ${S3_BUCKET:-datalake}
+    # The script is one list item: given as a plain string, compose splits it into words and sh runs only "set".
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mc alias set local http://dl-minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing "local/$$S3_BUCKET"
+        echo "Bucket $$S3_BUCKET is ready"
     networks:
       - egeria_network
+    restart: "no"
 
   hive-metastore-init:
     image: apache/hive:4.0.0
     container_name: dl-hive-metastore-init
-    depends_on:
-      - minio
     networks:
       - egeria_network
     environment:
@@ -63,14 +72,16 @@ services:
     volumes:
       - ./drivers/postgresql-42.7.4.jar:/opt/hive/lib/postgresql-42.7.4.jar:ro
       - ./hive/conf/hive-site.xml:/opt/hive/conf/hive-site.xml:ro
-    entrypoint: ["/bin/bash", "-c", "until (echo > /dev/tcp/postgres/5442) 2>/dev/null; do echo 'Waiting for Postgres (5442)...'; sleep 2; done; /opt/hive/bin/schematool -dbType postgres -initOrUpgradeSchema -verbose || true; echo 'Hive metastore schema ensured'"]
+    entrypoint: ["/bin/bash", "-c", "until (echo > /dev/tcp/postgres/5442) 2>/dev/null; do echo 'Waiting for Postgres (5442)...'; sleep 2; done; /opt/hive/bin/schematool -dbType postgres -initOrUpgradeSchema -verbose && echo 'Hive metastore schema ensured'"]
     restart: "no"
 
   hive-metastore:
     image: apache/hive:4.0.0
     container_name: dl-hive-metastore
     depends_on:
-      - hive-metastore-init
+      # Wait for the schema: a metastore that starts without it stops with "Version information not found".
+      hive-metastore-init:
+        condition: service_completed_successfully
     networks:
       - egeria_network
     environment:
@@ -78,6 +89,10 @@ services:
       DB_DRIVER: postgres
       IS_RESUME: "true" # Skip re-init in main container since init-container handles it
       HIVE_LOGLEVEL: INFO
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin123}
+      # Tables live in MinIO (s3a://), and the metastore makes their folders: it needs the image's S3A jars.
+      HADOOP_CLASSPATH: /opt/hadoop/share/hadoop/tools/lib/hadoop-aws-3.3.6.jar:/opt/hadoop/share/hadoop/tools/lib/aws-java-sdk-bundle-1.12.367.jar
     ports:
       - "${EGERIA_BIND_IP:-127.0.0.1}:9083:9083"  # Thrift metastore endpoint
     volumes:
@@ -90,17 +105,19 @@ services:
     container_name: dl-spark-master
     environment:
       - SPARK_LOG_LEVEL=INFO
-      - MINIO_ROOT_USER=${MINIO_ROOT_USER:-minioadmin}
-      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:-minioadmin123}
+      # Spark's S3A client reads its credentials from these.
+      - AWS_ACCESS_KEY_ID=${MINIO_ROOT_USER:-minioadmin}
+      - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD:-minioadmin123}
     ports:
       - "${EGERIA_BIND_IP:-127.0.0.1}:7077:7077"   # Spark master RPC
-      - "${EGERIA_BIND_IP:-127.0.0.1}:8080:8080"   # Spark master UI
+      - "${EGERIA_BIND_IP:-127.0.0.1}:${SPARK_MASTER_UI_HOST_PORT:-8080}:8080"   # Spark master UI
     volumes:
       - ./spark/conf:/opt/spark/conf
-      - ../../../runtime-volumes/deltalake-spark/spark-warehouse:/opt/spark/warehouse
     depends_on:
-      - minio
-      - hive-metastore
+      minio-mc-init:
+        condition: service_completed_successfully
+      hive-metastore:
+        condition: service_started
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-master", "--port", "7077", "--webui-port", "8080"]
     networks:
       - egeria_network
@@ -109,13 +126,13 @@ services:
     image: apache/spark:3.5.8@sha256:1916d1d43a6ff0e4d7ac682c84c0412e4a609fca11dd56cfdae592dcde3a378c
     container_name: dl-spark-worker
     environment:
-      - MINIO_ROOT_USER=${MINIO_ROOT_USER:-minioadmin}
-      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:-minioadmin123}
+      # Spark's S3A client reads its credentials from these.
+      - AWS_ACCESS_KEY_ID=${MINIO_ROOT_USER:-minioadmin}
+      - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD:-minioadmin123}
     ports:
-      - "${EGERIA_BIND_IP:-127.0.0.1}:8081:8081"   # Spark worker UI
+      - "${EGERIA_BIND_IP:-127.0.0.1}:${SPARK_WORKER_UI_HOST_PORT:-8081}:8081"   # Spark worker UI
     volumes:
       - ./spark/conf:/opt/spark/conf
-      - ../../../runtime-volumes/deltalake-spark/spark-warehouse:/opt/spark/warehouse
     depends_on:
       - spark-master
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077", "--webui-port", "8081", "--cores", "${SPARK_WORKER_CORES:-2}", "--memory", "${SPARK_WORKER_MEMORY:-2G}"]
