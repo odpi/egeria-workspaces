@@ -330,7 +330,9 @@ def resolve_platform(url: Optional[str], *, has_caller_password: bool = False,
     if not url or not str(url).strip():
         return default_platform_url()
     norm = normalize_platform_url(url)
-    if not norm:
+    # Every Egeria call appends its own path to this URL, so it is a base address only: a query or fragment
+    # would swallow that path. normalize_platform_url looks at scheme, host and port only.
+    if not norm or any(c in "?#" or c.isspace() or not c.isprintable() for c in str(url).strip()):
         raise PlatformRefused(400, "Invalid platform URL.")
     bound = token_platform(token)
     if token and bound and bound != norm:
