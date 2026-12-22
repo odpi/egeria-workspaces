@@ -53,6 +53,30 @@ class _Mint:
         return f"opaque-{n}" if _Mint.life is None else _jwt(time.time() + _Mint.life, n)
 
 
+class _Platform:
+    """The platform's answer to the token check. `status` may be an exception to raise, or a function of the
+    token. Requests to the app itself (an ASGITransport client) go through unchanged."""
+    path = egeria_auth._TOKEN_CHECK_PATH
+    status = 200
+    seen = []
+    real = httpx.AsyncClient
+
+    @classmethod
+    def client(cls, *a, **k):
+        if "transport" not in k:
+            k["transport"] = httpx.MockTransport(cls.answer)
+        return cls.real(*a, **k)
+
+    @classmethod
+    def answer(cls, request):
+        token = request.headers["authorization"].removeprefix("Bearer ")
+        cls.seen.append((str(request.url), token))
+        status = cls.status(token) if callable(cls.status) and not isinstance(cls.status, type) else cls.status
+        if isinstance(status, type):
+            raise status("no answer", request=request)
+        return httpx.Response(status)
+
+
 @pytest.fixture(autouse=True)
 def _env(monkeypatch):
     for v in egeria_auth._PLATFORM_ENV_VARS + ("PORTAL_ALLOWED_PLATFORM_URLS", "PORTAL_ALLOW_CUSTOM_PLATFORMS",
@@ -66,6 +90,8 @@ def _env(monkeypatch):
     import pyegeria
     monkeypatch.setattr(pyegeria, "AssetMaker", _Mint)
     _Mint.calls, _Mint.life, _Mint.delay = [], 7200, 0.0
+    _Platform.status, _Platform.seen = 200, []
+    monkeypatch.setattr(httpx, "AsyncClient", _Platform.client)
     # The no-password cases here are the local (no login gate) mode. PO-68: in the login-gated modes a
     # no-password request first needs a signed-in Portal user (test_po68_token_route_gate.py).
     import demo_config
@@ -115,6 +141,76 @@ def test_renew_always_mints(app_client):
     b = _tok(app_client, renew=True, **PETER)
     assert a != b and len(_Mint.calls) == 2
     assert _tok(app_client, **PETER) == b          # the renewed one is what is reused next
+
+
+def test_a_token_the_platform_no_longer_accepts_is_replaced(app_client):
+    """After an Egeria restart the stored token still has time left, but Egeria answers 401 to it."""
+    a = _tok(app_client, **PETER)
+    _Platform.status = lambda t: 401 if t == a else 200
+    b = _tok(app_client, **PETER)
+    assert a != b and len(_Mint.calls) == 2
+    assert _tok(app_client, **PETER) == b and len(_Mint.calls) == 2      # the new one is reused
+    assert _Platform.seen == [(HOME + _Platform.path, a), (HOME + _Platform.path, b)]
+
+
+@pytest.mark.parametrize("answer", [404, 500, 503, httpx.ConnectError, httpx.ReadTimeout])
+def test_only_a_401_ends_reuse(app_client, answer):
+    """A platform that is starting, busy or unreachable says nothing about the token."""
+    a = _tok(app_client, **PETER)
+    _Platform.status = answer
+    assert _tok(app_client, **PETER) == a and len(_Mint.calls) == 1 and len(_Platform.seen) == 1
+
+
+def test_one_users_refused_token_leaves_another_users_alone(app_client):
+    """The check sends the caller's own stored token and nothing else; no other user's token is sent, dropped
+    or handed over, and the new token is minted with the caller's own user and password."""
+    peter, erin = dict(PETER), {"user_id": "erinoverview", "password": "hers"}
+    p, e = _tok(app_client, **peter), _tok(app_client, **erin)
+    _Platform.status = lambda t: 401 if t == p else 200
+    p2 = _tok(app_client, **peter)
+    assert p2 not in (p, e) and [t for _, t in _Platform.seen] == [p]
+    assert _Mint.calls[-1] == (HOME, "qs-view-server", "peterprofile", "own") and len(_Mint.calls) == 3
+    assert _tok(app_client, **erin) == e and len(_Mint.calls) == 3
+
+
+def test_the_check_verifies_certificates_as_the_sign_in_does(app_client, monkeypatch):
+    from pyegeria.core import _globals
+    used = []
+    monkeypatch.setattr(_globals, "ssl_verify", True)
+    monkeypatch.setattr(httpx, "AsyncClient", lambda *a, **k: used.append(k["verify"]) or _Platform.client(*a, **k))
+    _tok(app_client, **PETER)
+    _tok(app_client, **PETER)
+    assert used == [True]
+
+
+def test_a_first_sign_in_renew_and_no_password_make_no_check(app_client):
+    _tok(app_client, **PETER)
+    _tok(app_client, renew=True, **PETER)
+    _tok(app_client)
+    assert _Platform.seen == []
+
+
+def test_concurrent_requests_replace_a_refused_token_once(app_client):
+    import pyegeria_handler as handler
+    a = _tok(app_client, **PETER)
+    _Platform.status = lambda t: 401 if t == a else 200
+    _Mint.delay = 0.05
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=handler.app), base_url="http://t") as c:
+            rs = await asyncio.gather(*[c.post("/api/egeria-token", json=PETER) for _ in range(4)])
+        return {r.json()["token"] for r in rs}
+    tokens = asyncio.run(go())
+    assert len(tokens) == 1 and a not in tokens and len(_Mint.calls) == 2
+
+
+def test_forget_leaves_a_newer_token_alone():
+    old, new = _jwt(time.time() + 7200, 1), _jwt(time.time() + 7200, 2)
+    egeria_auth.remember_token("k", new)
+    egeria_auth.forget_token("k", old)
+    assert egeria_auth.reusable_token("k") == new
+    egeria_auth.forget_token("k", new)
+    assert egeria_auth.reusable_token("k") is None
 
 
 def test_no_password_sent_always_mints(app_client):
