@@ -361,3 +361,12 @@ def test_reuse_key_is_stable_and_password_sensitive():
     a = egeria_auth.token_reuse_key(HOME, "s", "u", "pw")
     assert a == egeria_auth.token_reuse_key(HOME, "s", "u", "pw")
     assert a != egeria_auth.token_reuse_key(HOME, "s", "u", "pw2")
+
+
+def test_a_stored_token_goes_only_to_the_platforms_origin_call(app_client):
+    """The reuse key looks at scheme, host and port, so an address with a query must not reach the check."""
+    _tok(app_client, **PETER)
+    for extra in ("/any/path?x=", "?x=", "/any/path#", "/a\tb"):
+        r = app_client.post("/api/egeria-token", json={"url": HOME + extra, **PETER})
+        assert r.status_code == 400, r.text
+    assert _Platform.seen == [] and len(_Mint.calls) == 1

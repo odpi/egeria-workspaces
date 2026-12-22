@@ -442,7 +442,7 @@ async def platform_accepts_token(url: str, token: str) -> bool:
     try:
         async with httpx.AsyncClient(verify=_globals.ssl_verify, timeout=_TOKEN_CHECK_TIMEOUT) as client:
             r = await client.get(url.rstrip("/") + _TOKEN_CHECK_PATH, headers={"Authorization": f"Bearer {token}"})
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
         logger.info(f"could not check a stored token: {type(exc).__name__}")
         return True
     return r.status_code != 401
@@ -519,7 +519,9 @@ def resolve_platform(url: Optional[str], *, has_caller_password: bool = False,
     if not url or not str(url).strip():
         return default_platform_url()
     norm = normalize_platform_url(url)
-    if not norm:
+    # Every Egeria call appends its own path to this URL, so it is a base address only: a query or fragment
+    # would swallow that path. normalize_platform_url looks at scheme, host and port only.
+    if not norm or any(c in "?#" or c.isspace() or not c.isprintable() for c in str(url).strip()):
         raise PlatformRefused(400, "Invalid platform URL.")
     bound = token_platform(token)
     if token and bound and bound != norm:
