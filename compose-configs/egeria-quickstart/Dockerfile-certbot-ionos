@@ -9,5 +9,5 @@
 # invocation. No webroot, no port 80: DNS-01 proves control of the domain via
 # a TXT record IONOS's API creates and removes, so unlike letsencrypt-cert.sh
 # (HTTP-01) this never depends on the router forwarding port 80 inbound.
-FROM docker.io/certbot/certbot@sha256:c5698da859429ccee0fcc299a8000368198222d1f9e789ab6e388b491e8ce06d
+FROM docker.io/certbot/certbot@sha256:413b8d8eecba42541b89c2e0fa9bcc858ac110447371a7f4fd79b789283344dc
 RUN pip install --no-cache-dir certbot-dns-ionos
