@@ -30,7 +30,8 @@ var DL_NO_DATE_HINT = 'No dated survey report could be read for this result. Ope
 var DL_KINDS = { MISSING_REQUIRED: 'Missing required', UNEXPECTED_FILE: 'Unexpected file',
   UNEXPECTED_DIRECTORY: 'Unexpected directory', TOO_MANY: 'Too many', MISNAMED: 'Misnamed',
   MISSING_CONTENT_FIELD: 'Missing content field', INVALID_CONTENT_VALUE: 'Invalid content value',
-  UNREADABLE_CONTENT: 'Unreadable content' };
+  UNREADABLE_CONTENT: 'Unreadable content',
+  UNEXPECTED: 'Unexpected' };                                 // Resource Explorer's: it doesn't record file or folder
 var DL_NO_LAYOUT = 'No layout: this folder follows no layout, so it neither conforms nor fails.';
 var DL_NO_FOLDERS = 'No folder follows a directory layout or a folder layout specification yet. Bind one with a ' +
   'layout-standard rule: the Dr.Egeria Publish Layout Specification command, or Publish to Egeria in Resource Explorer.';
@@ -90,6 +91,49 @@ function dlListedOfText(latest) {
   if (!n) return "Egeria's result lists none of its " + m + ' violations (the survey was set to list none).';
   return 'Egeria lists the first ' + n + ' of ' + m + " violations (the survey's maxPathViolations is " + n +
     '); the rest are not shown here.';
+}
+
+// Resource Explorer's own checks, of folders Egeria can't survey. Always marked, so none reads as Egeria's.
+var DL_RE_MARK = 'Resource Explorer’s check';
+var DL_RE_NOT_EGERIA = 'Resource Explorer checked this folder itself. This is not a result of Egeria’s folder survey.';
+
+// How much of the folder a check covered, in Resource Explorer's own words; null for the whole of it.
+function dlReScopeText(c) {
+  return c.wholeFolder ? null : c.scope || 'how much of the folder was checked is not recorded';
+}
+
+// What it didn't check. A missing count is not known, never 0.
+function dlReUncheckedText(c) {
+  var u = c.uncheckedCount;
+  return typeof u !== 'number' ? 'How much of this folder was not checked is not recorded.'
+    : u > 0 ? u + (u === 1 ? ' file or folder here was' : ' files and folders here were') + ' not checked.' : null;
+}
+
+// "Resource Explorer’s check. Egeria can't survey this folder": the reason as Resource Explorer wrote it.
+function dlReMarkText(checks) {
+  var why = (checks || []).map(function(c) { return c.cannotSurveyWords; }).filter(function(w, i, all) { return w && all.indexOf(w) === i; });
+  return [DL_RE_MARK].concat(why).join(' · ');
+}
+
+// What a check says about its paths, when the table doesn't show all of them; null when it does, or when none were found.
+function dlRePathsText(c) {
+  if (c.violationCount === 0) return null;
+  if (!c.violationsListed) return 'The paths ' + (c.violationCount ? 'of these problems ' : '') + 'aren’t published to Egeria' +
+    (c.notListedWords ? ' (' + c.notListedWords + ')' : '') + '. See them in Resource Explorer.';
+  var n = c.violationsListedCount, m = c.violationCount;
+  if (typeof m !== 'number') return n ? null : 'No paths are listed, and how many problems there are is not recorded.';
+  return n < m ? (n ? 'The first ' + n + ' of ' + m + ' problems are listed' : 'None of the ' + m + ' problems is listed') + '. See the rest in Resource Explorer.' : null;
+}
+
+// Its problems by kind, which are totals whatever is listed: "Misnamed 4 · Missing required 2."
+function dlReByTypeText(c) {
+  var kinds = Object.keys(c.byType || {});
+  return kinds.length ? kinds.map(function(k) { return (DL_KINDS[k] || k) + ' ' + c.byType[k]; }).join(' · ') + '.' : null;
+}
+
+// "Conforms" only of a check that reached the end of the folder and found nothing.
+function dlReHeadline(c) {
+  return dlVerdictText(c) || (c.wholeFolder ? '' : 'Of what was checked: ') + dlHeadline(c) + '.';
 }
 
 // Which model a folder's layout is: a folder layout specification (with its version) or the older directory layout.
@@ -875,6 +919,23 @@ function _DlLayoutResult({ section, titled, nav, children, earlier }) {
         (earlier || []).length > 0 && _dlEarlierLayouts(earlier))));
 }
 
+// One of Resource Explorer's own checks of the folder: the same parts as _DlLayoutResult, always marked as its own.
+function _DlReCheck({ check }) {
+  return React.createElement('div', { 'data-dl-re-check': '', style: { marginBottom: 22 } },
+    React.createElement('div', { style: { fontSize: 14, fontWeight: 700, marginTop: 14, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
+      check.displayName, _dlBadge(DL_RE_MARK, '#60a5fa')),
+    check.cannotSurveyWords && _dlNote(check.cannotSurveyWords, 'var(--text)'),
+    _dlNote(DL_RE_NOT_EGERIA),
+    React.createElement('div', { style: _DL_HDR }, 'Latest conformance'),
+    _dlNote(dlReHeadline(check), 'var(--text)'),
+    dlReScopeText(check) && React.createElement('div', { 'data-dl-re-scope': '' }, _dlNote('Covers: ' + dlReScopeText(check) + '.', '#fbbf24')),
+    dlReUncheckedText(check) && React.createElement('div', { 'data-dl-unchecked': '' }, _dlNote(dlReUncheckedText(check), '#fbbf24')),
+    dlReByTypeText(check) && _dlNote(dlReByTypeText(check)),
+    _dlNote('Checked ' + dlDate(check.measured) + ', by Resource Explorer.'),
+    dlRePathsText(check) && React.createElement('div', { 'data-dl-re-paths': '' }, _dlNote(dlRePathsText(check), '#fbbf24')),
+    check.violations.length > 0 && _dlViolationsTable(check.violations, '', function() {}, []));
+}
+
 function _dlFolderLinks(label, rows, onOpenFolder) {
   return React.createElement('div', { style: { fontSize: 12, padding: '3px 0' } },
     React.createElement('span', { style: { color: 'var(--dim)' } }, label + ' '),
@@ -897,7 +958,7 @@ function FolderLayoutCard({ folderGuid, creds, embedded, onNavigate, resolveNav,
     React.createElement('button', { onClick: function() { setAttempt(attempt + 1); }, style: _DL_BTN }, '↻ Try again'));
   var d = s.data;
   if (d.state !== 'read') return _dlNote(d.words, '#fbbf24');
-  var layouts = d.layouts, only = layouts.length === 1 ? layouts[0] : null, distinct = dlByLayout(layouts);
+  var layouts = d.layouts, only = layouts.length === 1 ? layouts[0] : null, distinct = dlByLayout(layouts), own = d.resourceExplorerChecks || [];
   function titleOf(x) {
     var shared = layouts.filter(function(y) { return y.guid === x.guid; }).length > 1;
     return (x.displayName || x.qualifiedName) + (shared ? ' · ' + (x.rule ? x.rule.displayName || x.rule.qualifiedName : 'no rule') : '');
@@ -921,7 +982,7 @@ function FolderLayoutCard({ folderGuid, creds, embedded, onNavigate, resolveNav,
     // On a folder's own details (embedded), View ↗ leads to its layout on the Directory Layouts tab.
     embedded && only && only.guid && React.createElement('div', { style: { display: 'flex', justifyContent: 'flex-end' } },
       _dlViewButton({ guid: only.guid, typeName: 'DirectorySchemaType', displayName: only.displayName || only.qualifiedName }, nav)),
-    !layouts.length && React.createElement('div', { 'data-dl-no-layout': '' }, _dlNote(DL_NO_LAYOUT)),
+    !layouts.length && !own.length && React.createElement('div', { 'data-dl-no-layout': '' }, _dlNote(DL_NO_LAYOUT)),
     layouts.length > 1 && _dlNote(distinct.length > 1 ? 'This folder follows ' + distinct.length + ' layouts, and is checked against each.'
       : 'This folder follows one layout under ' + layouts.length + ' rules, with a result for each.', 'var(--text)'),
     (d.rulesWithoutLayout || []).map(function(r) {
@@ -933,6 +994,7 @@ function FolderLayoutCard({ folderGuid, creds, embedded, onNavigate, resolveNav,
         }),
     !only && about,
     !only && d.earlierLayouts.length > 0 && _dlFold(showEarlier, function() { setShowEarlier(!showEarlier); }, 'Earlier layouts', _dlEarlierLayouts(d.earlierLayouts)),
+    own.map(function(c, i) { return React.createElement(_DlReCheck, { key: 're-' + i, check: c }); }),
     _dlNote('Only the findings Egeria returns to you are shown.'));
 }
 

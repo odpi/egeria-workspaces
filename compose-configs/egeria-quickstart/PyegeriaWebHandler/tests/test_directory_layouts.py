@@ -1965,3 +1965,132 @@ def test_an_action_the_list_does_not_name_does_not_count_as_listed():
 @pytest.mark.parametrize("name", ["directory_layout_handler.py", "static/directory-layouts-ui.js"])
 def test_the_quickstart_and_freshstart_copies_are_the_same(name):
     assert (MODULE / name).read_bytes() == (FRESH / name).read_bytes()
+
+
+# ── Resource Explorer's own checks, of folders Egeria can't survey ────────────────────────────────────────────
+
+RE_DATA = {"surveyedBy": "Resource Explorer", "cannotSurveyReason": "re_only", "cannotSurveyWords": "Egeria can't survey this folder",
+           "detail": "summary", "checkedCount": 240, "conformingCount": 234, "violationCount": 6,
+           "violationsByKind": {"MISNAMED": 4, "MISSING_REQUIRED": 2}, "uncheckedCount": 3, "layoutId": "lakehouse-partitions",
+           "layoutVersion": "0.1.0", "layoutQualifiedName": "DataFolderLayoutSpecification::lakehouse-partitions::0.1.0"}
+RE_PATHS = [{"violationType": "MISNAMED", "offendingPath": "sales/dt=2026-1-5", "ruleId": "PG-partition"},
+            {"violationType": "UNEXPECTED", "offendingPath": "(a path with a secret-looking name)", "ruleId": "PG-partition"},
+            {"violationType": "MISSING_REQUIRED", "offendingPath": "orders", "expectedPattern": "_delta_log", "ruleId": "RQ-log"}]
+RE_TIME = "2026-12-23T18:00:00.000+00:00"
+
+
+def re_annotation(guid="re-1", score=97, drop=(), props=None, **data):
+    d = {k: v for k, v in {**RE_DATA, **data}.items() if k not in drop}
+    return {"guid": guid, "typeName": "DirectoryStructureAnnotation",
+            "properties": {"annotationType": dlh.RE_CHECK, "conformanceScore": score, "measurementTime": RE_TIME,
+                           "measurementScope": "the whole folder",
+                           "annotationSubject": "/data/f [layout_check:lakehouse-partitions]",
+                           "jsonProperties": json.dumps(d), **(props or {})}}
+
+
+def re_text(*annotations, layouts=(), **answer):
+    checks, _ = dlh.re_checks(list(annotations))
+    return card_text(layouts=list(layouts), resourceExplorerChecks=checks, **answer)
+
+
+def re_card(platform, api, *annotations):
+    platform.conformance = list(annotations)
+    platform.related.update({(a["guid"], "ReportedAnnotation"): [R1] for a in annotations})
+    return api.get(CARD).json()
+
+
+def test_a_resource_explorer_check_is_shown_apart_and_never_taken_for_egerias(platform, api):
+    d = re_card(platform, api, re_annotation(props={"proposedTemplate": "a/b"}))
+    assert [x["findings"]["status"] for x in d["layouts"]] == ["not-checked"]     # Egeria's own check still hasn't run
+    assert d["proposed"] is None and d["earlierLayouts"] == [] and d["notes"] == []
+    c, = d["resourceExplorerChecks"]
+    assert (c["displayName"], c["score"], c["checkedCount"], c["violationCount"]) == ("lakehouse-partitions 0.1.0", 97, 240, 6)
+    assert c["measured"] == RE_TIME                                               # not the report's date
+    assert "re-1" not in json.dumps(d)
+
+
+def test_the_layouts_own_totals_leave_resource_explorers_result_out(platform, api):
+    platform.conformance = [re_annotation()]
+    platform.related[("re-1", "ReportedAnnotation")] = [R1]
+    d = api.get(f"{LIST}/{SCHEMA_GUID}").json()
+    assert [f["findings"]["status"] for f in d["folders"]] == ["not-checked"]
+    assert d["folderTotals"] == dlh.folder_totals(d["folders"]) and "240" not in json.dumps(d["folderTotals"])
+
+
+def test_the_card_marks_it_and_gives_the_reason_as_written():
+    text = re_text(re_annotation())
+    assert {"Resource Explorer’s check", "Egeria can't survey this folder"} <= set(text)
+    assert "97% conform (234 of 240 checked), 6 problems." in text and "Misnamed 4 · Missing required 2." in text
+    assert "Checked 2026-12-23 18:00 UTC, by Resource Explorer." in text
+    assert not any("No layout" in s for s in text)
+
+
+def test_no_list_is_not_published_never_no_problems():
+    text = " ".join(re_text(re_annotation()))
+    assert "The paths of these problems aren’t published to Egeria. See them in Resource Explorer." in text
+    assert "no problems" not in text.lower() and "Path" not in re_text(re_annotation())
+    text = " ".join(re_text(re_annotation(violationsNotListed="too many findings to list paths")))
+    assert "aren’t published to Egeria (too many findings to list paths)." in text
+    text = " ".join(re_text(re_annotation(drop=("violationCount", "conformingCount", "violationsByKind"))))
+    assert "problems not recorded" in text and "The paths aren’t published" in text and "Conforms" not in text
+
+
+def test_an_empty_list_with_a_total_of_zero_conforms():
+    text = re_text(re_annotation(score=100, detail="paths", conformingCount=240, violationCount=0, violationsByKind={}, violations=[]))
+    assert "Conforms: no problems found in 240 checks (3 not checked)." in text and not any("published" in s for s in text)
+
+
+def test_an_empty_list_never_hides_a_total():
+    assert "None of the 6 problems is listed. See the rest in Resource Explorer." in re_text(re_annotation(violations=[]))
+
+
+def test_listed_paths_and_how_many_there_really_are():
+    text = re_text(re_annotation(detail="paths", violations=RE_PATHS))
+    assert {"sales/dt=2026-1-5", "Misnamed", "Unexpected", "Missing required", "Rule RQ-log"} <= set(text)
+    assert "The first 3 of 6 problems are listed. See the rest in Resource Explorer." in text
+    hundred = [{"violationType": "MISNAMED", "offendingPath": f"p{i}"} for i in range(100)]
+    text = re_text(re_annotation(detail="paths", violationCount=250, violations=hundred))
+    assert "The first 100 of 250 problems are listed. See the rest in Resource Explorer." in text
+    text = re_text(re_annotation(detail="paths", violationCount=3, violations=RE_PATHS))
+    assert not any("are listed" in s for s in text)
+
+
+def test_a_private_layout_is_never_named(platform, api):
+    hidden = "private-0123456789abcdef0123456789abcdef"
+    d = re_card(platform, api, re_annotation(layoutPrivate=True, violations=RE_PATHS,
+                                             props={"annotationSubject": f"/data/f [layout_check:{hidden}]"}))
+    assert hidden not in json.dumps(d) and "layout_check" not in json.dumps(d)
+    c, = d["resourceExplorerChecks"]
+    assert c["displayName"] == "a private layout" and "lakehouse" not in json.dumps(c)
+    assert not any(v["ruleId"] or v["expectedPattern"] for v in c["violations"])
+
+
+CAPPED = "the walked part only: the walk was capped"
+
+
+@pytest.mark.parametrize("scope, said", [
+    (CAPPED, CAPPED), ("not recorded whether the whole folder was walked",) * 2, ("some new words",) * 2,
+    ("The whole folder", "The whole folder"), (None, "how much of the folder was checked is not recorded")])
+def test_only_the_whole_folder_conforms_and_other_words_show_as_written(scope, said):
+    clean = {"score": 100, "conformingCount": 240, "violationCount": 0, "violationsByKind": {}, "violations": []}
+    text = re_text(re_annotation(**clean, props={"measurementScope": scope}))
+    assert f"Covers: {said}." in text and not any(s.startswith("Conforms") for s in text)
+    assert "Of what was checked: 100% conform (240 of 240 checked), 0 problems." in text
+
+
+def test_an_unchecked_count_that_is_missing_is_not_known_never_zero():
+    assert "3 files and folders here were not checked." in re_text(re_annotation())
+    assert "How much of this folder was not checked is not recorded." in re_text(re_annotation(drop=("uncheckedCount",)))
+    assert not any("not checked" in s for s in re_text(re_annotation(uncheckedCount=0)))
+
+
+def test_a_folder_with_both_shows_both_each_as_its_own():
+    text = re_text(re_annotation(), layouts=[{"guid": "l", "displayName": "L", "via": "Schema", "rule": None,
+                                              "findings": dlh.build_findings("L", [], [], {})}])
+    assert "Not yet checked by a survey." in text and text.index("L") < text.index("Resource Explorer’s check")
+
+
+def test_an_unreadable_result_is_said_and_a_missing_date_is_not_guessed(platform, api):
+    d = re_card(platform, api, re_annotation(props={"jsonProperties": "{"}))
+    assert d["resourceExplorerChecks"] == [] and "could not be read" in d["notes"][0]
+    assert "Checked date not known, by Resource Explorer." in re_text(re_annotation(props={"measurementTime": None}))

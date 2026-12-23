@@ -45,6 +45,11 @@ side by side:
                                                          layout-standard rules bound to it and their folders
   GET /api/tech-catalog/layout-specifications/{guid}/use -> one version's use, as /directory-layouts/{guid}/use gives a
                                                          layout's: the folders its rules govern, for the Folders tab
+Resource Explorer's own layout checks: for a folder Egeria's survey can't reach, Resource Explorer publishes its check as a
+DirectoryStructureAnnotation of its own annotationType (RE_CHECK). It is never one of Egeria's results: the folder card
+gives it apart, as `resourceExplorerChecks`, and it is dated by its measurementTime, never by a report (all of Resource
+Explorer's reports on a folder share the one annotation). A result without a `violations` list was published without its
+paths: that is never "no problems".
 A conformance result says "conforms" only when a layout was checked and nothing was found; a folder with no layout
 is "no-layout", never a score.
 
@@ -84,6 +89,9 @@ _parent_cache: dict = {}   # the same memory for which folder each folder is ins
 
 CONFORMANCE = "Directory Layout Conformance"
 PROPOSED = "Proposed Directory Layout"
+RE_CHECK = "Resource Explorer Layout Check"   # Resource Explorer's own check, of a folder Egeria can't survey
+RE_PRIVATE_LAYOUT = "a private layout"
+RE_WHOLE_FOLDER = "the whole folder"          # the one measurementScope that lets its result say "conforms"
 SPECIFICATION = "DataFolderLayoutSpecification"
 SPECIFICATION_QN_PREFIX = SPECIFICATION + "::"
 DEFINITION = "DataFolderLayoutDefinition"   # LayoutStandardRule (end 1) -> DataFolderLayoutSpecification (end 2)
@@ -633,7 +641,7 @@ def build_findings(layout_qn: Optional[str], conformance: list, violations: list
     proposals = []
     for a in conformance:
         p = a.get("properties") or {}
-        if p.get("annotationType") != PROPOSED and not p.get("proposedTemplate"):
+        if p.get("annotationType") == RE_CHECK or (p.get("annotationType") != PROPOSED and not p.get("proposedTemplate")):
             continue
         reps = views(a)
         if layout_qn and latest_key not in {r["key"] for r in reps}:
@@ -718,6 +726,55 @@ def build_folder_findings(standards: list, conformance: list, violations: list, 
             newest["findings"]["latest"]["lastConfirmed"]):
         proposed = None                                        # older than the latest check of a layout the folder has
     return {"sections": sections, "earlierLayouts": rest["earlierLayouts"], "proposed": proposed, "notes": rest["notes"]}
+
+
+# ── Resource Explorer's own checks (pure) ─────────────────────────────────────────────────────────────────────
+
+def _whole(value) -> Optional[int]:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def re_check_view(annotation: dict) -> Optional[dict]:
+    """One Resource Explorer layout check; None when it can't be read. `violationsListed` False: published without its
+    paths. `byType` are the check's own totals by kind, whatever is listed. A private layout is never named, whatever else
+    the record holds (its annotationSubject carries an id, so that is never passed on). Anything but RE_WHOLE_FOLDER in
+    measurementScope, or nothing there, is not the whole folder. `uncheckedCount` None: not known, never 0."""
+    p = annotation.get("properties") or {}
+    data = _json_props(annotation)
+    if p.get("annotationType") != RE_CHECK or data is None:
+        return None
+    private = data.get("layoutPrivate") is True
+    scope = str(p.get("measurementScope") or "")
+    whole = scope == RE_WHOLE_FOLDER
+    listed = data.get("violations")
+    listed = [v for v in listed if isinstance(v, dict)] if isinstance(listed, list) else None
+    count, checked = _whole(data.get("violationCount")), _whole(data.get("checkedCount"))
+    rows = violation_rows({"violations": listed or []}, [])
+    if private:
+        rows = [{**r, "ruleId": "", "expectedPattern": ""} for r in rows]
+    by_kind = data.get("violationsByKind")
+    try:
+        score = float(p.get("conformanceScore"))
+        score = int(score) if score.is_integer() else score
+    except (TypeError, ValueError):
+        score = None
+    name = " ".join(str(x) for x in (data.get("layoutId"), data.get("layoutVersion")) if x)
+    return {"displayName": RE_PRIVATE_LAYOUT if private else name or str(data.get("layoutQualifiedName") or "") or "a layout not named",
+            "private": private, "cannotSurveyWords": str(data.get("cannotSurveyWords") or ""),
+            "score": score, "checkedCount": checked, "conformingCount": _whole(data.get("conformingCount")),
+            "violationCount": count, "uncheckedCount": _whole(data.get("uncheckedCount")),
+            "verdict": None if count is None else "violations" if count else "conforms" if whole else None,
+            "byType": {str(k): n for k, n in by_kind.items() if _whole(n)} if isinstance(by_kind, dict) else {},
+            "violationsListed": listed is not None, "violationsListedCount": None if listed is None else len(listed),
+            "notListedWords": str(data.get("violationsNotListed") or ""), "violations": rows,
+            "wholeFolder": whole, "scope": scope, "measured": p.get("measurementTime") or None}
+
+
+def re_checks(annotations: list) -> tuple:
+    """(views, how many could not be read) of the Resource Explorer checks among one folder's annotations, by layout."""
+    mine = [a for a in annotations if (a.get("properties") or {}).get("annotationType") == RE_CHECK]
+    views = [v for v in map(re_check_view, mine) if v]
+    return sorted(views, key=lambda v: (v["displayName"].lower(), -(e64_time(v["measured"]) or 0))), len(mine) - len(views)
 
 
 # ── Reads ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1242,10 +1299,14 @@ async def get_folder_layout(guid: str, url: Optional[str] = Query(None), server:
                 if key not in surveyed:
                     surveyed[key] = await _surveyed(reader, guid, key)
                 latest["surveyOf"] = surveyed[key]
+        checks, unread = re_checks(conformance)
+        if unread:
+            found["notes"].append(f"{unread} of Resource Explorer's own layout results here could not be read.")
         if capped:
             found["notes"].append("This folder has more findings than were read, so the history may be incomplete.")
         return {"state": "read", "folder": _folder_brief(folder), "layouts": found["sections"],
                 "rulesWithoutLayout": no_layout, "earlierLayouts": found["earlierLayouts"],
+                "resourceExplorerChecks": checks,
                 "proposed": found["proposed"], "notes": found["notes"]}
     except HTTPException:
         raise
