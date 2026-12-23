@@ -43,7 +43,8 @@ import yaml
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from rate_limiter import LOGIN_LIMIT, limiter  # PO-83: per real client IP
 from fastapi.responses import JSONResponse
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError
 from loguru import logger
 from pydantic import BaseModel
 
@@ -302,7 +303,7 @@ def get_current_user(request: Request, db=None) -> Optional[CurrentUser]:
             display_name=payload.get("display_name", payload["sub"]),
             egeria_token=payload.get("egeria_token", ""),
         )
-    except JWTError:
+    except PyJWTError:
         return None
 
 

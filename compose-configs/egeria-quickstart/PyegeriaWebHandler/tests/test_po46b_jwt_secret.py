@@ -58,7 +58,7 @@ def test_a_session_signed_with_a_real_key_round_trips(monkeypatch):
 
 @pytest.mark.parametrize("published", demo_config.PUBLIC_JWT_DEFAULTS)
 def test_a_session_forged_with_a_published_key_is_not_accepted(monkeypatch, published):
-    from jose import jwt
+    import jwt
     import demo_auth_handler
     forged = jwt.encode({"sub": "admin", "role": "admin"}, published, algorithm="HS256")
     monkeypatch.setattr(demo_config, "JWT_SECRET", REAL_KEY)
@@ -68,7 +68,7 @@ def test_a_session_forged_with_a_published_key_is_not_accepted(monkeypatch, publ
 
 def test_the_auth_gate_fails_closed_without_a_real_key(monkeypatch):
     """No usable key: the gate says 'not authenticated' rather than raising (a 500) or trusting the token."""
-    from jose import jwt
+    import jwt
     import demo_auth_gate
     token = jwt.encode({"sub": "admin", "role": "admin"}, demo_config.PUBLIC_JWT_DEFAULT, algorithm="HS256")
     monkeypatch.setattr(demo_config, "JWT_SECRET", demo_config.PUBLIC_JWT_DEFAULT)
@@ -77,7 +77,7 @@ def test_the_auth_gate_fails_closed_without_a_real_key(monkeypatch):
 
 
 def test_feedback_treats_the_caller_as_anonymous_without_a_real_key(monkeypatch):
-    from jose import jwt
+    import jwt
     import demo_feedback_handler
 
     class _Req:
@@ -89,7 +89,7 @@ def test_feedback_treats_the_caller_as_anonymous_without_a_real_key(monkeypatch)
 
 
 def test_feedback_reads_a_session_signed_with_a_real_key(monkeypatch):
-    from jose import jwt
+    import jwt
     import demo_feedback_handler
 
     class _Req:

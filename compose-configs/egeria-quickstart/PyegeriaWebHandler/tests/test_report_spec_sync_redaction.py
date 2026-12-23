@@ -38,7 +38,7 @@ def _unsigned(sub):
 def _app(monkeypatch, demo_mode):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-    from jose import jwt
+    import jwt
     import demo_feedback_handler as dfh
     import report_specs_handler as rsh
     from egeria_auth import EgeriaTokenMiddleware
@@ -151,7 +151,7 @@ def noauth(monkeypatch):
 
 
 def _expired(demo, sub):
-    from jose import jwt
+    import jwt
     import demo_feedback_handler as dfh
     return jwt.encode({"sub": sub, "role": "user", "exp": int(time.time()) - 60}, dfh.jwt_signing_key(), algorithm="HS256")
 

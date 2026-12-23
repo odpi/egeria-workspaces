@@ -32,7 +32,7 @@ dependencies = [
     "mcp>=2.1.1",
     "sqlalchemy",
     "bcrypt",
-    "python-jose[cryptography]",
+    "PyJWT>=2.15.1",
     "python-multipart",
     "slowapi",
     "apscheduler",

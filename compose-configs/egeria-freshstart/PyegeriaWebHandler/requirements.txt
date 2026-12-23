@@ -15,7 +15,7 @@ mcp >=2.3.0  # This directory's own mcp_server.py (source-fixed 2026-07-31: Fast
 # Demo-mode dependencies
 sqlalchemy
 bcrypt
-python-jose[cryptography]
+PyJWT>=2.15.1
 python-multipart
 slowapi
 apscheduler
