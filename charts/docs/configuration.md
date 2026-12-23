@@ -54,7 +54,7 @@ Every refusal is a Helm `fail` with a message that names the setting to change.
 | Portal login gate | **None** (`SERVER_MANAGED_AUTH=false`): anyone who reaches the Portal uses Egeria as its service user, unless `demoMode` is on | Yes (`SERVER_MANAGED_AUTH=true`; a Portal image with PO-78); `bootstrap` is the Portal admin |
 | Portal image | `portal-quickstart` | `portal-freshstart` |
 | Production posture | Platform: allowed. Portal (and so the stack): **refused** | Allowed |
-| Ingress | Only with `demoMode: true` (or `allowUngatedPortal` in a demo) | Allowed |
+| Ingress | Only with `demoMode: true`, which [doesn't work in 6.4](#demomode) (or `allowUngatedPortal` in a demo) | Allowed |
 
 Each environment's configuration comes from `charts/egeria-platform/files/<environment>/`: `application.properties`,
 one configuration document per server under `servers/`, and the demo secrets under `secrets/`. These are copies of
@@ -78,6 +78,10 @@ compose's files, checked by `charts/tests/drift_test.py`. Do not edit them to co
 `tests/render_test.py` checks that the production posture never renders the demo files.
 
 ## demoMode
+
+> **`demoMode` doesn't work in 6.4.** The Portal in this release can't use the SQLite database that the chart sets, so
+> people can't register or sign in. A fix is planned for a later release. For a Portal with a login, use
+> `environment: freshstart`.
 
 `portal.demoMode: true` turns on the login gate and self-registration of the public Egeria demo sites. It is a Portal
 feature (the Portal's `DEMO_MODE`); the chart only sets it. It is what makes a **quickstart** Portal safe to put behind
@@ -113,14 +117,12 @@ signing in; they exist in the quickstart metadata, not in the freshstart user di
 Under `demoMode`, `helm test` sends its token checks to the Portal Service on port 8000 directly, because the Apache
 edge header trips the demo gate. The Portal NetworkPolicy admits the test pod for that.
 
-**Image requirement (TR-134).** `demoMode` needs a Portal image that has the TR-134 change. That image picks its demo
-database from `DEMO_DB_HOST` or `DEMO_DB_URL` (Postgres), else `DEMO_DB_PATH` (SQLite), and **refuses to start** in
-demo mode if none of the three is set. The chart sets only `DEMO_DB_PATH=/app/demo-data/demo.db`, on the Portal
-volume, so the demo database is SQLite and survives a pod restart. The chart owns all three names, so `extraEnv` cannot
-switch the Portal to Postgres. An external-Postgres option is a later item. An older image that still defaults to
-Postgres ignores `DEMO_DB_PATH`; do not use one with `demoMode`.
+**Demo database.** The chart sets only `DEMO_DB_PATH=/app/demo-data/demo.db`, a SQLite file on the Portal volume. It is
+for a later Portal: the Portal in 6.4 doesn't read this setting and only works with Postgres. The chart owns
+`DEMO_DB_PATH`, `DEMO_DB_HOST` and `DEMO_DB_URL`, so `extraEnv` can't set them.
 
-Tested live on OpenShift Local (quickstart, demo posture, with a Route). Not run on kind.
+Tested live on OpenShift Local (quickstart, demo posture, with a Route): the login gate only, not registering or
+signing in. Not run on kind.
 
 ## Values reference
 

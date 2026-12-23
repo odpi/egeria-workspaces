@@ -93,6 +93,10 @@ async def _lifespan(app: FastAPI):
     await jup_start()
     await boot_start()
     if DEMO_MODE:
+        # Here, not in @app.on_event("startup"): FastAPI ignores on_event handlers when the app has a lifespan.
+        # Awaited, so the tables exist before anything else uses them; in a thread, because it is blocking database work.
+        from demo_db import bootstrap_admin
+        await asyncio.to_thread(bootstrap_admin)
         from demo_reset_handler import start_scheduler, stop_scheduler
         await start_scheduler()
     # Fire-and-forget: warm the REST APIs OpenAPI-spec cache in the background
@@ -113,6 +117,7 @@ async def _lifespan(app: FastAPI):
     await boot_stop()
     await jup_stop()
     await obs_stop()
+    await asyncio.to_thread(executor.shutdown, wait=True)
 
 
 app = FastAPI(
@@ -833,19 +838,6 @@ async def refresh_commands():
     except Exception as e:
         print_basic_exception(e)
         raise HTTPException(status_code=500, detail=f"Refresh failed: {e}")
-
-
-@app.on_event("startup")
-async def on_startup():
-    from demo_config import DEMO_MODE
-    if DEMO_MODE:
-        from demo_db import bootstrap_admin
-        bootstrap_admin()
-
-
-@app.on_event("shutdown")
-async def on_shutdown():
-    executor.shutdown(wait=True)
 
 
 class NoCacheStaticFiles(StaticFiles):

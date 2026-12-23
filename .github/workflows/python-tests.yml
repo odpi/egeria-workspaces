@@ -165,6 +165,11 @@ jobs:
       run: |
         pytest tests/test_start_script_builds.py
 
+    - name: The first admin of a new demo is created when the Portal starts (both stacks)
+      run: |
+        (cd compose-configs/egeria-quickstart/PyegeriaWebHandler && pytest tests/test_first_demo_admin.py)
+        (cd compose-configs/egeria-freshstart/PyegeriaWebHandler && pytest tests/test_first_demo_admin.py)
+
     - name: Run Quickstart Handler tests
       run: |
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_fastapi_handler_health.py compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_mcp_server_basic.py

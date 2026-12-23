@@ -14,7 +14,16 @@ W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; umask 077
 kubectl get ns "$NS" >/dev/null 2>&1 || kubectl create ns "$NS" >/dev/null
 # The Portal's demo sign-in database is Postgres in current images (demo_db.py: DEMO_DB_*, schema demo_auth in database coco_pharma): the test
 # Postgres from kind_infra.sh, with a demo_user role. (Without it the sign-in answers 500, though the rate limit still counts first.)
+# The Portal finds it by its default host name, egeria-shared-postgres: the chart owns DEMO_DB_HOST, so extraEnv may not set it.
 bash "$HERE/kind_infra.sh" "$NS" >/dev/null
+kubectl -n "$NS" apply -f - >/dev/null <<YAML
+apiVersion: v1
+kind: Service
+metadata: {name: egeria-shared-postgres}
+spec:
+  selector: {app: postgres}
+  ports: [{port: 5442, targetPort: 5442}]
+YAML
 kubectl -n "$NS" rollout status deploy/postgres --timeout=180s >/dev/null
 openssl rand -hex 16 | tr -d '\n' > "$W/dbpw"
 kubectl -n "$NS" exec -i deploy/postgres -- psql -p 5442 -U postgres -q >/dev/null 2>&1 <<SQL || true
@@ -28,7 +37,6 @@ cat > "$W/v.yaml" <<YAML
 extraEnv:
   - {name: ADMIN_BOOTSTRAP_EMAIL, value: admin@example.test}
   - {name: ADMIN_BOOTSTRAP_PASSWORD, valueFrom: {secretKeyRef: {name: demo-admin, key: password}}}
-  - {name: DEMO_DB_HOST, value: postgres}
   - {name: DEMO_DB_PORT, value: "5442"}
   - {name: DEMO_DB_PASSWORD, valueFrom: {secretKeyRef: {name: demo-admin, key: dbpassword}}}
 YAML
