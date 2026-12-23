@@ -2027,17 +2027,19 @@ def test_the_card_marks_it_and_gives_the_reason_as_written():
 
 def test_no_list_is_not_published_never_no_problems():
     text = " ".join(re_text(re_annotation()))
-    assert "The paths of these problems aren’t published to Egeria. See them in Resource Explorer." in text
+    assert "The paths of these problems aren’t in the current result. See them in Resource Explorer." in text
     assert "no problems" not in text.lower() and "Path" not in re_text(re_annotation())
     text = " ".join(re_text(re_annotation(violationsNotListed="too many findings to list paths")))
-    assert "aren’t published to Egeria (too many findings to list paths)." in text
+    assert "aren’t in the current result (too many findings to list paths)." in text
+    text = " ".join(re_text(re_annotation(violationCount=1, violationsByKind={"MISNAMED": 1})))
+    assert "The path of this problem isn’t in the current result. See it in Resource Explorer." in text
     text = " ".join(re_text(re_annotation(drop=("violationCount", "conformingCount", "violationsByKind"))))
-    assert "problems not recorded" in text and "The paths aren’t published" in text and "Conforms" not in text
+    assert "problems not recorded" in text and "The paths aren’t in the current result" in text and "Conforms" not in text
 
 
 def test_an_empty_list_with_a_total_of_zero_conforms():
     text = re_text(re_annotation(score=100, detail="paths", conformingCount=240, violationCount=0, violationsByKind={}, violations=[]))
-    assert "Conforms: no problems found in 240 checks (3 not checked)." in text and not any("published" in s for s in text)
+    assert "Conforms: no problems found in 240 checks (3 not checked)." in text and not any("current result" in s for s in text)
 
 
 def test_an_empty_list_never_hides_a_total():

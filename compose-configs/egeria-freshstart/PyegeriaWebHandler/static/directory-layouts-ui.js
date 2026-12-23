@@ -143,8 +143,8 @@ function dlReMarkText(checks) {
 // What a check says about its paths, when the table doesn't show all of them; null when it does, or when none were found.
 function dlRePathsText(c) {
   if (c.violationCount === 0) return null;
-  if (!c.violationsListed) return 'The paths ' + (c.violationCount ? 'of these problems ' : '') + 'aren’t published to Egeria' +
-    (c.notListedWords ? ' (' + c.notListedWords + ')' : '') + '. See them in Resource Explorer.';
+  if (!c.violationsListed) return (c.violationCount === 1 ? 'The path of this problem isn’t' : 'The paths ' + (c.violationCount ? 'of these problems ' : '') + 'aren’t') +
+    ' in the current result' + (c.notListedWords ? ' (' + c.notListedWords + ')' : '') + '. See ' + (c.violationCount === 1 ? 'it' : 'them') + ' in Resource Explorer.';
   var n = c.violationsListedCount, m = c.violationCount;
   if (typeof m !== 'number') return n ? null : 'No paths are listed, and how many problems there are is not recorded.';
   return n < m ? (n ? 'The first ' + n + ' of ' + m + ' problems are listed' : 'None of the ' + m + ' problems is listed') + '. See the rest in Resource Explorer.' : null;
