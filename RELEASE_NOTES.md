@@ -98,6 +98,9 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
 - **On Linux, give the Kafka data a new owner before the first start.** The shared Kafka is now 4.4.0 and runs as a
   different user. See *Kafka image versions* in the
   [shared infrastructure README](compose-configs/shared-infra/README.md) ([#918](https://github.com/odpi/egeria-workspaces/pull/918)).
+- **A demo with no admin gets one at its next start.** The Portal now creates the account named by
+  `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD`, which it didn't do before. If you set these, check that the
+  password is a strong one before you start.
 - **MCP clients need the new token.** The token that used to be published is refused. Each stack makes its own on the
   first start; read `MCP_ACCESS_TOKEN` from the stack's `.env` ([#914](https://github.com/odpi/egeria-workspaces/pull/914)).
 - **Superset**: if you already run it, replacing its old secret key means entering its stored database passwords again.

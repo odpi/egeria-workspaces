@@ -185,7 +185,7 @@ def set_config(key: str, value: str) -> None:
 
 def bootstrap_admin() -> None:
     """Create an admin account from ADMIN_BOOTSTRAP_EMAIL/PASSWORD env vars if no admin exists."""
-    email    = os.environ.get("ADMIN_BOOTSTRAP_EMAIL", "").strip()
+    email    = os.environ.get("ADMIN_BOOTSTRAP_EMAIL", "").strip().lower()   # as sign-in looks it up
     password = os.environ.get("ADMIN_BOOTSTRAP_PASSWORD", "").strip()
     if not email or not password:
         return
@@ -194,6 +194,10 @@ def bootstrap_admin() -> None:
         with Session(get_engine()) as db:
             if db.query(User).filter_by(role="admin").first():
                 return  # at least one admin already exists
+            if db.query(User).filter_by(email=email).first():
+                print("[demo] Bootstrap admin NOT created: ADMIN_BOOTSTRAP_EMAIL already belongs to a user "
+                      "who isn't an admin. Use another address.", flush=True)
+                return
             user = User(
                 id=str(uuid.uuid4()),
                 display_name="Admin",
