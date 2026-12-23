@@ -9,6 +9,8 @@ Endpoints:
   GET /api/tech-catalog/directory-layouts          -> the layouts, shared and private, with their rule and folder count
   GET /api/tech-catalog/directory-layouts/{guid}   -> expected structure, rule and its details, folders following it
                                                       with their totals, mermaid graph
+  GET /api/tech-catalog/resource-explorer-layout-checks -> the folders with a layout check by Resource Explorer, for the
+                                                      Folders tab (Egeria can't survey them, so a rule may not list them)
   GET /api/tech-catalog/folders/{guid}/layout      -> the folder card: each layout the folder has, with its latest
                                                       findings and history
 
@@ -938,6 +940,37 @@ async def _specification_use(reader: _Reader, spec_guid: str, scope: tuple = (),
             "folders": sorted(folders.values(), key=lambda f: (f["displayName"] or "").lower())}
 
 
+async def _re_check_folders(reader: _Reader, _guid: str, scope: tuple = (), fresh: bool = False) -> dict:
+    """{folders: [{..., checks, parents, parentsRead}], unplaced, capped}: every folder with a Resource Explorer check the
+    viewer is shown, found from the annotations by name: one read gives each with its folder (`annotationSubjects`), so
+    no folder without one is read. `unplaced`: results that came with no folder."""
+    async def page(start, size):
+        found = await reader.find(lambda: reader.explorer._async_get_elements_by_property_value(
+            RE_CHECK, ["annotationType"], "DirectoryStructureAnnotation", graph_query_depth=1, output_format="JSON",
+            start_from=start, page_size=size))
+        # pyegeria says "nothing found" in words; every other failure is raised
+        return [{"guid": e64.hdr(e).get("guid"), "element": e} for e in found] if isinstance(found, list) else []
+
+    rows, capped = await _all_pages(page)
+    folders, unplaced = {}, 0
+    for a in (r["element"] for r in rows):
+        if (a.get("properties") or {}).get("annotationType") != RE_CHECK:
+            continue
+        on = [s.get("relatedElement") or {} for s in a.get("annotationSubjects") or [] if isinstance(s, dict)]
+        on = [f for f in on if _is_folder(f)]
+        unplaced += not on
+        view = re_check_view(a)
+        for f in on:
+            row = folders.setdefault(e64.hdr(f).get("guid"), {**_folder_brief(f), "checks": []})
+            row["checks"].append({k: view[k] for k in ("displayName", "cannotSurveyWords")} if view else
+                                 {"displayName": "a result that could not be read", "cannotSurveyWords": ""})
+    inside = await _parents(reader, list(folders), scope, fresh)
+    for guid, f in folders.items():
+        f["parents"], f["parentsRead"] = inside[guid]["parents"], inside[guid]["read"]
+    return {"folders": sorted(folders.values(), key=lambda f: (f["displayName"] or "").lower()), "unplaced": unplaced,
+            "capped": capped}
+
+
 def _viewer(request: Request) -> str:
     token = request.headers.get("X-Egeria-Token") or ""
     return (hashlib.sha256(token.encode()).hexdigest()[:16] if token else "service") + lineage_key()
@@ -1274,6 +1307,26 @@ async def get_directory_layout(guid: str, request: Request, response: Response, 
         raise
     except Exception as exc:  # noqa: BLE001
         raise_egeria_http_error(exc, "get_directory_layout")
+
+
+@router.get("/api/tech-catalog/resource-explorer-layout-checks", responses=EGERIA_ERROR_RESPONSES)
+async def list_resource_explorer_checks(request: Request, response: Response, url: Optional[str] = Query(None),
+                                        server: Optional[str] = Query(None), fresh: bool = Query(False)):
+    """The folders with a Resource Explorer layout check. A read that fails is an error, never an empty list."""
+    try:
+        started = time.perf_counter()
+        reader, absence, _ = await _open(url, server)
+        opened = time.perf_counter()
+        if absence:
+            return {**absence, "folders": None}
+        found, _, _ = await _cached_use(reader, (_viewer(request), url, server, "resource-explorer"), "", fresh,
+                                        _re_check_folders)
+        server_timing(response, "resource-explorer-checks", started, opened, reader)
+        return {"state": "read", **found}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise_egeria_http_error(exc, "list_resource_explorer_checks")
 
 
 @router.get("/api/tech-catalog/folders/{guid}/layout", responses=EGERIA_ERROR_RESPONSES)
