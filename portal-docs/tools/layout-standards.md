@@ -4,8 +4,14 @@
 # Layout standards and formats
 
 Folder layouts (a simulation sweep, a BIDS dataset, a code repository, lakehouse partitions) are recognised and checked
-by pyegeria's layout recognition, `pyegeria.layout`, and can be validated by Egeria itself once a layout is published as
-an Egeria directory layout template and Egeria's folder survey checks it.
+by pyegeria's layout recognition, `pyegeria.layout`.
+
+Egeria can check them too. Publish a layout to Egeria as a **folder layout specification**, and Egeria's own folder survey
+checks the folders that a layout rule applies it to. On Egeria 6.4, Resource Explorer shows what Egeria found next to its
+own check of the profile you chose; it doesn't compare the two. To see the published specifications and each folder's
+result in the Portal, open **The Catalog → Data Assets → Directory Layouts**.
+
+An Egeria without folder layout specifications (model 0583) checks the older directory layout template instead.
 
 The list of layouts and formats is kept in one place, generated from the profiles that ship with pyegeria:
 
@@ -15,7 +21,9 @@ The list of layouts and formats is kept in one place, generated from the profile
 For each shipped layout profile it says:
 
 - what the profile recognises;
-- whether it can be published as an Egeria layout template, and what the template cannot carry (by gap number);
+- whether it can be published as an Egeria folder layout specification, and what the specification cannot carry (by gap
+  number);
+- whether it can be published as the older template, for an Egeria without specifications;
 - which public notebook covers it, and how far its scenario has been taken.
 
 It also lists Egeria's own compound asset rules (Zarr stores, XDMF with HDF5, OpenFOAM cases, Delta Lake tables,
