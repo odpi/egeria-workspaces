@@ -119,6 +119,17 @@ if [[ -z "$EGERIA_ADMIN_CALLER_PASSWORD_VAL" && -f .env ]]; then
   EGERIA_ADMIN_CALLER_PASSWORD_VAL="$(grep -E '^EGERIA_ADMIN_CALLER_PASSWORD=' .env | head -n1 | cut -d= -f2- || true)"
 fi
 
+# DEMO_DB_PASSWORD: the password of the Postgres login the Portal keeps its own data with. Both stacks share the login, so
+# there is one value, in shared-infra/.env (shared-infra/gen-env.sh generates it); it is copied here for compose. An
+# exported value wins, as there. Without a shared-infra/.env (shared-infra on another machine) this .env's value is kept.
+DEMO_DB_PASSWORD_VAL="${DEMO_DB_PASSWORD:-}"
+for _demo_db_file in "${SCRIPT_DIR}/../shared-infra/.env" .env; do
+  if [[ -z "$DEMO_DB_PASSWORD_VAL" && -f "$_demo_db_file" ]]; then
+    DEMO_DB_PASSWORD_VAL="$(grep -E '^DEMO_DB_PASSWORD=' "$_demo_db_file" | head -n1 | cut -d= -f2- || true)"
+    DEMO_DB_PASSWORD_VAL="${DEMO_DB_PASSWORD_VAL%\'}"; DEMO_DB_PASSWORD_VAL="${DEMO_DB_PASSWORD_VAL#\'}"
+  fi
+done
+
 # JWT_SECRET (RK-24b, 2026-11-18): signs the Portal's session cookies. This script rewrites .env every run, which
 # used to drop it, so the compose default (a value published in the repo) signed every freshstart's sessions.
 # An exported value wins, else the one already in .env is kept, else a random one is generated on this first run.
@@ -180,6 +191,7 @@ KAFKA_BOOTSTRAP_SERVERS=egeria-shared-kafka:9192
 HOST_GATEWAY_IP=${HOST_GATEWAY_IP}
 EGERIA_MEM_LIMIT=${EGERIA_MEM_LIMIT_VAL}
 CONFIG_JSON="${CONFIG_JSON_ESCAPED}"
+DEMO_DB_PASSWORD=${DEMO_DB_PASSWORD_VAL}
 EOF
 printf 'JWT_SECRET=%s\n' "$JWT_SECRET_VAL" >> "$TMP_ENV"
 printf 'MCP_ACCESS_TOKEN=%s\n' "$MCP_ACCESS_TOKEN_VAL" >> "$TMP_ENV"

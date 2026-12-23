@@ -39,7 +39,7 @@ def _config(cwd: Path, compose: str, env_extra: dict, tmp_path: Path):
     env = {k: v for k, v in os.environ.items()
            if k not in ("QUICKSTART_PERSONA_PASSWORD", "EGERIA_ADMIN_CALLER_PASSWORD")}
     # JWT_SECRET became required (RK-24b) after this test was written; a placeholder lets config render.
-    env.update({"HOST_FQDN": "po45.test", "JWT_SECRET": "po45-test-placeholder"}, **env_extra)
+    env.update({"HOST_FQDN": "po45.test", "JWT_SECRET": "po45-test-placeholder", "DEMO_DB_PASSWORD": "placeholder"}, **env_extra)
     return subprocess.run(["docker", "compose", "--env-file", str(env_file), "-f", compose, "config", "--format", "json"],
                           cwd=cwd, env=env, capture_output=True, text=True, timeout=120)
 

@@ -26,6 +26,9 @@ On first run the script will prompt for:
 - **TLS certificate directory** — a host directory containing `server.crt`, `server.key`, and `server-ca.crt`. **Leave blank** to have the script request one from **Let's Encrypt** automatically instead (needs `SITE_URL`'s domain to already resolve to this host and port 80 reachable from the internet) — see [SSL / HTTPS](#ssl--https).
 - **Admin bootstrap email and password** — the initial admin account created on first startup (the email also doubles as the Let's Encrypt contact address if you use the automatic option above)
 
+> **Run demo mode behind a firewall.** Demo mode opens the database port (5442) to your network, not only to this
+> computer. Run it only behind a firewall that blocks that port from outside your network.
+
 Answers are saved to `compose-configs/egeria-quickstart/.env.demo` (mode 600, gitignored) and reused on subsequent `--demo` runs. To change any value, edit `.env.demo` directly.
 
 The script also generates a JWT secret automatically if one is not already set, and writes a runtime `ssl-define.conf` that tells Apache the SSL server name (derived from the current `HOST_FQDN`).
@@ -112,7 +115,7 @@ The demo auth tables (`users`, `events`, `config`) live in the **`demo_auth` sch
 | `DEMO_DB_NAME` | `coco_pharma` | Database name |
 | `DEMO_DB_SCHEMA` | `demo_auth` | Schema for auth tables |
 | `DEMO_DB_USER` | `demo_user` | DB user |
-| `DEMO_DB_PASSWORD` | `demo4egeria` | DB password — **set in `.env`, never in yaml** |
+| `DEMO_DB_PASSWORD` | none: `./quick-start-local` generates one into `compose-configs/shared-infra/.env` on the first run and keeps it | Password of the DB user. Both stacks share the login and this one value; see ["The Portal's database login"](../../shared-infra/README.md#the-portals-database-login) — never in yaml |
 
 Schema and tables are created automatically on first startup via SQLAlchemy (`Base.metadata.create_all`).
 
@@ -429,7 +432,7 @@ From inside the container (replace `docker` with `podman` as appropriate):
 docker exec -it egeria-shared-postgres psql -h localhost -p 5442 -U demo_user -d coco_pharma
 ```
 
-From the host (port 5442 is exposed by default):
+From the host (port 5442 is exposed by default). It asks for the password, which is `DEMO_DB_PASSWORD` in `compose-configs/shared-infra/.env`:
 
 ```bash
 psql -h localhost -p 5442 -U demo_user -d coco_pharma
@@ -631,7 +634,7 @@ Before making a deployment public:
 - [ ] Obsidian ports 8860/8861 NOT exposed to the internet (default `127.0.0.1`); if `OBSIDIAN_BIND_ADDR` is widened, `OBSIDIAN_PASSWORD` is set
 - [ ] Airflow (8072) and Marquez (3000, 5050, 5051) NOT exposed to the internet (`127.0.0.1` in demo mode); Marquez published only through an authenticated, read-only Apache vhost
 - [ ] Router/firewall forwards only 443 (and 80 for ACME) to this host — every quickstart service publishes on all interfaces by default
-- [ ] `DEMO_DB_PASSWORD` and `EGERIA_META_DB_PASSWORD` set in `.env.demo` if changed from defaults
+- [ ] `DEMO_DB_PASSWORD` is in `compose-configs/shared-infra/.env` (the start script generates it); `EGERIA_META_DB_PASSWORD` set in `.env.demo` if changed from its default
 - [ ] Egeria data store pre-loaded with Coco Pharmaceuticals data before announcing the demo
 - [ ] `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` set in `.env.demo` so admin is created on first startup
 

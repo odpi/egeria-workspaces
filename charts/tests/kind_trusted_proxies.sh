@@ -25,17 +25,20 @@ spec:
   ports: [{port: 5442, targetPort: 5442}]
 YAML
 kubectl -n "$NS" rollout status deploy/postgres --timeout=180s >/dev/null
+openssl rand -hex 16 | tr -d '\n' > "$W/dbpw"
 kubectl -n "$NS" exec -i deploy/postgres -- psql -p 5442 -U postgres -q >/dev/null 2>&1 <<SQL || true
-CREATE ROLE demo_user LOGIN PASSWORD 'demo4egeria';
+CREATE ROLE demo_user LOGIN PASSWORD '$(cat "$W/dbpw")';
+ALTER ROLE demo_user PASSWORD '$(cat "$W/dbpw")';
 CREATE DATABASE coco_pharma OWNER demo_user;
 SQL
 openssl rand -hex 16 | tr -d '\n' > "$W/pw"
-kubectl -n "$NS" create secret generic demo-admin --from-file=password="$W/pw" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+kubectl -n "$NS" create secret generic demo-admin --from-file=password="$W/pw" --from-file=dbpassword="$W/dbpw" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 cat > "$W/v.yaml" <<YAML
 extraEnv:
   - {name: ADMIN_BOOTSTRAP_EMAIL, value: admin@example.test}
   - {name: ADMIN_BOOTSTRAP_PASSWORD, valueFrom: {secretKeyRef: {name: demo-admin, key: password}}}
   - {name: DEMO_DB_PORT, value: "5442"}
+  - {name: DEMO_DB_PASSWORD, valueFrom: {secretKeyRef: {name: demo-admin, key: dbpassword}}}
 YAML
 helm dependency update "$CHARTS/egeria-portal" >/dev/null
 install() {   # extra helm args

@@ -120,7 +120,7 @@ def _env_default_literal(node):
 
 # Reported, not changed in PO-45 (database credentials, not the Egeria service password; their defaults are
 # used by the database set-up across the stack): listed here by name so a new one still fails.
-_REPORTED = {("demo_config.py", "DEMO_DB_PASSWORD"), ("demo_config.py", "EGERIA_META_DB_PASSWORD")}
+_REPORTED = {("demo_config.py", "EGERIA_META_DB_PASSWORD")}
 
 
 def test_no_handler_file_carries_a_built_in_password():

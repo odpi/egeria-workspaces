@@ -20,3 +20,4 @@ static/egeria-diagrams.js
 diagrams_handler.py
 static/catalog-back.js
 static/file-state.js
+demo_db_access.py

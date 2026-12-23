@@ -95,6 +95,11 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
 - **Start the usual way.** After you update your checkout, `./quick-start-local` and `./fresh-start-local` rebuild
   whatever changed, including the Egeria platform, so the first start takes longer. Use `--no-build` to keep the images
   you have.
+- **Run the start script straight after you update your checkout.** The first start generates a password for the demo
+  database login (`DEMO_DB_PASSWORD` in `compose-configs/shared-infra/.env`) and sets the login to match; until then the
+  Portal can't use its own database. If one machine runs both Quickstart and Freshstart, run both start scripts. To go
+  back to an earlier version, see *The Portal's database login* in the
+  [shared infrastructure README](compose-configs/shared-infra/README.md).
 - **On Linux, give the Kafka data a new owner before the first start.** The shared Kafka is now 4.4.0 and runs as a
   different user. See *Kafka image versions* in the
   [shared infrastructure README](compose-configs/shared-infra/README.md) ([#918](https://github.com/odpi/egeria-workspaces/pull/918)).

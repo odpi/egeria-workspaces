@@ -16,7 +16,8 @@ from typing import Generator, Optional
 from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session
 
-from demo_config import DEMO_DB_SCHEMA, DEMO_DB_URL
+from demo_config import DEMO_DB_SCHEMA
+from demo_db_access import demo_db_url, describe
 
 # ── Models ─────────────────────────────────────────────────────────────────────
 
@@ -108,7 +109,7 @@ def get_engine():
     global _engine
     if _engine is None:
         _engine = create_engine(
-            DEMO_DB_URL,
+            demo_db_url(),
             pool_pre_ping=True,
             connect_args={"options": f"-csearch_path={DEMO_DB_SCHEMA},public"},
         )
@@ -211,7 +212,7 @@ def bootstrap_admin() -> None:
             db.commit()
             print(f"[demo] Bootstrap admin created: {email}", flush=True)
     except Exception as e:
-        print(f"[demo] Bootstrap admin FAILED: {e}", flush=True)
+        print(f"[demo] Bootstrap admin FAILED: {describe(e)}", flush=True)
 
 
 # ── Event helper ───────────────────────────────────────────────────────────────
