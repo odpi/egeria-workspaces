@@ -26,6 +26,9 @@ On first run the script will prompt for:
 - **TLS certificate directory** — a host directory containing `server.crt`, `server.key`, and `server-ca.crt`. **Leave blank** to have the script request one from **Let's Encrypt** automatically instead (needs `SITE_URL`'s domain to already resolve to this host and port 80 reachable from the internet) — see [SSL / HTTPS](#ssl--https).
 - **Admin bootstrap email and password** — the initial admin account created on first startup (the email also doubles as the Let's Encrypt contact address if you use the automatic option above)
 
+> **Run demo mode behind a firewall.** Demo mode opens the database port (5442) to your network, not only to this
+> computer. Run it only behind a firewall that blocks that port from outside your network.
+
 Answers are saved to `compose-configs/egeria-quickstart/.env.demo` (mode 600, gitignored) and reused on subsequent `--demo` runs. To change any value, edit `.env.demo` directly.
 
 The script also generates a JWT secret automatically if one is not already set, and writes a runtime `ssl-define.conf` that tells Apache the SSL server name (derived from the current `HOST_FQDN`).
