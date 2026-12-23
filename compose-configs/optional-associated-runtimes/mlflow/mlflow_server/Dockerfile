@@ -2,7 +2,7 @@
 # Copyright Contributors to the Egeria project
 
 # Use a lightweight official Python image as the base
-FROM docker.io/library/python:3.14-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f
+FROM docker.io/library/python:3.14-slim@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76
 
 # Set environment variables to silence dependency warnings
 ENV PIP_ROOT_USER_ACTION=ignore \
