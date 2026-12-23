@@ -31,7 +31,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Session
 
-from demo_config import DEMO_DB_URL, SERVER_MANAGED_AUTH, DEMO_MODE, jwt_signing_key
+from demo_db_access import DB_UNAVAILABLE, demo_db_url
+from demo_config import SERVER_MANAGED_AUTH, DEMO_MODE, jwt_signing_key
 
 # ── Schema / table ─────────────────────────────────────────────────────────────
 
@@ -76,7 +77,7 @@ _engine = None
 def _get_engine():
     global _engine
     if _engine is None:
-        _engine = create_engine(DEMO_DB_URL, pool_pre_ping=True)
+        _engine = create_engine(demo_db_url(), pool_pre_ping=True)
         with _engine.connect() as conn:
             conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {_SCHEMA}"))
             conn.commit()
@@ -221,6 +222,8 @@ def submit_feedback(req: FeedbackRequest, request: Request):
             db.add(record)
             db.commit()
         return {"status": "ok"}
+    except DB_UNAVAILABLE:
+        raise   # answered in words by demo_db_access: the driver\'s text holds the address
     except Exception as exc:
         logger.exception("submit_feedback failed")
         raise HTTPException(status_code=500, detail=str(exc))
@@ -244,6 +247,8 @@ def get_feedback(
                 q = q.filter(UserFeedback.env == env)
             rows = q.limit(limit).all()
             return [_row_dict(r) for r in rows]
+    except DB_UNAVAILABLE:
+        raise   # answered in words by demo_db_access: the driver\'s text holds the address
     except Exception as exc:
         logger.exception("get_feedback failed")
         raise HTTPException(status_code=500, detail=str(exc))
@@ -262,6 +267,8 @@ def get_feedback_stats(request: Request):
             avg_raw    = db.query(func.avg(UserFeedback.rating)).filter(UserFeedback.rating != None).scalar()
             avg_rating = round(float(avg_raw), 1) if avg_raw is not None else None
             return {"total": total, "new": new_count, "wants_response": wants_resp, "avg_rating": avg_rating}
+    except DB_UNAVAILABLE:
+        raise   # answered in words by demo_db_access: the driver\'s text holds the address
     except Exception as exc:
         logger.exception("get_feedback_stats failed")
         raise HTTPException(status_code=500, detail=str(exc))
@@ -283,6 +290,8 @@ def triage_feedback(record_id: str, body: TriageRequest, request: Request):
         return {"status": "ok"}
     except HTTPException:
         raise
+    except DB_UNAVAILABLE:
+        raise   # answered in words by demo_db_access: the driver\'s text holds the address
     except Exception as exc:
         logger.exception("triage_feedback failed")
         raise HTTPException(status_code=500, detail=str(exc))

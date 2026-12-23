@@ -88,6 +88,8 @@ async def _lifespan(app: FastAPI):
     import demo_config
     if demo_config.mcp_access_token() == "":
         logger.warning(demo_config.MCP_OFF_WORDS)
+    # One log line if the Portal's own database can't be used; in the background, so it never delays the start.
+    app.state.demo_db_check_task = asyncio.create_task(demo_db_access.log_state_at_startup())
     from obsidian_lock_handler import start_scheduler as obs_start, stop_scheduler as obs_stop
     from jupyter_lock_handler import start_scheduler as jup_start, stop_scheduler as jup_stop
     from bootstrap_monitor_handler import start_scheduler as boot_start, stop_scheduler as boot_stop
@@ -142,6 +144,9 @@ app = FastAPI(
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+# The Portal's own database can't be used: say so in words, not as a server error.
+import demo_db_access  # noqa: E402
+demo_db_access.register(app)
 
 # PO-82: the MCP token comes from MCP_ACCESS_TOKEN (demo_config), with no published default. Unset: MCP is off and its
 # endpoints answer with words. The published value is refused at startup (see _lifespan) and, if it got here anyway, per request.

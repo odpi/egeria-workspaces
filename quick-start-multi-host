@@ -231,6 +231,9 @@ EOF
   echo "[quick-start-multi-host] Building quickstart images (pulling newer base images when available)..."
   $COMPOSE_CMD -p egeria-quickstart -f egeria-quickstart.yaml build "${COMPOSE_BUILD_FLAGS[@]}"
 
+  # As late as possible, and before the Portal is recreated: it stops this script if it fails (see the script's header).
+  ../shared-infra/set-demo-db-password.sh quickstart
+
   echo "[quick-start-multi-host] Starting quickstart stack with external Kafka listeners..."
   $COMPOSE_CMD -p egeria-quickstart \
     -f egeria-quickstart.yaml \

@@ -155,6 +155,12 @@ jobs:
       run: |
         pytest tests/test_seeded_documents_commands.py
 
+    - name: The Portal's database login has a generated password, and the Portal says so when it can't sign in (both stacks)
+      run: |
+        pytest tests/test_demo_db_password.py
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_demo_db_access.py
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_demo_db_access.py
+
     - name: Run start-script image build tests
       run: |
         pytest tests/test_start_script_builds.py

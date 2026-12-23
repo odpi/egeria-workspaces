@@ -97,6 +97,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A platform address may end in a slash**, quickstart and freshstart. The Portal accepted one, but the calls it then made to Egeria were refused. The slash is now dropped.
 
 ### Security
+- **The demo database login's password is generated.** It comes from `DEMO_DB_PASSWORD` in `shared-infra/.env`, one value for
+  both stacks; the start scripts set the login to match just before they recreate the Portal, which connects by container
+  name. Without it the Portal says which setting is missing, and sign-in says it isn't available right now.
 - **The Portal's Kroki diagram route is rate-limited**, quickstart and freshstart: `POST /api/diagrams/mermaid` takes 60 draws a minute per client (`DIAGRAM_LIMIT`, keyed on the real client address as the sign-in limits are). Any signed-in user could send it source, and each draw is a headless-browser render on the host. Pele draws in the browser and is not affected; only the Kroki backup counts, or every diagram where the renderer is set to Kroki.
 - **The freshstart Portal has a server-side sign-in gate** ([#912](https://github.com/odpi/egeria-workspaces/pull/912)). Before it, a read route answered a caller with no session as the Portal's service user.
 - **`/api/egeria-token` needs a signed-in user when no password is sent** ([#907](https://github.com/odpi/egeria-workspaces/pull/907)). On freshstart, an empty request used to mint a token for the service user.
