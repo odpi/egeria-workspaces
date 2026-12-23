@@ -45,6 +45,8 @@ def infra(tmp_path):
     bindir.mkdir()
     (bindir / "docker").write_text(ENGINE)
     (bindir / "docker").chmod(0o755)
+    (bindir / "grep").write_text(f'#!/bin/bash\nprintf "%s\\n" "$*" >> "{tmp_path}/grep-args"\nexec /usr/bin/grep "$@"\n')
+    (bindir / "grep").chmod(0o755)
     env = {"PATH": f"{bindir}:/usr/bin:/bin", "HOME": str(tmp_path), "LOG": str(tmp_path / "log"),
            "CONTAINER_ENGINE": "docker", "DEMO_DB_PASSWORD_ATTEMPTS": "1"}
 
@@ -132,6 +134,8 @@ def test_it_says_when_the_other_stack_needs_its_own_start(infra, other, noted):
     assert r.returncode == 0
     assert ("freshstart-pyegeria-web is also running" in r.stderr) is noted
     assert VALUE not in r.stdout + r.stderr
+    if (infra.log.parent / "grep-args").exists():       # nor on the command line of the comparison
+        assert VALUE not in (infra.log.parent / "grep-args").read_text()
 
 
 @pytest.mark.parametrize("script,stack", START.items())

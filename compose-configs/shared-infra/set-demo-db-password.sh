@@ -69,7 +69,8 @@ done
 
 # The login is shared, and a running container keeps the value it was created with.
 _other_env="$($CONTAINER_ENGINE inspect -f '{{if .State.Running}}{{range .Config.Env}}{{println .}}{{end}}{{end}}' "$OTHER_CONTAINER" 2>/dev/null || true)"
-if [[ -n "$_other_env" ]] && ! grep -qxF "DEMO_DB_PASSWORD=${DEMO_DB_PASSWORD}" <<<"$_other_env"; then
+# Compared in bash: a grep for it would put the value on a command line.
+if [[ -n "$_other_env" && $'\n'"$_other_env"$'\n' != *$'\n'"DEMO_DB_PASSWORD=${DEMO_DB_PASSWORD}"$'\n'* ]]; then
   echo "[shared-infra] NOTE: ${OTHER_CONTAINER} is also running, with an earlier password for the demo database login." >&2
   echo "[shared-infra]   Its new database connections fail until you run its own start script: ${OTHER_START}." >&2
 fi
