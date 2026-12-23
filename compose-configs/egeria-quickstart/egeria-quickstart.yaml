@@ -340,6 +340,9 @@ services:
       DEMO_MODE: "false"
       DEMO_DB_PATH: "/app/demo-data/demo.db"
       FEEDBACK_DB_PATH: "/app/demo-data/feedback.db"
+      # The Portal's own database login (favorites, feedback, demo accounts), used in every mode. No published default:
+      # shared-infra/gen-env.sh generates it, and quick-start-local sets the login's password to match.
+      DEMO_DB_PASSWORD: "${DEMO_DB_PASSWORD:?DEMO_DB_PASSWORD is not set: run ./quick-start-local, which generates one and sets the database login to match}"
       # No published default (PO-46b): quick-start-local's gen-env.sh generates JWT_SECRET into .env and keeps it.
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET is not set: run ./quick-start-local, which generates one into compose-configs/egeria-quickstart/.env}"
       SITE_URL: "${SITE_URL:-https://localhost:8843}"

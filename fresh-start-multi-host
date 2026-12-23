@@ -135,6 +135,9 @@ MSG
   echo "[fresh-start-multi-host] Building freshstart images (pulling newer base images when available)..."
   $COMPOSE_CMD -p egeria-freshstart -f egeria-freshstart.yaml build "${COMPOSE_BUILD_FLAGS[@]}"
 
+  # As late as possible, and before the Portal is recreated: it stops this script if it fails (see the script's header).
+  ../shared-infra/set-demo-db-password.sh freshstart
+
   echo "[fresh-start-multi-host] Starting freshstart stack with external Kafka listeners..."
   # egeria-freshstart-docker.yaml keeps Jupyter waiting for a healthy platform on Docker
   # (left out for Podman: podman-compose 1.5.0 blocks indefinitely on service_healthy).

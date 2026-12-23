@@ -810,6 +810,9 @@ EOF
     APACHE_BUILD_OK=0
   fi
 
+  # As late as possible, and before the Portal is recreated: it stops this script if it fails (see the script's header).
+  ../shared-infra/set-demo-db-password.sh quickstart
+
   echo "[quick-start-local] Starting core quickstart stack..."
 
   if [[ "$CONTAINER_ENGINE" == "podman" ]]; then

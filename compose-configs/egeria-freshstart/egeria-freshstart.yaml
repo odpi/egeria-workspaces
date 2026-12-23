@@ -205,6 +205,9 @@ services:
       # ── Auth (Egeria-backed, no SQLite) ──────────────────────────────────────
       DEMO_MODE: "false"
       FEEDBACK_DB_PATH: "/app/demo-data/feedback.db"
+      # The Portal's own database login (favorites, feedback, demo accounts), used in every mode. No published default:
+      # shared-infra/gen-env.sh generates it, and fresh-start-local sets the login's password to match.
+      DEMO_DB_PASSWORD: "${DEMO_DB_PASSWORD:?DEMO_DB_PASSWORD is not set: run ./fresh-start-local, which generates one and sets the database login to match}"
       # No published default (RK-24b): gen-env.sh generates JWT_SECRET into .env on the first run and keeps it.
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET is not set: run ./fresh-start-local, which generates one into compose-configs/egeria-freshstart/.env}"
       SITE_URL: "${SITE_URL:-https://localhost:7843}"

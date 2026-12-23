@@ -343,6 +343,9 @@ MSG
     COMPOSE_FILES+=(-f egeria-freshstart-ipv6.yaml)
   fi
 
+  # As late as possible, and before the Portal is recreated: it stops this script if it fails (see the script's header).
+  ../shared-infra/set-demo-db-password.sh freshstart
+
   echo "[fresh-start-local] Starting core freshstart stack (host-gateway mappings enabled)..."
   if [[ "$CONTAINER_ENGINE" == "podman" ]]; then
     # podman-compose up -d can block indefinitely if prior containers are stuck stopping/starting.

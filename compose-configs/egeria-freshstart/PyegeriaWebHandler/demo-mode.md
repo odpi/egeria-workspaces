@@ -120,7 +120,7 @@ The demo auth tables (`users`, `events`, `config`) live in the **`demo_auth` sch
 | `DEMO_DB_NAME` | `coco_pharma` | Database name |
 | `DEMO_DB_SCHEMA` | `demo_auth` | Schema for auth tables |
 | `DEMO_DB_USER` | `demo_user` | DB user |
-| `DEMO_DB_PASSWORD` | `demo4egeria` | DB password — **set in `.env`, never in yaml** |
+| `DEMO_DB_PASSWORD` | none: `./fresh-start-local` generates one into `compose-configs/shared-infra/.env` on the first run and keeps it | Password of the DB user. Both stacks share the login and this one value; see ["The Portal's database login"](../../shared-infra/README.md#the-portals-database-login) — never in yaml |
 
 Schema and tables are created automatically on first startup via SQLAlchemy (`Base.metadata.create_all`).
 
@@ -362,7 +362,7 @@ From inside the container (replace `docker` with `podman` as appropriate):
 docker exec -it egeria-shared-postgres psql -h localhost -p 5442 -U demo_user -d coco_pharma
 ```
 
-From the host (port 5442 is exposed by default):
+From the host (port 5442 is exposed by default). It asks for the password, which is `DEMO_DB_PASSWORD` in `compose-configs/shared-infra/.env`:
 
 ```bash
 psql -h localhost -p 5442 -U demo_user -d coco_pharma
@@ -465,7 +465,7 @@ Before making a deployment public:
 - [ ] `CERT_DIR` in `.env.demo` points to a directory with valid TLS certs (`server.crt`, `server.key`, `server-ca.crt`)
 - [ ] `SITE_URL` is `https://your.domain.com` — set automatically by `--demo` from `HOST_FQDN`; verify it is correct
 - [ ] Port 8000 (FastAPI) NOT exposed to the internet; all traffic via Apache on port 8885/443
-- [ ] `DEMO_DB_PASSWORD` and `EGERIA_META_DB_PASSWORD` set in `.env.demo` if changed from defaults
+- [ ] `DEMO_DB_PASSWORD` is in `compose-configs/shared-infra/.env` (the start script generates it); `EGERIA_META_DB_PASSWORD` set in `.env.demo` if changed from its default
 - [ ] Egeria data store pre-loaded with Coco Pharmaceuticals data before announcing the demo
 - [ ] `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` set in `.env.demo` so admin is created on first startup
 
