@@ -2,7 +2,8 @@
 SPDX-License-Identifier: Apache-2.0
 Copyright Contributors to the ODPi Egeria project.
 
-Shared SemanticAssignment lookup.
+Shared lookup of the links from an element to its glossary terms (SemanticAssignment) and data classes
+(DataValueAssignment), each with its status in Egeria.
 
 Used to badge both physical schema elements (tech_catalog_handler.py's
 SchemaPane) and logical Data Design elements (data_design_handler.py's
@@ -94,15 +95,47 @@ def _end_is_term(end: dict) -> Optional[bool]:
     return type_name == "GlossaryTerm"
 
 
+# What a link's status in Egeria means to a reader. Egeria names the property differently on the two link types, with the
+# same values. Any other value, or none, is "not_recorded".
+CONFIRMED, NOT_CONFIRMED, WITHDRAWN, NOT_RECORDED = "confirmed", "not_confirmed", "withdrawn", "not_recorded"
+_STATES = {"VALIDATED": CONFIRMED, "DISCOVERED": NOT_CONFIRMED, "PROPOSED": NOT_CONFIRMED, "IMPORTED": NOT_CONFIRMED,
+           "DEPRECATED": WITHDRAWN, "OBSOLETE": WITHDRAWN}
+LINK_TYPES = ("SemanticAssignment", "DataValueAssignment")
+
+
+def link_facts(relationship: dict) -> dict:
+    """What Egeria says about a link: {state, status, confidence, threshold, source, by, at}. `by` is the steward, or else
+    who last changed the link; `at` is when that was. Only what is recorded is there, except `state`."""
+    props = relationship.get("relationshipProperties") or {}
+    versions = (relationship.get("relationshipHeader") or {}).get("versions") or {}
+    status = str(props.get("termAssignmentStatus") or props.get("assignmentStatus") or "").upper()
+    facts = {"status": status, "confidence": props.get("confidence"), "threshold": props.get("threshold"),
+             "source": props.get("source"), "by": props.get("steward") or versions.get("updatedBy") or versions.get("createdBy"),
+             "at": versions.get("updateTime") or versions.get("createTime")}
+    return {"state": _STATES.get(status, NOT_RECORDED), **{k: v for k, v in facts.items() if v not in (None, "")}}
+
+
 def _fetch_semantic_assignments(ce, as_of_time: Optional[str] = None, identity: Optional[str] = None) -> tuple:
-    """One bounded paged read of every SemanticAssignment relationship, normalized to
-    ([{"elementGuid": ..., "termGuid": ...}, ...], capped). Direction resolved per module docstring.
+    """([{"elementGuid", "termGuid", "link"}, ...], capped) for every SemanticAssignment: see _fetch_links."""
+    return _fetch_links(ce, "SemanticAssignment", as_of_time, identity)
+
+
+def _end_types(end: dict) -> set:
+    kind = (end or {}).get("type") or {}
+    return {kind.get("typeName"), *(kind.get("superTypeNames") or [])} - {None}
+
+
+def _fetch_links(ce, relationship: str, as_of_time: Optional[str] = None, identity: Optional[str] = None) -> tuple:
+    """One bounded paged read of every relationship of this type, normalized to
+    ([{"elementGuid": ..., "termGuid" or "classGuid": ..., "link": link_facts}, ...], capped). Direction resolved per
+    module docstring. Of the DataValueAssignments, only those to a data class.
 
     capped=True means every one of the _REL_PAGES pages came back full, so more assignments may exist than
     were read: the callers must show their answer as a lower bound ("at least N"), never as complete."""
     # Errors propagate: a failed read is not "nothing is assigned". The callers decide -- the
     # assigned-elements route answers 500 (the panel says the lookup failed); the schema tree drops its badges.
     key = _assign_cache_key(ce, identity, as_of_time)
+    key = key and f"{relationship}|{key}"
     if key:
         with _ASSIGN_LOCK:
             hit = _ASSIGN_CACHE.get(key)
@@ -115,7 +148,7 @@ def _fetch_semantic_assignments(ce, as_of_time: Optional[str] = None, identity: 
         if as_of_time:
             body["asOfTime"] = as_of_time   # point-in-time (the view's As-of slider)
         batch = ce.get_relationships(
-            relationship_type="SemanticAssignment", start_from=page * _REL_PAGE,
+            relationship_type=relationship, start_from=page * _REL_PAGE,
             page_size=_REL_PAGE, output_format="JSON", body=body,
         )
         if not isinstance(batch, list) or not batch:     # empty page (or pyegeria's "none found" string): done
@@ -123,7 +156,7 @@ def _fetch_semantic_assignments(ce, as_of_time: Optional[str] = None, identity: 
             break
         raw.extend(batch)
     if capped:
-        logger.info(f"semantic_links: SemanticAssignment read stopped at {READ_LIMIT} (cap); answers are lower bounds")
+        logger.info(f"semantic_links: {relationship} read stopped at {READ_LIMIT} (cap); answers are lower bounds")
     out = []
     for r in raw:
         if not isinstance(r, dict):
@@ -132,13 +165,17 @@ def _fetch_semantic_assignments(ce, as_of_time: Optional[str] = None, identity: 
         g1, g2 = _end_guid(end1), _end_guid(end2)
         if not g1 or not g2:
             continue
+        if relationship == "DataValueAssignment":         # end1 = element, end2 = data value specification
+            if "DataClass" in _end_types(end2):
+                out.append({"elementGuid": g1, "classGuid": g2, "link": link_facts(r)})
+            continue
         is1_term, is2_term = _end_is_term(end1), _end_is_term(end2)
         if is1_term is True or is2_term is False:
             element_guid, term_guid = g2, g1
         else:
             # Default per the type model: end1 = element, end2 = term.
             element_guid, term_guid = g1, g2
-        out.append({"elementGuid": element_guid, "termGuid": term_guid})
+        out.append({"elementGuid": element_guid, "termGuid": term_guid, "link": link_facts(r)})
     if key:
         with _ASSIGN_LOCK:
             _ASSIGN_CACHE[key] = (time.time(), out, capped)
@@ -170,24 +207,31 @@ def _resolve_display(ce, guid: str, as_of_time: Optional[str] = None) -> dict:
         return {"guid": guid, "displayName": guid, "qualifiedName": "", "typeName": ""}
 
 
-def terms_for_element_guids(ce, element_guids, as_of_time: Optional[str] = None,
-                            identity: Optional[str] = None) -> tuple:
-    """(element_guid -> [{guid, displayName, qualifiedName, typeName}, ...] of assigned glossary terms, capped).
-    One bounded relationship read plus one _resolve_display call per *distinct* term actually found (not per
-    element). capped: see _fetch_semantic_assignments -- some terms may be missing from the map."""
+def _linked_for_element_guids(ce, relationship: str, far: str, element_guids, as_of_time, identity) -> tuple:
     wanted = {g for g in (element_guids or []) if g}
     if not wanted:
         return {}, False
-    all_links, capped = _fetch_semantic_assignments(ce, as_of_time, identity)
+    all_links, capped = _fetch_links(ce, relationship, as_of_time, identity)
     links = [l for l in all_links if l["elementGuid"] in wanted]
-    if not links:
-        return {}, capped
-    term_guids = sorted({l["termGuid"] for l in links})
-    terms = {g: _resolve_display(ce, g, as_of_time) for g in term_guids}
+    shown = {g: _resolve_display(ce, g, as_of_time) for g in sorted({l[far] for l in links})}
     result: dict = {}
     for l in links:
-        result.setdefault(l["elementGuid"], []).append(terms[l["termGuid"]])
+        result.setdefault(l["elementGuid"], []).append({**shown[l[far]], "link": l["link"]})
     return result, capped
+
+
+def terms_for_element_guids(ce, element_guids, as_of_time: Optional[str] = None,
+                            identity: Optional[str] = None) -> tuple:
+    """(element_guid -> [{guid, displayName, qualifiedName, typeName, link}, ...] of its glossary terms, capped). A
+    withdrawn link is there too: `link.state` says so. One bounded relationship read plus one _resolve_display call per
+    *distinct* term actually found (not per element). capped: see _fetch_links -- some may be missing from the map."""
+    return _linked_for_element_guids(ce, "SemanticAssignment", "termGuid", element_guids, as_of_time, identity)
+
+
+def classes_for_element_guids(ce, element_guids, as_of_time: Optional[str] = None,
+                              identity: Optional[str] = None) -> tuple:
+    """As terms_for_element_guids, for data classes."""
+    return _linked_for_element_guids(ce, "DataValueAssignment", "classGuid", element_guids, as_of_time, identity)
 
 
 def elements_for_term_guid(ce, term_guid: str, as_of_time: Optional[str] = None,
@@ -198,11 +242,38 @@ def elements_for_term_guid(ce, term_guid: str, as_of_time: Optional[str] = None,
         return [], False
     all_links, capped = _fetch_semantic_assignments(ce, as_of_time, identity)
     links = [l for l in all_links if l["termGuid"] == term_guid]
-    seen = set()
-    out = []
+    best: dict = {}       # one row per element: of two links, the one that still counts
     for l in links:
-        if l["elementGuid"] in seen:
+        have = best.get(l["elementGuid"])
+        if have is None or (have["state"] == WITHDRAWN and l["link"]["state"] != WITHDRAWN):
+            best[l["elementGuid"]] = l["link"]
+    return [{**_resolve_display(ce, g, as_of_time), "link": link} for g, link in best.items()], capped
+
+
+def badge_tree(explorer, nodes: list, as_of_time: Optional[str] = None, identity: Optional[str] = None) -> dict:
+    """Put `assignedTerms` and `assignedClasses` on every node of a schema tree, and say how far to trust them, so a missing
+    badge is never silently read as "none". `explorer` makes the client. Two bounded reads for the whole tree, not one per
+    node. Each status: "complete"; "capped" -- the read stopped at the limit, so some may be missing; "failed" -- the read
+    failed, none are shown; None -- nothing to badge."""
+    flat, todo = [], list(nodes)
+    while todo:
+        node = todo.pop()
+        flat.append(node)
+        todo.extend(node.get("children") or [])
+    out = {"termsStatus": None, "classesStatus": None, "termsReadLimit": READ_LIMIT}
+    if not flat:
+        return out
+    guids = {n["guid"] for n in flat if n.get("guid")}
+    for name, status, read in (("assignedTerms", "termsStatus", terms_for_element_guids),
+                               ("assignedClasses", "classesStatus", classes_for_element_guids)):
+        try:
+            found, capped = read(explorer(), guids, as_of_time, identity=identity)
+        except Exception as exc:
+            logger.warning(f"schema tree: {name} can't be read ({type(exc).__name__})")
+            out[status] = "failed"
             continue
-        seen.add(l["elementGuid"])
-        out.append(_resolve_display(ce, l["elementGuid"], as_of_time))
-    return out, capped
+        out[status] = "capped" if capped else "complete"
+        for node in flat:
+            if found.get(node.get("guid")):
+                node[name] = found[node["guid"]]
+    return out

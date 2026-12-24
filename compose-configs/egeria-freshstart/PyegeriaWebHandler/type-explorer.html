@@ -593,7 +593,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
   <!-- Bump ?v= whenever egeria-shared-ui.js changes — see tech-catalog.html for why. -->
   <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
   <script>window.EGERIA_FOR_LINEAGE = true; window.EGERIA_FOR_LINEAGE_VISIBLE = false;  /* shown per-section by App */</script>
-  <script src="/static/egeria-shared-ui.js?v=2026-12-09-pele"></script>
+  <script src="/static/egeria-shared-ui.js?v=2026-12-24-links"></script>
   <script src="/static/chart-render-guard.js?v=2026-12-02a"></script>
   <script>"use strict";
 
@@ -6361,12 +6361,19 @@ function DataDesignView({ navGuid, navType, onNavigateToGlossary, onNavigateToDi
 
   function relSection(title, items) {
     if (!items || items.length === 0) return null;
+    var linked = items.filter(function(x) { return x.link; }), gone = linksWithdrawn(linked);
+    if (gone.length) return React.createElement(React.Fragment, { key: title },       // a withdrawn link is not counted as assigned
+      relSection(title, items.filter(function(x) { return gone.indexOf(x) < 0; })),
+      relSection(title + ', withdrawn', gone.map(function(x) { return Object.assign({}, x, { link: undefined, note: linkFactsText(x) }); })));
     return React.createElement("div", { style: { marginBottom: 16 } },
       React.createElement("div", { style: { fontWeight: 600, fontSize: 13, marginBottom: 6, color: 'var(--accent)' } }, title + " (" + items.length + ")"),
+      React.createElement(LinksWithoutStatus, { items: linked }),
       items.map(function(item, i) {
         var nav = DD_TYPE_NAV[item.typeName] || null;
         return React.createElement("div", { key: item.guid || i, style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, padding: '4px 0', borderTop: '1px solid var(--border)' } },
           React.createElement("span", { style: { flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, item.displayName || item.qualifiedName),
+          item.link && React.createElement(LinkMark, { item: item }),
+          (item.link || item.note) && React.createElement("span", { style: { color: 'var(--dim)', fontSize: 11, flexShrink: 0 } }, item.note || linkFactsText(item)),
           item.typeName && React.createElement("span", { style: { color: 'var(--dim)', fontSize: 10, flexShrink: 0 } }, item.typeName),
           nav && React.createElement("button", {
             onClick: function() { nav.go(item.guid); },

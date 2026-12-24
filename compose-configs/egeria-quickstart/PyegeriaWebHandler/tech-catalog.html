@@ -589,7 +589,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
      URL guarantees a fresh fetch regardless of prior cache state. -->
 <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
 <script>window.EGERIA_FOR_LINEAGE = true; window.EGERIA_FOR_LINEAGE_VISIBLE = false;  /* shown per-section by App */</script>
-<script src="/static/egeria-shared-ui.js?v=2026-12-09-pele"></script>
+<script src="/static/egeria-shared-ui.js?v=2026-12-24-links"></script>
 <script src="/static/catalog-back.js?v=2026-12-10"></script>
 <script src="/static/directory-layouts-ui.js?v=2026-12-22a"></script>
 <script src="/static/file-state.js?v=2026-12-10"></script>
@@ -1374,10 +1374,24 @@ function SchemaRow({ row, tdStyle, tdDim, onNavigate }) {
   var view = React.useContext(ElementViewContext);
   var a = row.node;
   var classifs = a.classifications || [];
-  var terms = a.assignedTerms || [];
+  var terms = linksThatCount(a.assignedTerms), dataClasses = linksThatCount(a.assignedClasses);
+  var withdrawn = linksWithdrawn(a.assignedTerms).concat(linksWithdrawn(a.assignedClasses));
   var hasClassifs = classifs.length > 0;
   var hasTerms = terms.length > 0;
-  var hasExtra = hasClassifs || hasTerms;
+  var hasExtra = hasClassifs || hasTerms || dataClasses.length > 0 || withdrawn.length > 0;
+  // One group of links in the opened row. A term opens in the Glossary; the others are names.
+  function linkGroup(title, items, color, openIt) {
+    return items.length > 0 && React.createElement('div', { style: { borderLeft: '3px solid ' + color, paddingLeft: 8, marginTop: 4, marginBottom: 6 } },
+      React.createElement('div', { style: { fontSize: 11, fontWeight: 600, color: color } }, title),
+      items.map(function(t, i) {
+        return React.createElement('div', { key: t.guid + i, style: { fontSize: 11, color: 'var(--text)', display: 'flex', gap: 8, flexWrap: 'wrap' } },
+          openIt && onNavigate
+            ? React.createElement('a', { href: '#', onClick: function(e) { openIt(t, e); }, style: { color: 'var(--accent)', textDecoration: 'none' } }, t.displayName)
+            : t.displayName,
+          React.createElement(LinkMark, { item: t }),
+          React.createElement('span', { style: { color: 'var(--dim)' } }, linkFactsText(t)));
+      }));
+  }
   function openTerm(t, e) {
     e.stopPropagation();
     if (onNavigate) onNavigate({ guid: t.guid, displayName: t.displayName, section: 'glossary' });
@@ -1388,12 +1402,15 @@ function SchemaRow({ row, tdStyle, tdDim, onNavigate }) {
       onClick: hasExtra ? function() { setOpen(!open); } : undefined,
     },
       React.createElement('td', { style: Object.assign({}, tdStyle, { paddingLeft: 4 + row.depth * 16 }) },
-        React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 4 } },
+        React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' } },
           row.depth > 0 && React.createElement('span', { style: { color: 'var(--dim)' } }, '↳ '),
           hasExtra && React.createElement(FoldTriangle, { open: open, size: 10 }),
           a.displayName,
           hasClassifs && React.createElement('span', { style: { fontSize: 10, color: 'var(--classif)', border: '1px solid var(--classif)', borderRadius: 8, padding: '0 5px' } }, classifs.length),
-          hasTerms && React.createElement('span', { title: terms.map(function(t) { return t.displayName; }).join(', '), style: { fontSize: 10, color: 'var(--accent)', border: '1px solid var(--accent)', borderRadius: 8, padding: '0 5px' } }, '🧠 ' + terms.length),
+          hasTerms && React.createElement('span', { title: terms.map(function(t) { return t.displayName; }).join(', '), style: { fontSize: 10, color: 'var(--accent)', border: '1px solid var(--accent)', borderRadius: 8, padding: '0 5px', whiteSpace: 'nowrap' } }, '🧠 ' + terms.length),
+          dataClasses.length > 0 && React.createElement('span', { title: 'Data classes: ' + dataClasses.map(function(c) { return c.displayName; }).join(', '), style: { fontSize: 10, color: '#fb923c', border: '1px solid #fb923c', borderRadius: 8, padding: '0 5px', whiteSpace: 'nowrap' } },
+            '🏷️ ' + (dataClasses.length === 1 ? dataClasses[0].displayName : dataClasses.length)),
+          terms.concat(dataClasses).some(function(x) { return linkState(x) === 'not_confirmed'; }) && React.createElement('span', { style: { fontSize: 10, color: '#fbbf24', whiteSpace: 'nowrap' } }, 'not confirmed'),
           view && a.guid && React.createElement(ElementViewButton, { guid: a.guid, displayName: a.displayName, style: { marginLeft: 'auto' } })
         )
       ),
@@ -1403,16 +1420,9 @@ function SchemaRow({ row, tdStyle, tdDim, onNavigate }) {
     ),
     open && hasExtra && React.createElement('tr', null,
       React.createElement('td', { colSpan: 4, style: { padding: '2px 8px 10px', paddingLeft: 4 + row.depth * 16 + 14, borderBottom: '1px solid var(--border)' } },
-        hasTerms && React.createElement('div', { style: { borderLeft: '3px solid var(--accent)', paddingLeft: 8, marginTop: 4, marginBottom: hasClassifs ? 6 : 0 } },
-          React.createElement('div', { style: { fontSize: 11, fontWeight: 600, color: 'var(--accent)' } }, '🧠 Assigned glossary terms'),
-          terms.map(function(t) {
-            return React.createElement('div', { key: t.guid, style: { fontSize: 11, color: 'var(--text)' } },
-              onNavigate
-                ? React.createElement('a', { href: '#', onClick: function(e) { openTerm(t, e); }, style: { color: 'var(--accent)', textDecoration: 'none' } }, t.displayName)
-                : t.displayName
-            );
-          })
-        ),
+        linkGroup('🧠 Assigned glossary terms', terms, 'var(--accent)', openTerm),
+        linkGroup('🏷️ Data classes', dataClasses, '#fb923c'),
+        linkGroup('Withdrawn, no longer assigned', withdrawn, 'var(--dim)'),
         classifs.map(function(c) {
           return React.createElement('div', { key: c.typeName, style: { borderLeft: '3px solid var(--classif)', paddingLeft: 8, marginTop: 4 } },
             React.createElement('div', { style: { fontSize: 11, fontWeight: 600, color: 'var(--classif)' } }, c.typeName),
@@ -1439,7 +1449,8 @@ var SCHEMA_SORT_KEYS = [
 ];
 function _schemaMatches(a, q) {
   return listMatches(q, [a.displayName, a.dataType, a.typeName, a.description,
-    (a.assignedTerms || []).map(function(t) { return t.displayName; }),
+    linksThatCount(a.assignedTerms).concat(linksThatCount(a.assignedClasses)).map(function(t) {
+      return t.displayName + (linkState(t) === 'not_confirmed' ? ' not confirmed' : ''); }),
     (a.classifications || []).map(function(c) { return c.typeName; })]);
 }
 // Returns { rows: [{node, depth}], matched: n } for the visible tree.
@@ -1471,16 +1482,19 @@ function SchemaTable({ data, onNavigate }) {
   var tblHdr = { fontSize: 10, fontWeight: 700, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '4px 8px 4px 0', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap', position: 'relative' };
   var tdStyle = { fontSize: 11, padding: '3px 8px 3px 0', color: 'var(--text)', verticalAlign: 'top', borderBottom: '1px solid var(--border)', overflow: 'hidden', textOverflow: 'ellipsis' };
   var tdDim   = Object.assign({}, tdStyle, { color: 'var(--dim)', whiteSpace: 'nowrap' });
-  // How far to trust the term badges: a missing badge must not read as "no term" when the read was cut
-  // short or failed (semantic_links.py; termsStatus from _serialize_schema).
+  // How far to trust the badges: a missing badge must not read as "none" when a read was cut short or failed
+  // (semantic_links.badge_tree).
   var limit = (data.termsReadLimit || 5000).toLocaleString();
-  var termsNote = data.termsStatus === 'capped'
-      ? 'Glossary-term badges may be incomplete: the term-assignment read stopped at ' + limit + ' assignments.'
-    : data.termsStatus === 'failed'
-      ? 'Glossary-term badges could not be loaded; a row without a badge may still have a term.'
-    : null;
+  function readNote(status, what, one) {
+    return status === 'capped' ? what + ' badges may be incomplete: the read stopped at ' + limit + ' links.'
+      : status === 'failed' ? what + ' badges could not be loaded; a row without a badge may still have ' + one + '.' : null;
+  }
+  var readNotes = [readNote(data.termsStatus, 'Glossary-term', 'a term'), readNote(data.classesStatus, 'Data class', 'a data class')].filter(Boolean);
+  var allLinks = _flattenSchemaTree(data.attributes || [], 0, []).reduce(function(out, r) {
+    return out.concat(r.node.assignedTerms || [], r.node.assignedClasses || []); }, []);
   return React.createElement('div', null,
-    termsNote && React.createElement('div', { style: { fontSize: 11, color: '#fbbf24', marginBottom: 6 } }, termsNote),
+    readNotes.map(function(n) { return React.createElement('div', { key: n, style: { fontSize: 11, color: '#fbbf24', marginBottom: 6 } }, n); }),
+    React.createElement(LinksWithoutStatus, { items: allLinks }),
     st && React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 } },
       React.createElement('span', { style: { fontSize: 12, color: 'var(--muted)' } }, 'Schema type:'),
       React.createElement('span', { style: { fontSize: 12, fontWeight: 600, color: 'var(--text)' } }, st.typeName || ''),
@@ -1489,7 +1503,7 @@ function SchemaTable({ data, onNavigate }) {
     ),
     total > 10 && React.createElement(ListControls, {
       lc: lc, shown: matched, total: total, noun: 'attributes',
-      placeholder: 'Filter attributes (name, type, description, term)…',
+      placeholder: 'Filter attributes (name, type, description, term, data class)…',
     }),
     total === 0
       ? React.createElement('div', { style: { fontSize: 12, color: 'var(--dim)' } }, 'No attributes found.')

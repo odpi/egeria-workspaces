@@ -894,44 +894,13 @@ def _serialize_schema(el: dict, mgr=None, as_of_time: Optional[str] = None,
 
     attributes = _children_of(schema_type_guid, {schema_type_guid})
 
-    # Badge each node with its assigned glossary term(s), if any -- one bounded
-    # SemanticAssignment fetch for the whole tree (see semantic_links.py), not
-    # one relationship call per node. termsStatus says how far to trust the
-    # badges, so a missing badge is never silently read as "no term":
-    #   "complete" -- every assignment was read; "capped" -- the read stopped at
-    #   termsReadLimit, so some badges may be missing; "failed" -- the read failed,
-    #   no badges at all; None -- no attributes to badge.
-    terms_status = None
-    from semantic_links import READ_LIMIT
-    if mgr is not None and attributes:
-        def _collect_guids(nodes, out):
-            for n in nodes:
-                if n.get("guid"):
-                    out.add(n["guid"])
-                _collect_guids(n.get("children") or [], out)
-            return out
-
-        try:
-            from semantic_links import terms_for_element_guids
-            ce = _classification_explorer_from_asset_maker(mgr)
-            # identity keys semantic_links' short shared cache of the assignment read; _serialize_schema runs
-            # inside the request, so request_identity() sees this request's token (None = expired: no cache)
-            terms_by_guid, capped = terms_for_element_guids(ce, _collect_guids(attributes, set()), as_of_time,
-                                                            identity=request_identity(identity_user_id, identity_user_pwd))
-            terms_status = "capped" if capped else "complete"
-        except Exception:
-            logger.debug("schema tree: could not resolve assigned glossary terms")
-            terms_by_guid, terms_status = {}, "failed"
-
-        if terms_by_guid:
-            def _apply_terms(nodes):
-                for n in nodes:
-                    n["assignedTerms"] = terms_by_guid.get(n.get("guid"), [])
-                    _apply_terms(n.get("children") or [])
-            _apply_terms(attributes)
-
-    return {"schemaType": schema_type, "attributes": attributes,
-            "termsStatus": terms_status, "termsReadLimit": READ_LIMIT}
+    # Badge each node with its glossary terms and data classes, each link with its status (semantic_links.badge_tree).
+    from semantic_links import badge_tree
+    # identity keys semantic_links' short shared cache of the reads; _serialize_schema runs inside the request, so
+    # request_identity() sees this request's token (None = expired: no cache)
+    badges = badge_tree(lambda: _classification_explorer_from_asset_maker(mgr), attributes if mgr is not None else [],
+                        as_of_time, identity=request_identity(identity_user_id, identity_user_pwd))
+    return {"schemaType": schema_type, "attributes": attributes, **badges}
 
 
 def _serialize_tech_type(el: dict) -> dict:

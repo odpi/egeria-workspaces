@@ -159,6 +159,7 @@ def _extract_all_rels(element: dict) -> dict:
     Skips structural keys (elementHeader, properties, mermaidGraph).
     """
     SKIP = {"elementHeader", "properties", "mermaidGraph"}
+    from semantic_links import LINK_TYPES, link_facts
     result = {}
     for key, val in element.items():
         if key in SKIP or not isinstance(val, list) or not val:
@@ -169,13 +170,16 @@ def _extract_all_rels(element: dict) -> dict:
             rh = re.get("elementHeader") or {}
             rp = re.get("properties") or {}
             g  = rh.get("guid") or re.get("guid") or ""
+            kind = ((entry.get("relationshipHeader") or {}).get("type") or {}).get("typeName") or ""
             if g:
                 items.append({
                     "guid":             g,
                     "displayName":      rp.get("displayName") or rp.get("name") or "",
                     "qualifiedName":    rp.get("qualifiedName") or "",
                     "typeName":         (rh.get("type") or {}).get("typeName") or "",
-                    "relationshipType": ((entry.get("relationshipHeader") or {}).get("type") or {}).get("typeName") or "",
+                    "relationshipType": kind,
+                    # a link to a glossary term or a data class says its status
+                    **({"link": link_facts(entry)} if kind in LINK_TYPES else {}),
                 })
         if items:
             result[key] = items
