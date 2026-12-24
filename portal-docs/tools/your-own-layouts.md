@@ -1,0 +1,344 @@
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+<!-- Copyright Contributors to the Egeria project. -->
+
+# Describe and check your own folder layout
+
+If your team keeps its folders in a set way, you can write that down as a **layout**, check folders against it in Resource
+Explorer, and publish it so that Egeria's folder survey checks them too. This page does that with one small example. You
+need Egeria 6.4 for the publishing part, and pyegeria 6.3.18 or later.
+
+It covers folders on a file system, a mount or a copy, and in an S3 object store. Databases have no folder layout, and
+code repositories, archives and open data portals can't yet be checked from their listings.
+
+## The example
+
+A group measures river water. Each site has a folder, and each visit to it has a folder named by its date.
+
+```mermaid
+flowchart LR
+  top["river-watch/"] --> readme["README.md"]
+  top --> sites["sites.csv<br/>(required)"]
+  top --> site["site=heron-bend/"]
+  site --> visit["visit=2026-05-14/"]
+  visit --> readings["readings.csv<br/>(required)"]
+  visit --> notes["notes.md"]
+  visit --> photos["photos/"]
+  photos --> jpg["bank-01.jpg"]
+```
+
+## What a layout says
+
+- **What names mean.** A folder pattern such as `visit={date}` has a fixed part and a **token** in braces. The token has a
+  rule for its value, so `visit=2026-05-14` fits and `visit=2026-5-14` doesn't.
+- **What is allowed** in each kind of folder. Anything else there is reported.
+- **What is required.** If it isn't there, it is reported as missing.
+
+Resource Explorer checks a folder against a layout by names only. It opens no file to do that.
+
+## Write one
+
+A layout is a YAML file, also called a layout profile. Name the file after its `profile_id`: this one is
+`river-watch.yaml`. The smallest useful version says what may be at the top:
+
+```yaml
+schema_version: 1
+profile_id: river-watch
+version: "0.1.0"
+status: proposed
+applies_to: any
+description: "River water readings, with a folder for each site."
+roles: [component]
+relevance: {primary: [component], supporting: [], hidden: []}
+rules: []
+
+path_grammar:
+  - id: PG-site
+    pattern: "site={site}"
+    tokens: {site: {regex: "[a-z][a-z0-9-]*"}}
+    basis: convention
+    confidence: high
+    evidence: "one folder for each site, in lower case"
+
+allowed_only:
+  - id: AO-top
+    under: "."
+    dirs: [PG-site]
+    files: [README.md, sites.csv]
+    basis: convention
+    confidence: high
+    evidence: "only sites and two files at the top"
+```
+
+- Copy the first block as it is and change `profile_id`, `version` and `description`. `roles`, `relevance` and `rules`
+  must be there, but a layout that only checks folders doesn't use them.
+- `path_grammar` names the folder patterns. A pattern is always written from the top folder down.
+- `allowed_only` says what a kind of folder may hold. `under: "."` is the top folder.
+- Every rule needs an `id`, and says where it comes from: `basis` (`convention` for a team's own habit), `confidence`
+  (`high`, `medium` or `low`) and `evidence` in your own words.
+
+This version checks the top folder only. The full version below adds the visits, the photos and what is required:
+
+```yaml
+schema_version: 1
+profile_id: river-watch
+version: "0.2.0"
+status: proposed
+applies_to: any
+description: "River water readings: a folder for each site, and in it one for each visit."
+roles: [component]
+relevance: {primary: [component], supporting: [], hidden: []}
+rules: []
+
+path_grammar:
+  - id: PG-site
+    pattern: "site={site}"
+    tokens: {site: {regex: "[a-z][a-z0-9-]*"}}
+    basis: convention
+    confidence: high
+    evidence: "one folder for each site, in lower case"
+  - id: PG-visit
+    pattern: "site={site}/visit={date}"
+    tokens:
+      site: {regex: "[a-z][a-z0-9-]*"}
+      date: {regex: "[0-9]{4}-[0-9]{2}-[0-9]{2}"}
+    basis: convention
+    confidence: high
+    evidence: "one folder for each visit, named by its date"
+  - id: PG-photos
+    pattern: "site={site}/visit={date}/photos"
+    tokens:
+      site: {regex: "[a-z][a-z0-9-]*"}
+      date: {regex: "[0-9]{4}-[0-9]{2}-[0-9]{2}"}
+    basis: convention
+    confidence: high
+    evidence: "photos go in a folder of their own"
+
+required:
+  - id: RQ-sites
+    path: sites.csv
+    basis: convention
+    confidence: high
+    evidence: "the list of sites is always there"
+  - id: RQ-readings
+    of: PG-visit
+    path: readings.csv
+    basis: convention
+    confidence: high
+    evidence: "every visit has its readings"
+
+allowed_only:
+  - id: AO-top
+    under: "."
+    dirs: [PG-site]
+    files: [README.md, sites.csv]
+    basis: convention
+    confidence: high
+    evidence: "only sites and two files at the top"
+  - id: AO-site
+    under: [PG-site]
+    dirs: [PG-visit]
+    basis: convention
+    confidence: high
+    evidence: "a site holds its visits"
+  - id: AO-visit
+    under: [PG-visit]
+    dirs: [PG-photos]
+    files: [readings.csv, notes.md]
+    not_checked: ["*.tmp"]
+    basis: convention
+    confidence: high
+    evidence: "a visit holds its readings, notes and photos"
+  - id: AO-photos
+    under: [PG-photos]
+    files: ["*.jpg"]
+    basis: convention
+    confidence: high
+    evidence: "photos are JPEG files"
+```
+
+- `required` with a `path` alone is about the top folder. With `of`, it is about every folder of that pattern.
+- `files` takes exact names or wildcards such as `*.jpg`.
+- `not_checked` lists names that may be there and aren't judged.
+- **List every folder pattern in the `dirs` of the folder above it.** If no `dirs` names a pattern, the rules about that
+  kind of folder can't be checked. Resource Explorer then names the rule and the pattern, and you can't choose the layout
+  until you fix it.
+
+## Extend a layout
+
+A layout can build on another one with `extends`, yours or a shipped one. The layout it builds on is its **base**. The
+extension keeps all the rules of its base and adds its own. This one, `river-watch-lab.yaml`, adds a folder of
+laboratory results at the top:
+
+```yaml
+schema_version: 1
+profile_id: river-watch-lab
+version: "0.1.0"
+status: proposed
+applies_to: any
+description: "River watch, with a folder of laboratory results."
+extends: [river-watch]
+roles: [component]
+relevance: {primary: [component], supporting: [], hidden: []}
+rules: []
+
+path_grammar:
+  - id: PG-lab
+    pattern: "lab"
+    tokens: {}
+    basis: convention
+    confidence: high
+    evidence: "laboratory results go in one folder at the top"
+
+required:
+  - id: RQ-lab-methods
+    of: PG-lab
+    path: methods.md
+    basis: convention
+    confidence: high
+    evidence: "results need the method they were made with"
+
+allowed_only:
+  - id: AO-lab-top
+    under: "."
+    dirs: [PG-lab]
+    basis: convention
+    confidence: high
+    evidence: "this layout adds the lab folder"
+  - id: AO-lab
+    under: [PG-lab]
+    files: [methods.md, "*.csv"]
+    basis: convention
+    confidence: high
+    evidence: "the lab folder holds the methods and the results"
+```
+
+`RQ-lab-methods` applies only where there is a `lab` folder. A river-watch folder without one still passes.
+
+What an extension can't do:
+
+- **Add rules inside a folder that the other layout describes, and still be published.** Resource Explorer can check such a
+  layout, but publishing is refused. Write one layout instead.
+- **Repeat a folder pattern the other layout has.** Unless your copy is also listed in a `dirs`, its rules can't be checked
+  and you can't choose the layout. If you do list it, the layout can't be published. Use the other layout's own pattern id
+  in your rule instead.
+- **Name a file or folder that the other layout already names in the same place.** Publishing is refused, and the message
+  names both rules. A wildcard isn't caught: if the other layout requires `sites.csv`, don't allow `*.csv` beside it.
+- **Reuse a rule's `id`, or switch off an inherited check.** `disable` works only on recognition rules (`rules` and
+  `file_roles`), not on `required` or `allowed_only`.
+
+## Put the file where Resource Explorer finds it
+
+1. Put your layout files together in one folder that Resource Explorer can read.
+2. Set `LAYOUT_PROFILES_DIR` to that folder in Resource Explorer's settings, and restart it. An administrator does this
+   once. There is one such folder for each Resource Explorer.
+3. In Resource Explorer, add the folder you want to check as a file system, and open it. Go to **Assessment**, then
+   **Survey & Results**, and open **Layout conformance**. This is where you choose, check and publish layouts. The list is
+   under **Choose layouts…**.
+
+Your layouts are in the list, marked **yours**. One that can't be used is marked **cannot be chosen**, with the reason:
+often a misspelled key, a file name that differs from the `profile_id`, an id that a shipped layout already has, or a rule
+that can't be checked.
+
+## Check a folder
+
+1. List the files first. Where Egeria can read the folder, go to **Discovery** and run **Detail every file**. It also reads the
+   start of README files. Where it can't, run the folder survey on **Scouting**.
+2. Go back to **Assessment** and open **Layout conformance**. Tick your layout in the list and press **Save choice**. You can
+   choose up to five. If you'd like suggestions, press **Suggest from names**. They are ranked from the names alone, and
+   nothing is chosen until you press **Choose**.
+3. Press **Check layout**.
+
+Choose `river-watch-lab` alone if you want both layouts: it includes the rules of `river-watch`.
+
+Suppose the example has two sites and three visits. In the first visit someone has added `budget.xlsx` and `log.tmp`. The
+second has lost its `readings.csv`. The third is called `visit=2026-5-15`. Checked against `river-watch`, it scores 83%, with
+three problems:
+
+| What is found | Outcome | Meaning |
+|---|---|---|
+| `budget.xlsx` in a visit | unexpected | nothing allows it there |
+| `readings.csv` not in a visit | missing | it is required there |
+| `visit=2026-5-15` | misnamed | it looks like a visit, but the date doesn't fit |
+| `log.tmp`, and the three files inside `visit=2026-5-15` | not checked | not a problem, and not a pass |
+
+Nothing inside a misnamed or unexpected folder is checked. Put its name right, then check again.
+
+You may also see:
+
+- **Not checked: this layout doesn't start at this folder.** The layout may fit a folder further down. If so, Resource
+  Explorer says which.
+- **recognised only.** The layout has no checks, so there is no score. Of the layouts that ship with pyegeria, four have
+  checks and can be published: BIDS datasets, CAE sweeps, FEA sweeps and lakehouse partitions.
+
+## Publish it to Egeria
+
+What you publish depends on whether Egeria can read the folder. Resource Explorer says so on **Scouting**.
+
+### Egeria can read the folder
+
+Publish the layout, and Egeria's own folder survey does the checking.
+
+1. The folder must be in Egeria. If it isn't, go to **Scouting** and press **Attach root folder to Egeria**.
+2. Go to **Assessment** and open **Layout conformance**. Under **Publish to Egeria**, choose a mode. **Advisory** reports
+   problems. **Enforced** also makes each problem a request for action.
+3. Read what will be written and what Egeria will not check. For the two layouts on this page, nothing is left out.
+4. Press **Publish to Egeria**. If your layout extends another one that has checks, that one is published too.
+5. Press **Compare with Egeria**. The first time, Resource Explorer offers to run Egeria's folder survey first. Press
+   **Survey, then compare**.
+
+The comparison lists the problems both found and those only one found, with the reason where it is known. A problem that comes
+from the layout yours extends says **a rule of** that layout.
+
+**The two scores can differ when the problems are the same.** Both count every file and folder checked, and every required
+item that is missing. Resource Explorer also counts each required item that is there. In the example that is 15 of 18 (83%)
+in Resource Explorer and 13 of 16 (81%) in Egeria, with the same three problems. The comparison goes by the
+problems, not by the scores.
+
+**If you change a layout, give it a new `version` number before you publish it.** Publishing a changed layout under the same
+version changes it for every folder that already uses it. Publishing an extension also publishes its base, so the same goes
+for the base. You can safely publish an unchanged layout again, for example when release notes ask you to.
+
+### Egeria can't read the folder
+
+Resource Explorer's own check can go to Egeria instead. Go to **Curate**. The layout check has three choices under
+**What gets published**:
+
+- **Summary** (the default): the layout, the score and the number of problems of each kind. No file names.
+- **Findings with paths**: also lists up to 100 problems with their paths, and says how many there are in all. A path with a
+  secret-looking name is withheld.
+- **Keep in RE**: nothing about this check is sent from now on. A result published earlier stays in Egeria.
+
+A changed choice takes effect at the next Publish.
+
+> **Think before you publish paths.** Anyone in Egeria who can see the result can read them. Publishing a summary later takes
+> them out of the current result, but not out of Egeria's history, where the same people can still read them.
+
+If Resource Explorer doesn't know whether Egeria can read the folder, nothing is sent and the row says why. An administrator
+may need to set the folder mapping. Then press **Check again**.
+
+### See it in the Portal
+
+Open **The Catalog → Data Assets → Directory Layouts**. **Specifications** shows the published layouts, and **Folders**
+shows
+each folder's latest result. A check that Resource Explorer made is marked **Resource Explorer's check**.
+
+## Good to know
+
+- **Egeria keeps one result for each folder and rule, and updates it.** An older survey report therefore shows the newest
+  result. To see earlier checks, open the folder in the Portal and then **History**, which is there once
+  the folder has been checked more than once.
+- **Publish some layouts again after upgrading to pyegeria 6.3.17.** This applies to the BIDS and lakehouse layouts, to a layout
+  of yours that extends one of them, and to one that uses the same token name at more than one folder level. See
+  [what to do](https://github.com/odpi/egeria-python/blob/main/docs/release-notes/6.3.17.md#do-this-after-you-upgrade).
+- **S3 folders.** An S3 folder that was added to Egeria before 6.4 keeps its old entry, so lineage from another tool may add a
+  second entry for the same folder.
+- **The file format may still change.** Keep `schema_version: 1` in your files, so that a later version can tell which form
+  they use.
+- **Who can read your layout in Egeria.** Every Egeria user, unless an administrator sets `LAYOUT_PROFILES_ZONES`.
+
+## See also
+
+- [Layout standards and formats](layout-standards.md): the layouts that ship with pyegeria.
+- [Layout recognition](https://github.com/odpi/egeria-python/blob/main/docs/layout-recognition.md): the same checks from
+  Python.
+- [Resource Explorer](resource-explorer.md)

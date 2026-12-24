@@ -43,6 +43,8 @@ The page is linked rather than copied here, so it cannot go stale in the Portal'
 
 ## See also
 
+- [Describe and check your own folder layout](your-own-layouts.md): write a layout for your team's folders, check a folder
+  against it, and publish it to Egeria.
 - [Workbook 7, layout semantics](https://github.com/odpi/egeria-workspaces/tree/main/coco-workbooks/7.%20layout-semantics):
   notebooks that walk several of these layouts.
 - [Layout recognition](https://github.com/odpi/egeria-python/blob/main/docs/layout-recognition.md): how to load a
