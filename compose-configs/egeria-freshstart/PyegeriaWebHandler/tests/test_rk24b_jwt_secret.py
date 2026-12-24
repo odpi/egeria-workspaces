@@ -46,7 +46,7 @@ def test_a_session_signed_with_a_real_key_round_trips(monkeypatch):
 
 
 def test_a_session_forged_with_the_published_key_is_not_accepted(monkeypatch):
-    from jose import jwt
+    import jwt
     import demo_auth_handler
     forged = jwt.encode({"sub": "admin", "role": "admin"}, demo_config.PUBLIC_JWT_DEFAULT, algorithm="HS256")
     monkeypatch.setattr(demo_config, "JWT_SECRET", "a-real-random-key-for-this-test-only-0123456789")
