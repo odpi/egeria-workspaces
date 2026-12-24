@@ -615,7 +615,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
   <!-- Bump ?v= whenever egeria-shared-ui.js changes — see tech-catalog.html for why. -->
   <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
   <script>window.EGERIA_FOR_LINEAGE = true; window.EGERIA_FOR_LINEAGE_VISIBLE = false;  /* shown per-section by App */</script>
-  <script src="/static/egeria-shared-ui.js?v=2026-12-24-links-replies"></script>
+  <script src="/static/egeria-shared-ui.js?v=2026-12-24-value-status"></script>
   <script src="/static/reference-data-editor.js?v=2026-12-24a"></script>
   <script src="/static/chart-render-guard.js?v=2026-12-02a"></script>
   <script src="/static/egeria-not-measured.js?v=2026-11-11a"></script>
@@ -14644,7 +14644,7 @@ function GovernanceView({ navTypeName, navGuid, onNavigateToElement }) {
           .filter(function(v) { return v.preferredValue != null && v.preferredValue !== ''; })
           .map(function(v) {
             var pv = String(v.preferredValue);
-            var label = v.displayName || v.description || pv;
+            var label = (v.displayName || v.description || pv) + validValueMark(v);
             return { value: pv, label: 'Domain ' + pv + ' — ' + label };
           })
           .sort(function(a, b) { return Number(a.value) - Number(b.value); });

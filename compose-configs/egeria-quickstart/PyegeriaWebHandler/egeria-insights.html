@@ -591,7 +591,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
      browsers that cached the file before that header existed. -->
 <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
 <script>window.EGERIA_FOR_LINEAGE = true;</script>
-<script src="/static/egeria-shared-ui.js?v=2026-12-24-links-replies"></script>
+<script src="/static/egeria-shared-ui.js?v=2026-12-24-value-status"></script>
 
 <script>
 'use strict';
@@ -1478,7 +1478,7 @@ function GovernanceSearch({ creds, focusZone, focusType, focusRel, focusBrowse, 
                       onChange: function(e){ updateCondition(i, { value: e.target.value, value_type: LEVEL_FIELDS[c.property] ? 'int' : 'string' }); } },
                     el('option', { value: '' }, '(choose)'),
                     opts.map(function(v){ return el('option', { key: v.preferredValue, value: v.preferredValue },
-                      (v.displayName || v.preferredValue) + (v.ordinal != null ? ' (' + v.ordinal + ')' : '')); })
+                      (v.displayName || v.preferredValue) + (v.ordinal != null ? ' (' + v.ordinal + ')' : '') + validValueMark(v)); })
                   )
                 : el('input', { className: 'search-input', style: { width: 140 }, placeholder: 'value',
                       value: c.value == null ? '' : c.value,

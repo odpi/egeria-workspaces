@@ -1514,6 +1514,21 @@ function classificationApplicable(item) {
 // py's CLASSIFICATIONS map) but all three end in "Level", so matching that
 // suffix avoids hardcoding all three names a second time here. Returns
 // undefined if the classification isn't present or has no such property.
+// The status of a valid value, for menus. Egeria accepts a deprecated value like any other, so the menus make the difference:
+// a menu for searching keeps every value and marks it; a menu for setting one leaves out what isn't in use yet or any more.
+var VALID_VALUE_OFFERED = ['', 'ACTIVE', 'APPROVED'];
+
+function validValueMark(v) {
+  var status = (v && v.contentStatus) || '';
+  return VALID_VALUE_OFFERED.indexOf(status) !== -1 ? '' : ', ' + status.toLowerCase().replace(/_/g, ' ');
+}
+
+// `inUse`: the values the elements have now; they stay in the menu whatever their status.
+function validValuesToSet(values, inUse) {
+  var used = (inUse || []).map(String);
+  return values.filter(function(v) { return !validValueMark(v) || used.indexOf(String(v.preferredValue)) !== -1; });
+}
+
 function classificationLevelValue(cls) {
   if (!cls || !cls.properties) return undefined;
   var keys = Object.keys(cls.properties);
@@ -1603,6 +1618,8 @@ function ClassificationModal({ items, creds, action, initialClassificationName, 
   var kind = kindState[0], setKind = kindState[1];
   var levelsState = React.useState(null); // null = not loaded
   var levels = levelsState[0], setLevels = levelsState[1];
+  var statusesReadState = React.useState(true);
+  var statusesRead = statusesReadState[0], setStatusesRead = statusesReadState[1];
   var levelsLoadingState = React.useState(true);
   var levelsLoading = levelsLoadingState[0], setLevelsLoading = levelsLoadingState[1];
   var levelsErrState = React.useState(null);
@@ -1647,6 +1664,12 @@ function ClassificationModal({ items, creds, action, initialClassificationName, 
     return (first !== undefined && vals.every(function(v) { return v === first; })) ? first : null;
   }, [verb, classificationName, items]);
 
+  // The levels these items have now, whatever their status: a menu never hides what is in use.
+  var levelsInUse = items.map(function(item) {
+    var cls = (item.classifications || []).find(function(c) { return c.typeName === CLASSIFICATION_LABELS[classificationName]; });
+    return cls ? classificationLevelValue(cls) : undefined;
+  }).filter(function(v) { return v !== undefined; });
+
   // Fetch this classification's kind + level-property name, then (for "level"
   // kind only) its valid values -- both come from the live registry
   // (governance_classifications_handler.py's level-property endpoint, then
@@ -1668,6 +1691,7 @@ function ClassificationModal({ items, creds, action, initialClassificationName, 
         if (d === null) return; // marker classification -- nothing more to load
         var vs = (d.values || []).slice().sort(function(a, b) { return Number(a.preferredValue) - Number(b.preferredValue); });
         setLevels(vs);
+        setStatusesRead(d.statusesRead !== false);
         setLevelsLoading(false);
         if (reclassifyPrefill !== null && reclassifyPrefill !== undefined) {
           var match = vs.find(function(v) { return String(v.preferredValue) === String(reclassifyPrefill); });
@@ -1794,10 +1818,12 @@ function ClassificationModal({ items, creds, action, initialClassificationName, 
             style: Object.assign({}, inp, { marginBottom: 10 }),
           },
             el('option', { value: '' }, '— choose —'),
-            levels.map(function(v) {
-              return el('option', { key: v.preferredValue, value: v.preferredValue }, v.displayName + ' (' + v.preferredValue + ')');
+            validValuesToSet(levels, levelsInUse).map(function(v) {
+              return el('option', { key: v.preferredValue, value: v.preferredValue }, v.displayName + ' (' + v.preferredValue + ')' + validValueMark(v));
             })
           ),
+          !levelsLoading && !levelsError && levels && !statusesRead && el('div', { style: { fontSize: 11, color: 'var(--dim)', marginBottom: 10 } },
+            levels.length ? 'Couldn\u2019t read which levels are deprecated, so all of them are offered.' : 'Couldn\u2019t read the levels. Close this and try again.'),
           el('label', { style: { fontSize: 11, color: 'var(--dim)', display: 'block', marginBottom: 3 } }, 'Notes (optional)'),
           el('textarea', {
             value: notes, disabled: submitting,
