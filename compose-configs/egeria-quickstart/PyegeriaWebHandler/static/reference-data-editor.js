@@ -91,7 +91,11 @@ function ReferenceDataListEditor({ guid, property, onChanged, onRead }) {
   var _s = React.useState(''),    said = _s[0],    setSaid = _s[1];
   var shown = React.useRef(readPath); shown.current = readPath;                   // an answer for a list no longer shown is dropped
 
-  function take(d) { setData(d); if (onRead) onRead(d.entries); }
+  function take(d) {
+    var now = d.entries.map(function(e) { return e.guid; }).join(), then = data && data.entries.map(function(e) { return e.guid; }).join();
+    if (order && now !== then) { setOrder(null); setSaid('The list was changed by somebody else, so your new order was dropped.'); }
+    setData(d); if (onRead) onRead(d.entries);
+  }
   function read(keepSaid) {
     var asked = readPath;
     setReadErr(''); if (!keepSaid) setSaid('');
@@ -99,10 +103,15 @@ function ReferenceDataListEditor({ guid, property, onChanged, onRead }) {
       .then(function(d) { if (shown.current === asked) take(d); })
       .catch(function(e) { if (shown.current === asked) setReadErr(e.message); });
   }
+  // Signing in again as the same person reads the list again and keeps an open form; a change being sent reads it anyway.
+  var user = (creds && creds.userId) || '', openFor = React.useRef(null);
   React.useEffect(function() {
+    var same = openFor.current === readPath + ' ' + user;
+    openFor.current = readPath + ' ' + user;
+    if (same) { if (!busy) read(true); return; }
     setData(null); setEdit(null); setOrder(null); setProblem(''); setBusy(false);
     read();
-  }, [readPath, creds && creds.token]);
+  }, [readPath, user, creds && creds.token]);
 
   // Sends one change. What was typed stays when it is refused.
   function send(method, path, body, fallback, words, whole) {
@@ -111,7 +120,7 @@ function ReferenceDataListEditor({ guid, property, onChanged, onRead }) {
     return rdSend(method, path, creds, body, fallback).then(function(d) {
       if (onChanged) onChanged();
       if (shown.current !== asked) return;
-      setEdit(null); setOrder(null); setSaid(words);
+      setEdit(null); setOrder(null); order = null; setSaid(words);
       if (whole) take(d); else return read(true);
     }).catch(function(e) { if (shown.current === asked) setProblem(e.message); })
       .finally(function() { if (shown.current === asked) setBusy(false); });
@@ -134,7 +143,7 @@ function ReferenceDataListEditor({ guid, property, onChanged, onRead }) {
                 'Couldn\u2019t save', 'Saved.', false);
   }
   // After a refused change the list may be another one by now, so it is read again.
-  function stop() { if (problem) read(); setEdit(null); setOrder(null); setProblem(''); }
+  function stop() { order = null; if (problem) read(); setEdit(null); setOrder(null); setProblem(''); }
   function move(at, by) {
     setOrder(function(was) { var now = was.slice(), one = now.splice(at, 1)[0]; now.splice(at + by, 0, one); return now; });
   }

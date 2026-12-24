@@ -86,12 +86,42 @@ var box = find(t, function(n) { return n.type === 'textarea'; })[0]; out = [box.
     assert typed == "my words" and "changed by tom" in words and changed == 0
 
 
+AGAIN = "CredContext.value = { userId: '%s', token: 'new' }; draw(W, P); await again();\n"
+
+
+def test_signing_in_again_keeps_what_was_typed_and_reads_the_list():
+    steps = "press('Edit'); type('Description', 'my words');\n" + AGAIN % "erin" + \
+        "out = [asked.length, find(t, function(n) { return n.type === 'textarea'; })[0].props.value, text(t).join(' ')]; press('Save'); await again(); out.push(sent(2)[2]);"
+    newer = a_list(entries=[entry("a", 1, version=8), entry("b", 2, description="toms")])
+    calls, typed, words, body = page([[200, a_list()], [200, newer], [200, {}], [200, newer]], steps)
+    assert calls == 2 and typed == "my words" and "toms" in words
+    assert body == {"version": 7, "description": "my words"}         # still the version that was opened, so a change in between is refused
+
+
+def test_another_person_doesnt_get_the_open_form():
+    steps = "press('Edit'); type('Description', 'my words');\n" + AGAIN % "peter" + "out = find(t, function(n) { return n.type === 'textarea'; }).length;"
+    assert page([[200, a_list()], [200, a_list(False)]], steps) == 0
+
+
+@pytest.mark.parametrize("entries, kept", [(["a", "b"], 1), (["b", "a"], 0)])
+def test_signing_in_again_keeps_a_new_order_only_when_the_list_is_the_same(entries, kept):
+    steps = "press('Change order'); press('\\u2193');\n" + AGAIN % "erin" + "out = [button(t, 'Save order').length, text(t).join(' ')];"
+    shown, words = page([[200, a_list()], [200, a_list(entries=[entry(g, n) for n, g in enumerate(entries)])]], steps)
+    assert shown == kept and ("your new order was dropped" in words) is not bool(kept)
+
+
 def test_cancel_after_a_refused_change_reads_the_list_again():
     steps = """press('Edit'); type('Description', 'x'); press('Save'); await again(); press('Cancel'); await again();
 out.push(asked[2][0], asked.length, text(t).join(' ')); press('Edit'); press('Cancel'); out.push(asked.length);"""
     newer = a_list(entries=[entry("a", 1, version=8, description="toms")])
     method, calls, words, after = page([[200, a_list()], [409, {"detail": "Couldn't save: changed."}], [200, newer]], steps)
     assert (method, calls, after) == ("GET", 3, 3) and "toms" in words
+
+
+def test_cancelling_a_refused_order_doesnt_say_it_was_dropped():
+    steps = "press('Change order'); press('\\u2193'); press('Save order'); await again(); press('Cancel'); await again(); out = text(t).join(' ');"
+    words = page([[200, a_list()], [409, {"detail": "Couldn't save the order: changed."}], [200, a_list(entries=[entry("b", 1), entry("a", 2)])]], steps)
+    assert "dropped" not in words and "Change order" in words
 
 
 def test_deprecating_asks_why_first():
