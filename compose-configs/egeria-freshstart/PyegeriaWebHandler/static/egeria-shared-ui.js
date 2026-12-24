@@ -2295,7 +2295,7 @@ var _SESSION_ID = (function() {
 // the button should stay wherever the user last put it regardless of which
 // page they're on — moving it once should mean it's out of the way
 // everywhere, not just on the page they moved it on).
-var _FEEDBACK_POS_KEY = 'egeria-feedback-ctn-pos';
+var _FEEDBACK_POS_KEY = 'egeria-feedback-btn-pos';
 function _loadFeedbackPos() {
   try {
     var raw = localStorage.getItem(_FEEDBACK_POS_KEY);
