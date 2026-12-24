@@ -1900,7 +1900,9 @@ function ClassificationModal({ items, creds, action, initialClassificationName, 
 // CredContext. Without a sign-in, or with `readOnly`, the feedback is shown without the controls that change it.
 function _feedbackFetch(url, creds, opts) {
   // With no token yet, a plain request: the server reads the Portal's own sign-in cookie, or answers as for nobody.
-  return creds && creds.token ? egeriaFetch(url, creds, opts) : fetch(url, opts);
+  // X-Portal-Page says that a change comes from this page; the server needs it when it uses the cookie.
+  if (creds && creds.token) return egeriaFetch(url, creds, opts);
+  return fetch(url, opts && opts.method ? Object.assign({}, opts, { headers: Object.assign({ 'X-Portal-Page': '1' }, opts.headers) }) : opts);
 }
 function _useFeedbackCreds(creds) {
   var provided = React.useContext(CredContext);

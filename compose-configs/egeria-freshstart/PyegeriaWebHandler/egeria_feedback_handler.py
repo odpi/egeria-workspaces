@@ -117,10 +117,16 @@ def _open(what: str, request: Request) -> tuple:
         raise _refuse(what, exc)
 
 
+PAGE_HEADER = "X-Portal-Page"
+
+
 def _open_to_change(what: str, request: Request) -> tuple:
     """(client, caller) for a change: as _open, and refused when nobody is signed in."""
     if not _who(request).user:
         raise HTTPException(status_code=401, detail=f"{what}: you aren't signed in.")
+    # A change that rests on the sign-in cookie must come from the Portal's own page, which sends this header.
+    if not get_request_token() and request.headers.get(PAGE_HEADER) != "1":
+        raise HTTPException(status_code=403, detail=f"{what}: reload the page and try again.")
     return _open(what, request)
 
 

@@ -256,6 +256,10 @@ def test_where_the_server_manages_the_sign_in_its_token_is_used(egeria, api, mon
     monkeypatch.setattr(demo_config, "SERVER_MANAGED_AUTH", False)
     assert api.post(f"{ONE}/like").status_code == 401, "only where the server manages the sign-in"
     monkeypatch.setattr(demo_config, "SERVER_MANAGED_AUTH", True)
+    for method, path, body in WRITES:
+        assert send(api, method, path, body).status_code == 403, "a change without the page's own header"
+    assert egeria.calls == []
+    api.headers[fb.PAGE_HEADER] = "1"
     assert api.post(f"{ONE}/like").status_code == 200 and egeria.acting_as == "peter"
     monkeypatch.setattr(dfh, "_jwt_payload", lambda request: {})
     assert api.post(f"{ONE}/like").status_code == 401
@@ -425,3 +429,13 @@ def test_the_portals_sign_in_cookie_is_not_sent_with_another_sites_changes(base)
     for name, call in calls:
         given = {k.arg: getattr(k.value, "value", None) for k in call.keywords}
         assert str(given.get("samesite")).lower() in ("lax", "strict") and given.get("httponly") is True, f"{name}:{call.lineno}"
+
+
+def test_a_change_without_a_token_of_its_own_says_it_comes_from_the_page():
+    """Freshstart's pages hold no token: the header lets the server use the sign-in cookie for a change."""
+    steps = """
+var sent = [], was = fetch; fetch = function(url, opts) { sent.push([(opts || {}).method || 'GET', ((opts || {}).headers || {})]); return was(url, opts); };
+await _feedbackJson('/api/x', {}, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, 'no');
+await _feedbackJson('/api/x', {}, undefined, 'no'); out = sent;"""
+    assert widget([[200, {}], [200, {}]], steps) == [
+        ["POST", {"X-Portal-Page": "1", "Content-Type": "application/json"}], ["GET", {}]]
