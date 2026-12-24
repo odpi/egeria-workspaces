@@ -14,6 +14,10 @@ Directory Layouts**.
 
 Egeria 6.3 and earlier don't check folder layouts.
 
+Egeria's survey can't reach every folder. Resource Explorer can check such a folder itself and publish the result. The Portal
+then shows it in the Folders list and on the folder's page, marked **Resource Explorer's check**. A folder checked only in
+Resource Explorer appears there once its result is published.
+
 The list of layouts and formats is kept in one place, generated from the profiles that ship with pyegeria:
 
 **[Layout standards and formats](https://github.com/odpi/egeria-python/blob/main/docs/layout-standards-and-formats.md)**
