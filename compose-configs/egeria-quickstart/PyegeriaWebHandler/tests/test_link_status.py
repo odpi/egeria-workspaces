@@ -52,7 +52,7 @@ def test_what_each_status_means(kind, status, state):
 
 def test_the_facts_are_the_ones_recorded():
     assert sl.link_facts(link("e", "f", status="PROPOSED", confidence=0, steward="peter")) == {
-        "state": "not_confirmed", "status": "PROPOSED", "confidence": 0, "by": "peter", "at": AT}
+        "state": "not_confirmed", "status": "PROPOSED", "confidence": 0, "steward": "peter", "by": "erin", "at": AT}
     assert sl.link_facts(link("e", "f")) == {"state": "not_recorded", "by": "erin", "at": AT}
     assert sl.link_facts({}) == {"state": "not_recorded"}
 
@@ -172,8 +172,8 @@ def test_a_column_shows_its_data_class_and_what_is_not_confirmed(portal):
 
 def test_an_opened_column_says_who_when_and_how_sure_and_what_is_withdrawn(portal):
     got = text(portal, table(), opened=True)
-    assert "Proposed by peter, confidence 80%" in got
-    assert got.index("Withdrawn, no longer assigned") < got.index("Phone") and "Obsolete by erin" in got
+    assert "Proposed, confidence 80%, last changed by peter" in got
+    assert got.index("Withdrawn, no longer assigned") < got.index("Phone") and "Obsolete, last changed by erin" in got
 
 
 def test_the_filter_finds_a_data_class_but_not_a_withdrawn_one(portal):

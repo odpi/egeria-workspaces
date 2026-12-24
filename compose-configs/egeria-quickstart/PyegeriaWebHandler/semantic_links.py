@@ -104,13 +104,13 @@ LINK_TYPES = ("SemanticAssignment", "DataValueAssignment")
 
 
 def link_facts(relationship: dict) -> dict:
-    """What Egeria says about a link: {state, status, confidence, threshold, source, by, at}. `by` is the steward, or else
-    who last changed the link; `at` is when that was. Only what is recorded is there, except `state`."""
+    """What Egeria says about a link: {state, status, confidence, threshold, source, steward, by, at}. `by` is who last changed
+    the link, and `at` is when that was: Egeria doesn't say who gave it its status. Only what is recorded is there, except `state`."""
     props = relationship.get("relationshipProperties") or {}
     versions = (relationship.get("relationshipHeader") or {}).get("versions") or {}
     status = str(props.get("termAssignmentStatus") or props.get("assignmentStatus") or "").upper()
     facts = {"status": status, "confidence": props.get("confidence"), "threshold": props.get("threshold"),
-             "source": props.get("source"), "by": props.get("steward") or versions.get("updatedBy") or versions.get("createdBy"),
+             "source": props.get("source"), "steward": props.get("steward"), "by": versions.get("updatedBy") or versions.get("createdBy"),
              "at": versions.get("updateTime") or versions.get("createTime")}
     return {"state": _STATES.get(status, OTHER) if status else NOT_RECORDED, **{k: v for k, v in facts.items() if v not in (None, "")}}
 
