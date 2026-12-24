@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Database schemas in The Catalog list their tables and columns when the whole database was catalogued at once**, quickstart and freshstart. Before, the schema of such a database showed no attributes. Up to 300 tables are shown, and the page says when there are more or when some couldn't be read. Large schemas also open faster.
 - **Columns in The Catalog show their data classes**, beside their glossary terms, quickstart and freshstart. Filter by a data class; open a column to see who made each link, when, and how sure they were.
 - **A link to a glossary term or data class says its status**, on columns and on the term's and class's pages. One that is only discovered, proposed or imported is marked "not confirmed"; a deprecated or obsolete one is listed as withdrawn and no longer counted. Links with no status in Egeria are said once above the list.
 - **A data class's page shows how it recognises values**, quickstart and freshstart: its specification, patterns, allowed values, range, sample values, the column names it matches and its threshold. The specification's details are now shown one by one instead of `[object Object]`, and "Match Criteria", which Egeria doesn't have, is gone.

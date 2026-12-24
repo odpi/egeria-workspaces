@@ -10,6 +10,7 @@
 # Design: DESIGN-SHARE-3-PHASE1.md at the repository root.
 perspectives_handler.py
 semantic_links.py
+schema_tables.py
 type_system_handler.py
 static/egeria-shared-ui.js
 static/chart-render-guard.js

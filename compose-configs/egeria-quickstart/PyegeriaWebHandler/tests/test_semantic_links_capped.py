@@ -100,7 +100,7 @@ def test_schema_route_passes_the_slider_time_to_the_tree_read(monkeypatch):
     app = FastAPI(); app.include_router(tc.router)
     c = TestClient(app)
     c.get("/api/tech-catalog/assets/a1/schema")
-    assert calls["graph"][-1] == {"class": "ResultsRequestBody", "graphQueryDepth": 5} and calls["serialize_as_of"] is None
+    assert calls["graph"][-1] == {"class": "ResultsRequestBody", "graphQueryDepth": 1} and calls["serialize_as_of"] is None
     c.get("/api/tech-catalog/assets/a1/schema", params={"as_of_time": T})
     assert calls["graph"][-1]["asOfTime"] == T and calls["serialize_as_of"] == T
 

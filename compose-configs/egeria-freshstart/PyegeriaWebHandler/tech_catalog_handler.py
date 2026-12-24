@@ -849,10 +849,24 @@ def _serialize_schema(el: dict, mgr=None) -> dict:
 
     attributes = _children_of(schema_type_guid, {schema_type_guid})
 
+    # A database schema whose tables are anchored to its database: the graph has none of them (schema_tables.py).
+    facts: dict = {}
+    if mgr is not None and not attributes:
+        import schema_tables
+        if schema_type["typeName"] in schema_tables.DATABASE_SCHEMA_TYPES:
+            def _node(e):
+                return {**_node_from_related_element(e), "classifications": _extract_classifications(_header(e))}
+            try:
+                attributes, facts = schema_tables.read_tables(_classification_explorer_from_asset_maker(mgr), schema_type_guid,
+                                                              _node, None)
+            except Exception as exc:
+                logger.warning(f"schema tables: no client ({type(exc).__name__})")
+                facts = {"tablesStatus": "failed"}
+
     # Badge each node with its glossary terms and data classes, each link with its status (semantic_links.badge_tree).
     from semantic_links import badge_tree
     badges = badge_tree(lambda: _classification_explorer_from_asset_maker(mgr), attributes if mgr is not None else [])
-    return {"schemaType": schema_type, "attributes": attributes, **badges}
+    return {"schemaType": schema_type, "attributes": attributes, **facts, **badges}
 
 
 def _serialize_tech_type(el: dict) -> dict:
@@ -1950,7 +1964,8 @@ def get_asset_schema(
         raw = ac.get_asset_graph_by_guid(
             guid,
             output_format="JSON",
-            body={"class": "ResultsRequestBody", "graphQueryDepth": 5},
+            # Depth 1: the graph lists the same schema elements at any depth, and deeper took 18 s more on a schema of 96 tables.
+            body={"class": "ResultsRequestBody", "graphQueryDepth": 1},
         )
         el = raw[0] if isinstance(raw, list) else raw
         return JSONResponse(_serialize_schema(el or {}, mgr=mgr))

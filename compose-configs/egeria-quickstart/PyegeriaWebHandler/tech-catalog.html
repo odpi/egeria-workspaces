@@ -1471,6 +1471,14 @@ function _schemaVisibleRows(nodes, depth, q, sort, out) {
   });
   return matched;
 }
+// What is missing from a database schema's tables (schema_tables.read_tables).
+function schemaTableNotes(d) {
+  if (d.tablesStatus === 'failed') return ['The tables couldn\u2019t be read. Refresh to try again.'];
+  var notes = [], n = function(x) { return x.toLocaleString(); };
+  if (d.tablesShown < d.tablesTotal) notes.push('Showing the first ' + n(d.tablesShown) + ' of ' + (d.tablesTotalAtLeast ? 'at least ' : '') + n(d.tablesTotal) + ' tables.');
+  if (d.tablesUnread > 0) notes.push('The columns of ' + (d.tablesUnread === 1 ? '1 table' : n(d.tablesUnread) + ' tables') + ' couldn\u2019t all be read.');
+  return notes;
+}
 function SchemaTable({ data, onNavigate }) {
   var lc = useListControls(null);
   var _s = React.useState({ col: null, dir: 'asc' }), sort = _s[0], setSort = _s[1];
@@ -1490,6 +1498,7 @@ function SchemaTable({ data, onNavigate }) {
       : status === 'failed' ? what + ' badges could not be loaded; a row without a badge may still have ' + one + '.' : null;
   }
   var readNotes = [readNote(data.termsStatus, 'Glossary-term', 'a term'), readNote(data.classesStatus, 'Data class', 'a data class')].filter(Boolean);
+  readNotes = schemaTableNotes(data).concat(readNotes);
   var allLinks = _flattenSchemaTree(data.attributes || [], 0, []).reduce(function(out, r) {
     return out.concat(r.node.assignedTerms || [], r.node.assignedClasses || []); }, []);
   return React.createElement('div', null,
@@ -1506,7 +1515,7 @@ function SchemaTable({ data, onNavigate }) {
       placeholder: 'Filter attributes (name, type, description, term, data class)…',
     }),
     total === 0
-      ? React.createElement('div', { style: { fontSize: 12, color: 'var(--dim)' } }, 'No attributes found.')
+      ? data.tablesStatus !== 'failed' && React.createElement('div', { style: { fontSize: 12, color: 'var(--dim)' } }, 'No attributes found.')
       : rows.length === 0
       ? React.createElement('div', { style: { fontSize: 12, color: 'var(--dim)', fontStyle: 'italic' } }, 'No attributes match the filter.')
       : React.createElement('table', { style: { width: '100%', borderCollapse: 'collapse', fontSize: 12, tableLayout: 'fixed' } },
