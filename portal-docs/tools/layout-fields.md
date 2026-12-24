@@ -138,7 +138,11 @@ here. Egeria doesn't look at them.
 | `when_absent` | No | Require it only if nothing like this is in the folder | A name, with wildcards if you like, or a list of them. Only with `of` and `path` |
 | `category` | No | Which count it goes in | `standard`, the default, or `study-consistency`: a folder that others like it have |
 
-A required file must also be allowed in its folder, or it is reported as unexpected.
+If a folder has a list of what is allowed, a required file or folder must be in that list too. Otherwise pyegeria reports it as
+unexpected.
+
+If `path` names a folder, add a folder pattern for it under `path_grammar`. Without one, and if no list says what the name is, the
+published layout asks Egeria for a file with that name, and Egeria reports the folder as missing.
 
 This one says that every visit needs its readings, unless it was cancelled:
 
