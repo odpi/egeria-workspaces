@@ -32,6 +32,15 @@ var DL_KINDS = { MISSING_REQUIRED: 'Missing required', UNEXPECTED_FILE: 'Unexpec
   MISSING_CONTENT_FIELD: 'Missing content field', INVALID_CONTENT_VALUE: 'Invalid content value',
   UNREADABLE_CONTENT: 'Unreadable content',
   UNEXPECTED: 'Unexpected' };                                 // Resource Explorer's: it doesn't record file or folder
+var DL_SIGNED_OUT = 'Couldn’t tell whether folders follow a layout: your sign-in has expired. Sign in again.';
+// What to say of a read that failed: an expired sign-in in the same words everywhere, never as an empty answer.
+function dlFailedText(lead, s) { return s.expired ? DL_SIGNED_OUT : lead + ': ' + s.error; }
+// Why the specifications aren't known, when a list of folders would otherwise read as whole; '' when they are known.
+function dlSpecsUnread(specs) {
+  if (specs.loading) return '';
+  if (specs.error) return dlFailedText('The folder layout specifications could not be read', specs);
+  return specs.data && specs.data.state === 'not-known' ? specs.data.words : '';
+}
 var DL_NO_LAYOUT = 'No layout: this folder follows no layout, so it neither conforms nor fails.';
 var DL_NO_FOLDERS = 'No folder follows a directory layout or a folder layout specification yet. Bind one with a ' +
   'layout-standard rule: the Dr.Egeria Publish Layout Specification command, or Publish to Egeria in Resource Explorer.';
@@ -117,7 +126,7 @@ function dlReItem(s, started) {
   if (!started) return null;
   var d = s.data || {}, item = { guid: 'resource-explorer', displayName: 'Resource Explorer’s checks', model: 'resource-explorer', folders: null };
   if (s.loading) return Object.assign(item, { useRead: null });
-  if (s.error) return Object.assign(item, { useRead: false, error: s.error });
+  if (s.error) return Object.assign(item, { useRead: false, error: s.expired ? 'your sign-in has expired' : s.error });
   if (d.state !== 'read' || !(d.folders.length || d.unplaced || d.capped)) return null;
   return Object.assign(item, { useRead: true, folders: d.folders, unplaced: d.unplaced, capped: d.capped });
 }
@@ -554,6 +563,8 @@ function dlByLayout(sections) {
 // What was not checked is said with it. Each layout has its own number of those, never added up: they may be the same files.
 function dlProblemState(r) {
   if (r === undefined) return { kind: 'counting', count: null, partial: false, words: 'counting…' };
+  if (r && (r.state === 'not-known' || r.couldntTell && !r.layouts.length && !(r.resourceExplorerChecks || []).length))
+    return { kind: 'unknown', count: null, partial: false, words: 'couldn’t tell' };
   if (!r || r.state !== 'read') return { kind: 'unknown', count: null, partial: false, words: 'problems not read' };
   var re = dlReState(r.resourceExplorerChecks), of = 'Resource Explorer’s check: ';
   if (re) {
@@ -852,8 +863,19 @@ function _dlFetch(url, creds) {
   });
 }
 
+// A read refused because the sign-in expired (egeriaFetch has already tried to renew it) is asked again when the page is
+// looked at again, as after signing in on another tab. Signing in on this page changes creds, which reads again too.
 function _useDlJson(url, creds, attempt) {
   var _s = React.useState({ loading: true, data: null, error: '' }), s = _s[0], set = _s[1];
+  var _b = React.useState(0), back = _b[0], setBack = _b[1];
+  var signedOut = !!s.expired;
+  React.useEffect(function() {
+    if (!signedOut) return undefined;
+    var again = function() { if (document.visibilityState !== 'hidden') setBack(function(n) { return n + 1; }); };
+    window.addEventListener('focus', again);
+    document.addEventListener('visibilitychange', again);
+    return function() { window.removeEventListener('focus', again); document.removeEventListener('visibilitychange', again); };
+  }, [signedOut]);
   React.useEffect(function() {
     // creds is null until a persona is chosen or Connect is used: egeriaFetch then lets the server use its
     // defaults, as the other Catalog views do. Waiting for creds here left "Loading…" on screen for good.
@@ -862,9 +884,9 @@ function _useDlJson(url, creds, attempt) {
     if (!url) return undefined;                                  // not to be read yet
     _dlFetch(url, creds)
       .then(function(d) { if (!cancelled) set({ loading: false, data: d, error: '' }); })
-      .catch(function(e) { if (!cancelled) set({ loading: false, data: null, error: e.message }); });
+      .catch(function(e) { if (!cancelled) set({ loading: false, data: null, error: e.message, expired: e.status === 401 && !!creds }); });
     return function() { cancelled = true; };
-  }, [url, creds, attempt]);
+  }, [url, creds, attempt, back]);
   return s;
 }
 
@@ -1070,13 +1092,14 @@ function _DlReCheck({ check }) {
     check.violations.length > 0 && _dlViolationsTable(check.violations, '', function() {}, []));
 }
 
+var _DL_LINK = { border: 'none', background: 'transparent', padding: 0, font: 'inherit', color: 'var(--accent)',
+  textDecoration: 'underline', cursor: 'pointer' };
 function _dlFolderLinks(label, rows, onOpenFolder) {
   return React.createElement('div', { style: { fontSize: 12, padding: '3px 0' } },
     React.createElement('span', { style: { color: 'var(--dim)' } }, label + ' '),
     rows.map(function(r, i) {
       return React.createElement(React.Fragment, { key: r.guid }, i ? ', ' : '', React.createElement('button', { 'data-dl-folder-link': r.guid,
-        onClick: function() { onOpenFolder(r); }, style: { border: 'none', background: 'transparent', padding: 0, font: 'inherit',
-          color: 'var(--accent)', textDecoration: 'underline', cursor: 'pointer' } }, r.displayName), r.words ? ' (' + r.words + ')' : '');
+        onClick: function() { onOpenFolder(r); }, style: _DL_LINK }, r.displayName), r.words ? ' (' + r.words + ')' : '');
     }));
 }
 
@@ -1088,7 +1111,7 @@ function FolderLayoutCard({ folderGuid, creds, embedded, onNavigate, resolveNav,
   var _e = React.useState(false), showEarlier = _e[0], setShowEarlier = _e[1];
   var s = _useDlJson('/api/tech-catalog/folders/' + encodeURIComponent(folderGuid) + '/layout', creds, attempt);
   if (s.loading) return _dlNote('Reading the directory layout…');
-  if (s.error) return React.createElement('div', null, _dlNote('Couldn’t read this folder’s layout: ' + s.error, '#f87171'),
+  if (s.error) return React.createElement('div', null, _dlNote(dlFailedText('Couldn’t read this folder’s layout', s), '#f87171'),
     React.createElement('button', { onClick: function() { setAttempt(attempt + 1); }, style: _DL_BTN }, '↻ Try again'));
   var d = s.data;
   if (d.state !== 'read') return _dlNote(d.words, '#fbbf24');
@@ -1116,7 +1139,8 @@ function FolderLayoutCard({ folderGuid, creds, embedded, onNavigate, resolveNav,
     // On a folder's own details (embedded), View ↗ leads to its layout on the Directory Layouts tab.
     embedded && only && only.guid && React.createElement('div', { style: { display: 'flex', justifyContent: 'flex-end' } },
       _dlViewButton({ guid: only.guid, typeName: 'DirectorySchemaType', displayName: only.displayName || only.qualifiedName }, nav)),
-    !layouts.length && !own.length && React.createElement('div', { 'data-dl-no-layout': '' }, _dlNote(DL_NO_LAYOUT)),
+    d.couldntTell ? React.createElement('div', { 'data-dl-couldnt-tell': '' }, _dlNote(d.couldntTell, '#fbbf24'))
+      : !layouts.length && !own.length && React.createElement('div', { 'data-dl-no-layout': '' }, _dlNote(DL_NO_LAYOUT)),
     layouts.length > 1 && _dlNote(distinct.length > 1 ? 'This folder follows ' + distinct.length + ' layouts, and is checked against each.'
       : 'This folder follows one layout under ' + layouts.length + ' rules, with a result for each.', 'var(--text)'),
     (d.rulesWithoutLayout || []).map(function(r) {
@@ -1174,7 +1198,7 @@ function _DlLayoutDetail({ guid, creds, attempt, onNavigate, resolveNav, onOpenF
   var _m = React.useState(false), graph = _m[0], setGraph = _m[1];
   var _t = React.useState('all'), shownFilter = _t[0], setShownFilter = _t[1];
   if (s.loading) return _dlNote('Loading…');
-  if (s.error) return _dlNote('Couldn’t read this layout: ' + s.error, '#f87171');
+  if (s.error) return _dlNote(dlFailedText('Couldn’t read this layout', s), '#f87171');
   var d = s.data;
   if (d.state !== 'read') return _dlNote(d.words, '#fbbf24');
   var st = d.schemaType;
@@ -1276,12 +1300,12 @@ function _dlListRow(guid, selected, onClick, title, lines, tree) {
 
 // One version of a folder layout specification: its version, the rules bound to it with their folders, and its tree
 // or graph. Shown as one column of several, so versions read side by side.
-function _DlSpecVersion({ guid, creds, attempt, nav, onOpenFolder }) {
+function _DlSpecVersion({ guid, creds, attempt, nav, onOpenFolder, listed, onOpenSpec }) {
   var s = _useDlJson('/api/tech-catalog/layout-specifications/' + encodeURIComponent(guid), creds, attempt);
   var _g = React.useState(false), graph = _g[0], setGraph = _g[1];
   var _f = React.useState({}), flipped = _f[0], setFlipped = _f[1];
   if (s.loading) return _dlNote('Loading…');
-  if (s.error) return _dlNote('Couldn’t read this version: ' + s.error, '#f87171');
+  if (s.error) return _dlNote(dlFailedText('Couldn’t read this version', s), '#f87171');
   var d = s.data;
   if (d.state !== 'read') return _dlNote(d.words, '#fbbf24');
   var rows = dlSpecTreeRows(d.tree, flipped);
@@ -1289,6 +1313,13 @@ function _DlSpecVersion({ guid, creds, attempt, nav, onOpenFolder }) {
     React.createElement('div', { style: { fontSize: 14, fontWeight: 700, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
       'Version ' + (d.version || 'not recorded'), _dlViewButton({ guid: d.guid, typeName: 'DataFolderLayoutSpecification', displayName: d.displayName }, nav)),
     _dlDescribed(d.description),
+    (d.extends || []).length > 0 && React.createElement('div', { 'data-dl-extends': '', style: { fontSize: 12, margin: '4px 0' } }, 'Extends ',
+      d.extends.map(function(b, i) {
+        var name = b.layout + (b.version ? ' ' + b.version : '');
+        return React.createElement(React.Fragment, { key: name }, i ? ', ' : '',
+          (listed || []).indexOf(b.layout) === -1 ? name
+            : React.createElement('button', { 'data-dl-extends-link': b.layout, style: _DL_LINK, onClick: function() { onOpenSpec(b.layout); } }, name));
+      })),
     React.createElement('div', { style: _DL_HDR }, 'Standard'),
     d.rules.length === 0 ? _dlNote('No layout-standard rule is bound to this version, so no folder is checked against it.', '#fbbf24')
       : d.rules.map(function(r) {
@@ -1308,7 +1339,7 @@ function _DlSpecVersion({ guid, creds, attempt, nav, onOpenFolder }) {
 }
 
 // A layout's versions side by side: every version, oldest first; a version can be hidden to compare two.
-function _DlSpecLayout({ layout, creds, attempt, nav, onOpenFolder }) {
+function _DlSpecLayout({ layout, creds, attempt, nav, onOpenFolder, listed, onOpenSpec }) {
   var _h = React.useState({}), hidden = _h[0], setHidden = _h[1];
   var versions = layout.versions || [];
   var shown = versions.filter(function(v) { return !hidden[v.guid]; });
@@ -1324,7 +1355,8 @@ function _DlSpecLayout({ layout, creds, attempt, nav, onOpenFolder }) {
       })),
     React.createElement('div', { 'data-dl-spec-columns': shown.length, style: { display: 'flex', gap: 18, overflowX: 'auto', alignItems: 'flex-start', marginTop: 8 } },
       shown.map(function(v) {
-        return React.createElement(_DlSpecVersion, { key: v.guid + '-' + attempt, guid: v.guid, creds: creds, attempt: attempt, nav: nav, onOpenFolder: onOpenFolder });
+        return React.createElement(_DlSpecVersion, { key: v.guid + '-' + attempt, guid: v.guid, creds: creds, attempt: attempt, nav: nav, onOpenFolder: onOpenFolder,
+          listed: listed, onOpenSpec: onOpenSpec });
       })));
 }
 
@@ -1450,24 +1482,26 @@ function DirectoryLayoutsView({ creds, navTarget, onNavigate, resolveNav }) {
   var shownSpecs = specLayouts.filter(function(l) {
     return dlMatches(q, [l.layout].concat((l.versions || []).map(function(v) { return v.version; })));
   });
-  var oldUnread = !s.loading && (s.error ? 'The directory layouts of the older model could not be read: ' + s.error
+  var oldUnread = !s.loading && (s.error ? dlFailedText('The directory layouts of the older model could not be read', s)
     : data && data.state !== 'read' ? data.words : '');
+  var specsUnread = dlSpecsUnread(specs);
   var incomplete = isFolders ? dlFoldersIncomplete(folderItems, data && data.capped)
-    .concat(oldUnread && folderItems.length ? [oldUnread] : []) : [];
+    .concat([oldUnread, specsUnread].filter(function(w, i, all) { return w && folderItems.length && all.indexOf(w) === i; })) : [];
   var leftOut = isFolders && onlyProblems ? dlLeftOutText(foundFolders, problems) : '';
   var listMsg = isSpecs ? (specs.loading ? _dlNote('Loading…')
-      : specs.error ? _dlNote('Couldn’t read the folder layout specifications: ' + specs.error, '#f87171')
+      : specs.error ? _dlNote(dlFailedText('Couldn’t read the folder layout specifications', specs), '#f87171')
       : specs.data.state !== 'read' ? _dlNote(specs.data.words, '#fbbf24')
       : !specLayouts.length ? _dlNote(DL_NO_SPECIFICATIONS) : !shownSpecs.length ? _dlNote('No matches.') : null)
     : isFolders ? (!folderItems.length ? (s.loading || specs.loading ? _dlNote('Loading…')
-          : s.error ? _dlNote('Couldn’t read directory layouts: ' + s.error, '#f87171')
+          : s.error ? _dlNote(dlFailedText('Couldn’t read directory layouts', s), '#f87171')
+          : specsUnread ? _dlNote(specsUnread, '#fbbf24')
           : data.state !== 'read' ? _dlNote(data.words, '#fbbf24')
           : _dlNote(DL_NO_FOLDERS))
         : shownFolders.length || incomplete.length || leftOut ? null
         : _dlNote(!folders.length ? 'No folder follows a directory layout or a folder layout specification.'
           : onlyProblems && foundFolders.length ? 'No folder here has problems.' : 'No matches.'))
     : s.loading ? _dlNote('Loading…')
-    : s.error ? _dlNote('Couldn’t read directory layouts: ' + s.error, '#f87171')
+    : s.error ? _dlNote(dlFailedText('Couldn’t read directory layouts', s), '#f87171')
     : data.state !== 'read' ? _dlNote(data.words, '#fbbf24')
     : !items.length ? _dlNote(specLayouts.length ? DL_LAYOUTS_NONE_SPECS : DL_NO_LAYOUTS)
     : !shownLayouts.length ? _dlNote('No matches.') : null;
@@ -1533,6 +1567,7 @@ function DirectoryLayoutsView({ creds, navTarget, onNavigate, resolveNav }) {
         : shown && shown.spec ? (function() {
             var l = specLayouts.filter(function(x) { return x.layout === shown.spec; })[0];
             return l ? React.createElement(_DlSpecLayout, { key: shown.spec + '-' + attempt, layout: l, creds: creds, attempt: attempt,
+                listed: specLayouts.map(function(x) { return x.layout; }), onOpenSpec: function(name) { go({ spec: name }); },
                 nav: { onNavigate: onNavigate, resolveNav: resolveNav }, onOpenFolder: function(f) { go({ folder: f.guid, name: f.displayName }); } })
               : specs.loading ? _dlNote('Loading…') : _dlNote('This layout is no longer listed.', '#fbbf24');
           })()
