@@ -3,12 +3,39 @@
 
 # Describe and check your own folder layout
 
-If your team keeps its folders in a set way, you can write that down as a **layout**, check folders against it in Resource
-Explorer, and publish it so that Egeria's folder survey checks them too. This page does that with one small example. You
-need Egeria 6.4 for the publishing part, and pyegeria 6.3.18 or later.
+If your team keeps its folders in a set way, you can write that down as a **layout**. Resource Explorer can then check folders
+against it, and Egeria's folder survey can check them too.
 
-It covers folders on a file system, a mount or a copy, and in an S3 object store. Databases have no folder layout, and
-code repositories, archives and open data portals can't yet be checked from their listings.
+**Who this page is for.** Anyone who looks after a team's folders. You need to be able to edit a text file. You don't need to
+have written YAML or a regular expression before: copy the example, change it a little, and check it. An administrator helps
+once, to tell Resource Explorer where your layouts are.
+
+You need pyegeria 6.3.18 or later, and Egeria 6.4 to publish a layout. It works for folders on a file system, a mount or a
+copy, and in an S3 object store. Databases have no folder layout, and code repositories, archives and open data portals can't
+yet be checked from their listings.
+
+## First, see which layouts you already have
+
+One may already fit. There are three places to look:
+
+| Where | What it lists |
+|---|---|
+| **Resource Explorer**: open a file system, then **Assessment**, **Survey & Results**, **Layout conformance** and **Choose layouts…** | Every layout you can check a folder against: those that come with pyegeria, and your own, marked **yours** |
+| **The Catalog**: **Data Assets**, **Directory Layouts**, **Specifications** | The layouts that somebody has published to your Egeria |
+| **[Layout standards and formats](https://github.com/odpi/egeria-python/blob/main/docs/layout-standards-and-formats.md)**, on the web | The layouts that come with pyegeria, with a description of each. It doesn't list your own |
+
+Most of the layouts that come with pyegeria only recognise what a folder is. Four of them also check it:
+
+| Layout | For |
+|---|---|
+| `bids-dataset` | Brain imaging data kept in the BIDS standard: a folder for each subject and session |
+| `cae-sweep` | Many runs of one engineering simulation (OpenFOAM or CalculiX), with a folder for each design tried |
+| `fea-sweep` | Many runs of one finite-element study (CalculiX and Gmsh), with a folder for each case |
+| `lakehouse-partitions` | Data tables split into folders such as `year=2026`, and Delta Lake or Apache Iceberg tables |
+
+If one of these is close to what you need, start from it: [add to it](#extend-a-layout), or copy
+[its file](https://github.com/odpi/egeria-python/tree/main/pyegeria/layout/profiles) and give the copy a `profile_id` and file
+name of its own. The BIDS layout can't be copied, only added to. If none is close, write your own, as below.
 
 ## The example
 
@@ -26,19 +53,9 @@ flowchart LR
   photos --> jpg["bank-01.jpg"]
 ```
 
-## What a layout says
+## Your first layout
 
-- **What names mean.** A folder pattern such as `visit={date}` has a fixed part and a **token** in braces. The token has a
-  rule for its value, so `visit=2026-05-14` fits and `visit=2026-5-14` doesn't.
-- **What is allowed** in each kind of folder. Anything else there is reported.
-- **What is required.** If it isn't there, it is reported as missing.
-
-Resource Explorer checks a folder against a layout by names only. It opens no file to do that.
-
-## Write one
-
-A layout is a YAML file, also called a layout profile. Name the file after its `profile_id`: this one is
-`river-watch.yaml`. The smallest useful version says what may be at the top:
+This is a complete layout. It checks only the top folder, `river-watch/`. Save it as `river-watch.yaml`:
 
 ```yaml
 schema_version: 1
@@ -69,14 +86,90 @@ allowed_only:
     evidence: "only sites and two files at the top"
 ```
 
-- Copy the first block as it is and change `profile_id`, `version` and `description`. `roles`, `relevance` and `rules`
-  must be there, but a layout that only checks folders doesn't use them.
-- `path_grammar` names the folder patterns. A pattern is always written from the top folder down.
-- `allowed_only` says what a kind of folder may hold. `under: "."` is the top folder.
-- Every rule needs an `id`, and says where it comes from: `basis` (`convention` for a team's own habit), `confidence`
-  (`high`, `medium` or `low`) and `evidence` in your own words.
+It says: *the top folder may hold folders called `site=` and a lower-case name, and the files `README.md` and `sites.csv`.
+Report anything else.*
 
-This version checks the top folder only. The full version below adds the visits, the photos and what is required:
+To make it yours:
+
+1. Change `profile_id`, and give the file the same name: `profile_id: my-project` goes in `my-project.yaml`.
+2. Change the `description`.
+3. Change the folder pattern under `path_grammar`, and the names in `files`.
+4. Leave `roles`, `relevance` and `rules` as they are. They must be there, but this kind of layout doesn't use them.
+
+`basis`, `confidence` and `evidence` say where a rule comes from, for whoever reads the file later. They must be there, but
+don't change the check. For a team's own habit, use `convention`, `high` and a few words of your own.
+
+### If you haven't written YAML before
+
+- Indent with spaces, never tabs. Lines that belong together start in the same column.
+- A dash starts each item of a list. `[README.md, sites.csv]` is also a list, on one line.
+- Put quotes around text that holds `{`, `*`, `[` or a colon followed by a space, and around the version number.
+- Capitals matter: `sites.csv` and `Sites.csv` are different names.
+
+The order of the lines rarely matters: [every field](layout-fields.md) says where it does. There is more in
+[Learn YAML in Y minutes](https://learnxinyminutes.com/yaml/).
+
+## Words used here
+
+| Word | Meaning, with the river example |
+|---|---|
+| **Layout** | How a set of folders should be arranged, written so that it can be checked: `river-watch` |
+| **Layout profile** | The same thing. It is the name used in Resource Explorer and pyegeria for the YAML file |
+| **Specification** | A layout after it is published to Egeria. In full, a *folder layout specification* |
+| **Base** | A layout that another one builds on. `river-watch` is the base of `river-watch-lab` |
+| **Extension** | A layout that keeps all the rules of its base and adds more: `river-watch-lab` adds a `lab` folder |
+| **Folder pattern** | How the name of one kind of folder is made: `site={site}` |
+| **Token** | A blank to fill in, written in braces. In `visit={date}`, `{date}` is the blank |
+| **Rule** | One thing the layout says, with an `id` of its own. `RQ-readings` says every visit has its readings. A token also has a rule, for what may fill it |
+| **Required** | It must be there. A visit without `readings.csv` has a problem: **missing** |
+| **Allowed** | It may be there. A visit may have `notes.md`, and is fine without it |
+| **Not checked** | It may be there and isn't judged: neither a problem nor a pass. `log.tmp` is an example |
+| **Unexpected** | It is there, but nothing allows it: `budget.xlsx` in a visit |
+| **Misnamed** | It looks like something the layout knows, but the name isn't quite right: `visit=2026-5-15` |
+| **Recognised only** | The layout can say what a folder is, but has nothing to check, so there is no score |
+| **Advisory** | A published layout that only reports problems |
+| **Enforced** | A published layout that also makes each problem a request for action |
+
+## Tokens: the blanks in a name
+
+In `visit={date}`, `visit=` must be there as written, and `{date}` is a blank. Its rule says what may fill the blank. You choose
+the name in the braces: `{date}` does not mean a date until you give it a rule that says so.
+
+A rule is written in one of two ways. Use `values` when you can list every word:
+
+```yaml
+tokens: {season: {values: [spring, summer, autumn, winter]}}
+```
+
+Otherwise use `regex`, a *regular expression*: a short way to say what a piece of text looks like. You can copy most of the ones
+you'll need:
+
+| The blank holds | Copy this rule | Fits | Doesn't fit |
+|---|---|---|---|
+| A date | `{regex: "[0-9]{4}-[0-9]{2}-[0-9]{2}"}` | `2026-05-14` | `2026-5-14` |
+| A year and month | `{regex: "[0-9]{4}-[0-9]{2}"}` | `2026-05` | `2026-5` |
+| A whole number | `{regex: "[0-9]+"}` | `12` | `12a` |
+| A number of exactly three digits | `{regex: "[0-9]{3}"}` | `007` | `7` |
+| A number, with or without decimals | `{regex: "[0-9]+([.][0-9]+)?"}` | `2.5` | `2,5` |
+| A lower-case name | `{regex: "[a-z][a-z0-9-]*"}` | `heron-bend` | `Heron Bend` |
+| Letters and digits | `{regex: "[A-Za-z0-9]+"}` | `A12` | `A-12` |
+| One of a few words | `{values: [spring, summer]}` | `spring` | `Spring` |
+| Anything at all | `{regex: ".+"}` | `Heron Bend (north)` | an empty name |
+
+How to read them: `[0-9]` is one digit and `[a-z]` one lower-case letter. `{4}` after it means exactly four, `+` means one or
+more, and `*` means none or more. The rule has to fit the whole blank, and capitals matter. It looks at the shape only, so the
+date rule also accepts `2026-99-99`.
+
+To learn more, try the lessons at [RegexOne](https://regexone.com/). To try a rule on some names, use
+[regex101](https://regex101.com/), and don't paste in names that are private. If you will publish the layout, don't use `^`,
+`$`, `\w` or `(?i)`: Egeria can't take a rule with those.
+
+**Files use something simpler.** In `files` and `not_checked` you write a name, or a name with wildcards: `*` is any run of
+characters and `?` is any one. So `*.jpg` is every name that ends in `.jpg`. Those are not regular expressions.
+
+## The full layout
+
+Your first layout checks the top folder only. This one adds the visits, the photos and what is required:
 
 ```yaml
 schema_version: 1
@@ -156,12 +249,20 @@ allowed_only:
     evidence: "photos are JPEG files"
 ```
 
-- `required` with a `path` alone is about the top folder. With `of`, it is about every folder of that pattern.
-- `files` takes exact names or wildcards such as `*.jpg`.
-- `not_checked` lists names that may be there and aren't judged.
+- **`path_grammar`** names each kind of folder. A pattern is always written from the top folder down, and a token used again
+  gets its rule again.
+- **`required`** says what must be there. With `path` alone, it is about the top folder. With `of`, it is about every folder of
+  that pattern.
+- **`allowed_only`** says what a kind of folder may hold. `under: "."` is the top folder. A file that is required must be
+  listed here too, or it is reported as unexpected.
+- **`not_checked`** lists names that may be there and aren't judged. Resource Explorer also looks at hidden files, such as
+  `.DS_Store`. Add `".*"` here if you don't want them reported.
 - **List every folder pattern in the `dirs` of the folder above it.** If no `dirs` names a pattern, the rules about that
   kind of folder can't be checked. Resource Explorer then names the rule and the pattern, and you can't choose the layout
   until you fix it.
+
+For each field, [Every field in a layout](layout-fields.md) says what it means, whether you need it, what may go in it and
+whether order matters.
 
 ## Extend a layout
 
@@ -340,6 +441,7 @@ each folder's latest result. A check that Resource Explorer made is marked **Res
 
 ## See also
 
+- [Every field in a layout](layout-fields.md)
 - [Layout standards and formats](layout-standards.md): the layouts that ship with pyegeria.
 - [Layout recognition](https://github.com/odpi/egeria-python/blob/main/docs/layout-recognition.md): the same checks from
   Python.
