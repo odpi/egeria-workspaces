@@ -7,7 +7,7 @@ This page lists what can go in a layout file: what each field means, whether you
 to write a layout, start with [Describe and check your own folder layout](your-own-layouts.md). The examples here are from the
 river layout on that page.
 
-It describes `schema_version: 1`, as pyegeria 6.3.18 reads it.
+It describes `schema_version: 1`, as pyegeria 6.3.19 reads it.
 
 ## Three things to know first
 
@@ -66,7 +66,7 @@ whoever reads the file later, and don't change the check.
 | `pattern` | **Yes** | The folder's path from the top folder down | Folder names with `/` between them, and tokens in braces: `site={site}/visit={date}`. No `/` at the start or end. Each token once |
 | `tokens` | **Yes** | A rule for each token in the pattern | Each token in the pattern, with `regex` or `values`. If there are no tokens, `{}` |
 | `yields` | No | What such a folder is, in a word | A name, such as `visit`. It is published to Egeria |
-| `match_of` | No | Each of these folders needs a partner: a folder of another pattern with the same token values | The `id` of the other pattern, which must share a token. Resource Explorer checks this. Egeria doesn't, and publishing doesn't say so |
+| `match_of` | No | Each of these folders needs a partner: a folder of another pattern with the same token values | The `id` of the other pattern, which must share a token. Resource Explorer checks this. Egeria doesn't, and the list of what Egeria will not check says so before you publish |
 
 For each token, use one of these:
 
@@ -169,7 +169,7 @@ there is always a `_`, and between an entity's key and its value a `-`. A name h
 | `suffixes` | **Yes** | The endings allowed | A list of words of letters and digits. If they depend on a folder's token, `{by_token: site, values: {heron-bend: [level]}}` |
 | `extensions` | **Yes** | The extensions allowed | `{default: [".csv"], by_suffix: {}}`. Each starts with a dot and has no `_` or `/`. In `by_suffix` you can give an ending extensions of its own: `{flow: [".txt"]}` |
 
-A short list, `extensions: [".csv"]`, can be checked but not published, so use the longer form.
+A short list, `extensions: [".csv"]`, means the same as `{default: [".csv"], by_suffix: {}}`.
 
 For each entity:
 
