@@ -6,10 +6,11 @@
 Folder layouts (a simulation sweep, a BIDS dataset, a code repository, lakehouse partitions) are recognised by pyegeria's
 layout recognition, `pyegeria.layout`, and some can also be checked.
 
-Egeria can check those too. Publish a layout to Egeria as a **folder layout specification**, and Egeria's own folder survey
-checks the folders that a layout rule applies it to. On Egeria 6.4, Resource Explorer shows what Egeria found next to its
-own check of the profile you chose; it doesn't compare the two. To see the published specifications and each folder's
-result in the Portal, open **The Catalog → Data Assets → Directory Layouts**.
+Egeria can check those too. Publish a layout to Egeria as a **folder layout specification**, and Egeria's own folder
+survey checks the folders that a layout rule applies it to. On Egeria 6.4, **Compare with Egeria** in Resource Explorer
+compares what Egeria found with its own full check of the profile you chose, and shows where they agree and where they
+differ. To see the published specifications and each folder's result in the Portal, open **The Catalog → Data Assets →
+Directory Layouts**.
 
 Egeria 6.3 and earlier don't check folder layouts.
 
