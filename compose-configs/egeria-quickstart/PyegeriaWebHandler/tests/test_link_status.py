@@ -44,7 +44,7 @@ def nothing_cached():
 
 @pytest.mark.parametrize("status, state", [
     ("VALIDATED", "confirmed"), ("DISCOVERED", "not_confirmed"), ("PROPOSED", "not_confirmed"), ("IMPORTED", "not_confirmed"),
-    ("DEPRECATED", "withdrawn"), ("OBSOLETE", "withdrawn"), ("OTHER", "not_recorded"), ("SOMETHING_NEW", "not_recorded")])
+    ("DEPRECATED", "withdrawn"), ("OBSOLETE", "withdrawn"), ("OTHER", "other"), ("SOMETHING_NEW", "other")])
 @pytest.mark.parametrize("kind", sl.LINK_TYPES)
 def test_what_each_status_means(kind, status, state):
     assert sl.link_facts(link("e", "f", kind, status=status))["state"] == state
@@ -195,6 +195,12 @@ def test_a_read_that_failed_or_stopped_is_said(portal):
 def test_the_note_is_said_once_for_the_list(portal, states, words):
     items = json.dumps([facts(f"n{i}", s) for i, s in enumerate(states)])
     assert text(portal, f"linksWithoutStatusText({items})") == ([words] if words else [])
+
+
+def test_a_recorded_status_of_other_is_not_said_to_be_missing(portal):
+    column = {"guid": "1", "displayName": "c", "assignedClasses": [facts("Code", "other", "OTHER", by="erin")]}
+    got = text(portal, "SchemaTable({ data: " + json.dumps({"attributes": [column]}) + " })", opened=True)
+    assert "Code" in got and "other" in got and not any("not recorded" in x for x in got)
 
 
 def test_the_class_page_marks_its_links(portal):

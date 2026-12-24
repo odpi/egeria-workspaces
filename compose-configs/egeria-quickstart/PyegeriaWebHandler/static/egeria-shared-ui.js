@@ -2669,8 +2669,8 @@ function linkFactsText(item) {
     + (d && !isNaN(d) ? ' on ' + d.toLocaleDateString() : '') + (l.confidence !== undefined ? ', confidence ' + l.confidence + '%' : '');
 }
 function LinkMark({ item }) {
-  return linkState(item) !== 'not_confirmed' ? null
-    : React.createElement('span', { title: linkFactsText(item), style: { fontSize: 10, color: '#fbbf24', flexShrink: 0 } }, 'not confirmed');
+  var words = { not_confirmed: 'not confirmed', other: 'other' }[linkState(item)];
+  return words ? React.createElement('span', { title: linkFactsText(item), style: { fontSize: 10, color: words === 'other' ? 'var(--dim)' : '#fbbf24', flexShrink: 0 } }, words) : null;
 }
 function linksWithoutStatusText(items) {
   var all = linksThatCount(items), n = all.filter(function(x) { return linkState(x) === 'not_recorded'; }).length;

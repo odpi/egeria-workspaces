@@ -96,8 +96,8 @@ def _end_is_term(end: dict) -> Optional[bool]:
 
 
 # What a link's status in Egeria means to a reader. Egeria names the property differently on the two link types, with the
-# same values. Any other value, or none, is "not_recorded".
-CONFIRMED, NOT_CONFIRMED, WITHDRAWN, NOT_RECORDED = "confirmed", "not_confirmed", "withdrawn", "not_recorded"
+# same values. Any other value is "other"; no value is "not_recorded".
+CONFIRMED, NOT_CONFIRMED, WITHDRAWN, OTHER, NOT_RECORDED = "confirmed", "not_confirmed", "withdrawn", "other", "not_recorded"
 _STATES = {"VALIDATED": CONFIRMED, "DISCOVERED": NOT_CONFIRMED, "PROPOSED": NOT_CONFIRMED, "IMPORTED": NOT_CONFIRMED,
            "DEPRECATED": WITHDRAWN, "OBSOLETE": WITHDRAWN}
 LINK_TYPES = ("SemanticAssignment", "DataValueAssignment")
@@ -112,7 +112,7 @@ def link_facts(relationship: dict) -> dict:
     facts = {"status": status, "confidence": props.get("confidence"), "threshold": props.get("threshold"),
              "source": props.get("source"), "by": props.get("steward") or versions.get("updatedBy") or versions.get("createdBy"),
              "at": versions.get("updateTime") or versions.get("createTime")}
-    return {"state": _STATES.get(status, NOT_RECORDED), **{k: v for k, v in facts.items() if v not in (None, "")}}
+    return {"state": _STATES.get(status, OTHER) if status else NOT_RECORDED, **{k: v for k, v in facts.items() if v not in (None, "")}}
 
 
 def _fetch_semantic_assignments(ce, as_of_time: Optional[str] = None, identity: Optional[str] = None) -> tuple:
