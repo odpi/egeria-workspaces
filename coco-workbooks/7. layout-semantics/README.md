@@ -42,3 +42,7 @@ a page generated from the profiles themselves.
   check all four folders, after first showing that a missing link leaves a study out with no error. It writes elements named `trial-nb08-...`;
   those cells do nothing until you set `WRITE_TO_EGERIA = True` in the notebook. It needs pyegeria 6.3.15 or later, as do the
   other notebooks here; releases before 6.3.13 don't carry a profile's list of files to ignore into the layout that Egeria checks.
+- [09 A drug submission's folders](09%20drug-submission-folders.ipynb): are the folders of a drug submission in order before the real checks?
+  Make a made-up application with three submissions, check it against the `ectd-submission` layout, check one with four faults, read the
+  findings, and see what isn't checked. **Checks names only. It does not open files, compare checksums or validate a submission.** Runs
+  locally. It needs pyegeria 6.3.19 or later.
