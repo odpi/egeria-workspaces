@@ -28,7 +28,7 @@ One may already fit. There are three places to look:
 | Where | What it lists |
 |---|---|
 | **Resource Explorer**: open a folder you have added as a file system, then **Assessment**, **Survey & Results**, **Layout conformance** and **Choose layouts…** | Every layout you can check a folder against: those that come with pyegeria, and your own, marked **yours** |
-| **The Catalog**: **Data Assets**, **Directory Layouts**, **Specifications** | The layouts that somebody has published to your Egeria |
+| **The Catalog**: **Data Assets**, **Directory Layouts**, **Layouts** | The layouts that come with pyegeria, and those that somebody has published to your Egeria. Each says whether it checks folders and which versions are published. Your own are listed once they are published |
 | **[Layout standards and formats](https://github.com/odpi/egeria-python/blob/main/docs/layout-standards-and-formats.md)**, on the web | The layouts that come with pyegeria, with a description of each. It doesn't list your own |
 
 Most of the layouts that come with pyegeria only *recognise* a folder: they say what it is. Four of them also *check* it: they
@@ -452,7 +452,7 @@ may need to set the folder mapping. Then press **Check again**.
 
 ### See it in the Portal
 
-Open **The Catalog → Data Assets → Directory Layouts**. **Specifications** shows the published layouts, and **Folders**
+Open **The Catalog → Data Assets → Directory Layouts**. **Layouts** shows every layout and which versions are published, and **Folders**
 shows
 each folder's latest result. A check that Resource Explorer made is marked **Resource Explorer's check**.
 

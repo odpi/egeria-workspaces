@@ -769,6 +769,23 @@ def test_links_and_back_are_wired_in_both_stacks(base):
         assert "setUnresolvedNav = " in html
 
 
+@pytest.mark.parametrize("base", [MODULE, FRESH], ids=["quickstart", "freshstart"])
+def test_an_address_opens_the_list_of_layouts_in_both_stacks(base):
+    assert "dlLayoutsNavTarget(window.location.search, window.location.hash); })" in (base / "tech-catalog.html").read_text()
+
+
+def test_the_address_of_the_list_and_of_one_layout():
+    for opened, address in (({"all": True}, "?view=layouts"), ({"spec": "a b"}, "?view=layouts&layout=a%20b"),
+                            ({"spec": "x", "version": "0.1.0"}, "?view=layouts&layout=x&version=0.1.0")):
+        assert run_js(f"dlLinkTo('/tech-catalog', {json.dumps(opened)})") == f"/tech-catalog{address}#data-assets"
+        assert run_js(f"dlLayoutsNavTarget({json.dumps(address)}, '#data-assets')") == {
+            "section": "data-assets", "tab": "directory-layouts",
+            "layouts": {"layout": opened.get("spec", ""), "version": opened.get("version", "")}}
+    for search, hash_ in (("?view=layouts", "#apis"), ("?view=folder-layout&guid=g", "#data-assets"), ("?view=layouts&guid=g", "#data-assets"),
+                          ("", "#data-assets")):
+        assert run_js(f"dlLayoutsNavTarget({json.dumps(search)}, {json.dumps(hash_)})") is None
+
+
 def test_a_layout_still_being_counted_never_says_zero_folders():
     text = run_js("dlUseText({useRead: null, folderCount: null, ruleCount: null, shared: null, private: null})")
     assert "counting" in text and "0" not in text and "no rule" not in text and "Not used" not in text
@@ -1897,8 +1914,6 @@ def test_model_and_versions_words():
     assert run_js("dlModelText({model: 'specification', version: '0.2.0'})") == \
         "Folder layout specification, version 0.2.0"
     assert run_js("dlModelText({model: 'template'})") == "Directory layout (the older model)"
-    assert run_js("dlSpecVersionsText({versions: [{version: '0.1.0'}, {version: ''}]})") == \
-        "2 versions: 0.1.0, version not recorded"
 
 
 def test_the_tree_rows_the_page_draws():
@@ -2058,11 +2073,114 @@ def test_a_translated_description_is_read_not_dumped():
     assert run_js("dlDescription(null)")["text"] == ""
 
 
-def test_the_page_has_a_specifications_tab_and_shows_each_rule_id():
+def test_the_page_has_a_layouts_tab_and_shows_each_rule_id():
     src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
-    assert "tabButton('specifications', 'Specifications')" in src
+    assert "tabButton('specifications', 'Layouts'), tabButton('layouts', 'Found by surveys')" in src
     assert "/api/tech-catalog/layout-specifications/" in src and "'data-dl-rule-id': v.ruleId" in src
     assert "'data-dl-no-layout'" in src and "'data-dl-verdict': 'conforms'" in src
+
+
+# ── The one list: layouts that come with pyegeria, and published ones ────────────────────────────────────────────
+
+ALL = "/api/tech-catalog/layouts"
+
+
+def entry(layout, source="shipped", **more):
+    from types import SimpleNamespace
+    return SimpleNamespace(**{**dict(layout=layout, source=source, description=f"About {layout}.", version="0.2.0", status="proposed", applies_to="any",
+                                     checks=True, extends=("base",), published=(), error=None), **more})
+
+
+@pytest.fixture
+def lister(monkeypatch):
+    """pyegeria's list_layouts, made up: one shipped layout, joined with what it is passed."""
+    calls = []
+
+    def listed(rows):
+        calls.append(rows)
+        return [entry("sweep-layout", published=tuple({**r, "version": r["version"]} for r in rows)), entry("base", checks=False, extends=())]
+    monkeypatch.setattr(dlh, "_layout_lister", lambda: listed)
+    dlh._listed.cache_clear()
+    yield calls
+    dlh._listed.cache_clear()
+
+
+def test_all_layouts_joins_the_shipped_with_the_published(spec_platform, api, lister):
+    d = api.get(ALL).json()
+    assert d["files"]["state"] == "read" and d["published"] == {"state": "read", "words": "", "capped": False}
+    base, sweep = d["layouts"]
+    assert (base["layout"], base["checks"], base["versions"]) == ("base", False, [])
+    assert sweep["extends"] == ["base"] and {v["version"] for v in sweep["versions"]} == {"0.1.0", "0.2.0"} and sweep["versions"][0]["guid"]
+
+
+def test_the_files_are_read_once_for_the_same_published_layouts(spec_platform, api, lister):
+    first = api.get(ALL).json()
+    assert api.get(ALL).json() == first and len(lister) == 1
+    spec_platform.specs = spec_platform.specs[:1]              # somebody who sees one version less
+    assert [len(x["versions"]) for x in api.get(ALL).json()["layouts"]] == [0, 1] and len(lister) == 2
+
+
+@pytest.mark.parametrize("break_it, state", [("none", "no-specifications"), ("old", "not-read"), ("down", "failed")])
+def test_the_shipped_layouts_are_listed_when_egeria_cannot_say(platform, spec_platform, api, lister, monkeypatch, break_it, state):
+    if break_it == "none":
+        spec_platform.has_specs = False
+    elif break_it == "old":
+        parts = {k: v for k, v in dlh._pyegeria().items() if k not in ("read_spec", "spec_status")}
+        monkeypatch.setattr(dlh, "_pyegeria", lambda: parts)
+    else:
+        async def down(*_):
+            raise RuntimeError("the platform is down")
+        monkeypatch.setattr(dlh, "_specifications", down)
+    d = api.get(ALL).json()
+    assert d["published"]["state"] == state and d["published"]["words"] and [x["layout"] for x in d["layouts"]] == ["base", "sweep-layout"]
+
+
+def test_an_expired_sign_in_is_a_401_on_the_list_of_all_layouts(spec_platform, api, lister, monkeypatch):
+    types_say(spec_platform, monkeypatch, "spec", None, "sign-in")
+    assert api.get(ALL).status_code == 401
+
+
+def test_an_older_pyegeria_lists_the_published_layouts_and_says_what_is_missing(spec_platform, api, monkeypatch):
+    monkeypatch.setattr(dlh, "_layout_lister", lambda: None)
+    d = api.get(ALL).json()
+    assert d["files"] == {"state": "not-read", "words": dlh.NO_LIST_PYEGERIA_WORDS}
+    (only,) = d["layouts"]
+    assert only["layout"] == "sweep-layout" and only["source"] is None and only["checks"] is True
+    assert [v["version"] for v in only["versions"]] == ["0.1.0", "0.2.0"]
+
+
+def test_with_the_real_pyegeria_every_shipped_layout_is_listed_once(spec_platform, api):
+    if dlh._layout_lister() is None:
+        pytest.skip("this pyegeria has no list_layouts (6.3.19)")
+    names = [x["layout"] for x in api.get(ALL).json()["layouts"]]
+    assert len(names) == len(set(names)) and {"cae-sweep", "bids-dataset", "sweep-layout"} <= set(names)
+
+
+def test_the_words_of_the_list():
+    shipped = {"source": "shipped", "version": "0.3.0", "checks": True, "versions": [{"version": "0.1.0"}, {"version": ""}]}
+    only = {"source": "published", "version": None, "checks": None, "versions": []}
+    assert run_js(f"dlSourceText({json.dumps(shipped)})") == "Comes with pyegeria, version 0.3.0"
+    assert run_js(f"[dlSourceText({json.dumps(only)}), dlSourceText({{source: null}})]") == ["Only in Egeria", ""]
+    assert run_js("[true, false, null].map(function(c) { return dlChecksText({checks: c}); })") == [
+        "Checks folders", "Only recognises folders", "Whether it checks folders isn’t known"]
+    assert run_js(f"dlPublishedText({json.dumps(shipped)}, true)") == "Published: 0.1.0, version not recorded"
+    assert run_js(f"[true, false].map(function(k) {{ return dlPublishedText({json.dumps(only)}, k); }})") == [
+        "Not published here", "Whether it’s published isn’t known"]      # unread is never "not published"
+    note = lambda known, **l: run_js(f"dlUnpublishedNote({json.dumps(l)}, {json.dumps(known)})")  # noqa: E731
+    assert "can’t be read" in note(True, error="bad") and "isn’t known" in note(False) and "nothing to publish" in note(True, checks=False)
+    assert "you may not see it" in note(True, checks=True)
+
+
+def test_the_lists_of_folders_go_by_the_published_layouts_only():
+    read = {"loading": False, "error": "", "data": {"published": {"state": "read", "words": "", "capped": True},
+                                                      "layouts": [{"layout": "a", "versions": []}, {"layout": "b", "versions": [{"guid": "g"}]}]}}
+    got = run_js(f"dlPublishedOf({json.dumps(read)})")
+    assert [x["layout"] for x in got["data"]["layouts"]] == ["b"] and got["data"]["capped"] is True
+    read["data"]["published"] = {"state": "failed", "words": "the platform is down"}
+    assert run_js(f"dlSpecsUnread(dlPublishedOf({json.dumps(read)}))") == "The folder layout specifications could not be read: the platform is down"
+    read["data"]["published"] = {"state": "not-known", "words": "why"}
+    assert run_js(f"dlSpecsUnread(dlPublishedOf({json.dumps(read)}))") == "why"
+    assert run_js("dlPublishedOf({loading: false, error: 'x', expired: true, data: null})") == {"loading": False, "error": "x", "expired": True, "data": None}
 
 
 # ── The Folders tab on 0583: folders bound to a specification are listed (live check on Rocky, 2026-12-20) ────────
@@ -2103,7 +2221,7 @@ def test_specification_versions_become_folder_rows_beside_the_older_layouts():
 
 
 def test_the_empty_tabs_never_send_a_0583_user_to_the_older_model():
-    assert "Specifications tab" in run_js("DL_LAYOUTS_NONE_SPECS")
+    assert "Layouts tab" in run_js("DL_LAYOUTS_NONE_SPECS")
     assert "folder layout specification" in run_js("DL_NO_FOLDERS")
     src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
     assert "var folderItems = items.concat(dlSpecItems(specLayouts, specUses));" in src

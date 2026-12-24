@@ -45,6 +45,8 @@ Folder layout specifications (Egeria's 0583 model): a LayoutStandardRule bound t
 rule is the specification ("model": "specification"); a DirectorySchemaType is then only what was found, or a layout of
 the older model ("model": "template"). The specifications are listed and shown on their own routes, with their versions
 side by side:
+  GET /api/tech-catalog/layouts                       -> every layout once: those that come with pyegeria and those published in
+                                                        Egeria, whether each checks folders, and its published versions
   GET /api/tech-catalog/layout-specifications         -> every specification, grouped by layout, each version a column
   GET /api/tech-catalog/layout-specifications/{guid}  -> one version: the tree, a mermaid graph, its version, the
                                                          layout-standard rules bound to it and their folders
@@ -64,6 +66,7 @@ env vars, and only when no token is sent.
 from __future__ import annotations
 
 import asyncio
+import functools
 import hashlib
 import json
 import os
@@ -105,6 +108,8 @@ VIOLATION_TYPES = ("MISSING_REQUIRED", "UNEXPECTED_FILE", "UNEXPECTED_DIRECTORY"
                    "MISSING_CONTENT_FIELD", "INVALID_CONTENT_VALUE", "UNREADABLE_CONTENT")
 NO_SPEC_PYEGERIA_WORDS = ("This Portal's pyegeria cannot read folder layout specifications (it needs 6.3.15 or "
                           "later), so none were read. This says nothing about what the platform holds.")
+NO_LIST_PYEGERIA_WORDS = ("This Portal's pyegeria can't list the layouts that come with it (it needs 6.3.19 or later), so only "
+                          "published layouts are shown.")
 NO_SPEC_MODEL_WORDS = ("This platform has no folder layout specifications (Egeria's 0583 model): its layouts are the "
                        "older directory layouts listed below.")
 
@@ -1200,6 +1205,51 @@ async def _open_specifications(url: Optional[str], server: Optional[str]) -> tup
     return reader, None
 
 
+def _layout_lister():
+    """pyegeria's one list of layouts (6.3.19 and later), or None when this pyegeria doesn't have it."""
+    try:
+        from pyegeria.layout.listing import list_layouts
+    except ImportError:
+        list_layouts = None
+    return list_layouts
+
+
+@functools.lru_cache(maxsize=8)
+def _listed(lister, rows: str) -> tuple:
+    """The list for these published rows (as JSON). Remembered, because it reads every layout file, and those only change
+    with pyegeria itself."""
+    return tuple(lister(json.loads(rows)))
+
+
+def layout_view(entry) -> dict:
+    """One pyegeria LayoutEntry as the page reads it. `versions` are the published ones, oldest first."""
+    return {"layout": entry.layout, "source": entry.source, "description": entry.description, "version": entry.version,
+            "status": entry.status, "appliesTo": entry.applies_to, "checks": entry.checks, "extends": list(entry.extends),
+            "error": entry.error, "versions": [dict(p) for p in entry.published]}
+
+
+async def _published_layouts(url: Optional[str], server: Optional[str]) -> dict:
+    """{state, words, capped, rows}: the published layouts this viewer may see. A failure is a state of its own, so that the
+    layouts in files are still listed; an expired sign-in is raised, so that the page can renew it."""
+    try:
+        reader, absence = await _open_specifications(url, server)
+        if absence:
+            return {**absence, "capped": False, "rows": []}
+        rows, capped = await _specifications(reader)
+        if not rows and reader.couldnt_tell:
+            return {**_absent("not-known", reader.couldnt_tell), "capped": False, "rows": []}
+        return {"state": "read", "words": "", "capped": capped, "rows": rows}
+    except HTTPException:                                  # the expired sign-in
+        raise
+    except Exception as exc:  # noqa: BLE001
+        try:
+            raise_egeria_http_error(exc, "list_layouts")
+        except HTTPException as shown:
+            if shown.status_code == 401:
+                raise
+            return {"state": "failed", "words": str(shown.detail), "capped": False, "rows": []}
+
+
 # ── Routes ───────────────────────────────────────────────────────────────────────────────────────────────
 
 @router.get("/api/tech-catalog/directory-layouts", responses=EGERIA_ERROR_RESPONSES)
@@ -1399,6 +1449,25 @@ async def get_folder_layout(guid: str, url: Optional[str] = Query(None), server:
         raise
     except Exception as exc:  # noqa: BLE001
         raise_egeria_http_error(exc, "get_folder_layout")
+
+
+@router.get("/api/tech-catalog/layouts", responses=EGERIA_ERROR_RESPONSES)
+async def list_all_layouts(url: Optional[str] = Query(None), server: Optional[str] = Query(None)):
+    """Every layout once, by name: those that come with pyegeria, and those published in Egeria that this viewer may see.
+    `published` says how reading Egeria went, `files` whether this pyegeria can list its own layouts. An install's own layout
+    files aren't read here: such a layout is listed once it is published."""
+    published = await _published_layouts(url, server)
+    rows = published.pop("rows")
+    lister = _layout_lister()
+    if lister is None:
+        layouts = [{"layout": g["layout"], "source": None, "description": g["versions"][-1].get("description") or "",
+                    "version": None, "status": None, "appliesTo": None, "extends": [], "error": None, "versions": g["versions"],
+                    # pyegeria doesn't publish a layout that checks nothing; one it didn't name isn't known
+                    "checks": True if g["versions"][0]["qualifiedName"].startswith(SPECIFICATION_QN_PREFIX) else None} for g in group_specifications(rows)]
+        return {"files": {"state": "not-read", "words": NO_LIST_PYEGERIA_WORDS}, "published": published, "layouts": layouts}
+    found = await asyncio.to_thread(_listed, lister, json.dumps(rows, sort_keys=True))
+    return {"files": {"state": "read", "words": ""}, "published": published,
+            "layouts": sorted((layout_view(e) for e in found), key=lambda x: x["layout"].lower())}
 
 
 @router.get("/api/tech-catalog/layout-specifications", responses=EGERIA_ERROR_RESPONSES)
