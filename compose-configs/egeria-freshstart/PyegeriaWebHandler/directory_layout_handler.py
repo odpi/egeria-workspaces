@@ -21,7 +21,10 @@ It also checks the folders inside, following FolderHierarchy, so a folder's resu
 above it.
 
 Every answer carries `state`: read | needs-6.4 | not-known | not-read, and `words` when it is not "read", so
-an answer that could not be had is never shown as an empty list.
+an answer that could not be had is never shown as an empty list. When Egeria could not say whether the platform has
+layouts or layout specifications, the answer is "couldn't tell", with why, and never "no layout": the whole answer
+(`not-known`), or `couldntTell` beside what was read. A sign-in that has expired is HTTP 401, so the page can renew it and
+ask again.
 
 Findings and annotation reuse (odpi/egeria#9499): an unchanged finding is one annotation linked to many survey
 reports, and duplicates are merged and deleted. So findings are dated and ordered by their SurveyReports
@@ -105,12 +108,19 @@ NO_SPEC_PYEGERIA_WORDS = ("This Portal's pyegeria cannot read folder layout spec
 NO_SPEC_MODEL_WORDS = ("This platform has no folder layout specifications (Egeria's 0583 model): its layouts are the "
                        "older directory layouts listed below.")
 
-NOT_KNOWN_WORDS = "Could not tell whether this platform has directory layouts."
+SIGN_IN_WORDS = "Couldn't tell whether folders follow a layout: your sign-in has expired. Sign in again."
+#: Why Egeria's types could not be looked up (pyegeria's TypesAnswer.why); an expired sign-in is SIGN_IN_WORDS.
+_WHY_WORDS = {"permission": "you don't have permission to look up Egeria's types.",
+              "failed": "Egeria couldn't be asked which types it has. Try again in a minute."}
 NO_PYEGERIA_WORDS = ("This Portal's pyegeria has no directory layout reads (it needs a newer release), so "
                      "nothing was read. This says nothing about what the platform holds.")
 
 
 # ── pyegeria (guarded: the layout reads may be newer than the installed release) ─────────────────────────
+
+def could_not_tell(why: str) -> str:
+    return f"Couldn't tell whether folders follow a layout: {_WHY_WORDS.get(why) or _WHY_WORDS['failed']}"
+
 
 def _pyegeria() -> Optional[dict]:
     """The pyegeria pieces the layout reads need, or None when this pyegeria doesn't have them."""
@@ -126,7 +136,27 @@ def _pyegeria() -> Optional[dict]:
         return None
     return {"ClassificationExplorer": ClassificationExplorer, "SchemaMaker": SchemaMaker,
             "DataDiscovery": DataDiscovery, "dl": dl, "types_status": async_layout_types_status,
-            **_specification_parts()}
+            **_specification_parts(), **_reasons()}
+
+
+def _reasons() -> dict:
+    """pyegeria's type lookups that also say why an answer is unknown, or {} when this pyegeria has none."""
+    from pyegeria.core import egeria_layout_gate as gate
+    names = {"types_answer": "async_layout_types_answer", "spec_answer": "async_specification_types_answer"}
+    return {key: getattr(gate, name) for key, name in names.items() if hasattr(gate, name)}
+
+
+async def _has_types(parts: dict, which: str, client) -> tuple:
+    """(True | False | None, why): whether the platform has the `types` or `spec` types. `why` is "" unless the answer
+    is None. An expired sign-in is raised as HTTP 401."""
+    if f"{which}_answer" in parts:
+        answer, why = await parts[f"{which}_answer"](client)
+    else:
+        answer = await parts[f"{which}_status"](client)
+        why = "" if answer is not None else "failed"
+    if why == "sign-in":
+        raise HTTPException(status_code=401, detail=SIGN_IN_WORDS)
+    return answer, why
 
 
 def _specification_parts() -> dict:
@@ -159,7 +189,8 @@ class _Reader:
     def __init__(self, parts: dict, explorer, schema, discovery):
         self.dl = parts["dl"]
         self.parts = parts
-        self.has_specifications = False   # set by _open from the platform's types
+        self.has_specifications: Optional[bool] = False   # set by _open from the platform's types; None: not known
+        self.couldnt_tell = ""   # why "no layout" can't be said of a folder, in words; "" when it can
         self.explorer, self.schema, self.discovery = explorer, schema, discovery
         self.limit = asyncio.Semaphore(_CONCURRENCY)
         # Where a request's time goes (Server-Timing): calls made, and the time they took summed, so with
@@ -231,7 +262,7 @@ async def _open(url: Optional[str], server: Optional[str]) -> tuple:
     if carries is False:
         return None, _absent("needs-6.4", f"Directory layouts need Egeria 6.4; this platform is {shown}."), False
     t0 = time.perf_counter()
-    types = await parts["types_status"](explorer)
+    types, why = await _has_types(parts, "types", explorer)
     marks["types"] = time.perf_counter() - t0
     if types is False:
         where = f"this platform ({version})" if version else "this platform"
@@ -246,8 +277,10 @@ async def _open(url: Optional[str], server: Optional[str]) -> tuple:
         # Only a platform with the specification types is asked for DataFolderLayoutDefinition: before 0583 the
         # relationship type does not exist there.
         t0 = time.perf_counter()
-        reader.has_specifications = await parts["spec_status"](explorer) is True
+        reader.has_specifications, spec_why = await _has_types(parts, "spec", explorer)
+        why = why or spec_why
         marks["specification-types"] = time.perf_counter() - t0
+    reader.couldnt_tell = could_not_tell(why) if why else ""
     reader.marks = marks
     return reader, None, types is True
 
@@ -851,7 +884,7 @@ async def _standards(reader: _Reader, folder_guid: str) -> tuple:
 
 async def _rule_specification(reader: _Reader, rule_guid: str) -> Optional[dict]:
     """The folder layout specification a LayoutStandardRule is bound to (DataFolderLayoutDefinition), or None. None
-    without reading on a platform that has no specification types."""
+    without reading on a platform that has no specification types, or where that is not known (`couldnt_tell`)."""
     if not reader.has_specifications:
         return None
     return next((e for e in await reader.related(rule_guid, DEFINITION, 1) if _is_a(e, SPECIFICATION)), None)
@@ -1133,7 +1166,8 @@ def specification_view(graph: dict) -> dict:
             "displayName": spec.get("displayName") or spec.get("qualifiedName") or "",
             "description": spec.get("description") or "", "layout": layout,
             "version": spec.get("versionIdentifier") or version, "appliesTo": spec.get("appliesTo"),
-            "extends": list(graph.get("extends") or []), "tree": tree, "mermaidGraph": specification_mermaid(tree),
+            "extends": [dict(zip(("layout", "version"), profile_and_version(qn))) for qn in graph.get("extends") or []],
+            "tree": tree, "mermaidGraph": specification_mermaid(tree),
             "counts": {k: len(graph.get(k) or []) for k in ("segments", "rules", "tokens", "fields", "content")}}
 
 
@@ -1161,8 +1195,7 @@ async def _open_specifications(url: Optional[str], server: Optional[str]) -> tup
         return None, absence
     if "read_spec" not in reader.parts:
         return None, _absent("not-read", NO_SPEC_PYEGERIA_WORDS)
-    has = await reader.parts["spec_status"](reader.explorer)
-    if has is False:
+    if reader.has_specifications is False:
         return None, _absent("no-specifications", NO_SPEC_MODEL_WORDS)
     return reader, None
 
@@ -1187,7 +1220,7 @@ async def list_directory_layouts(request: Request, response: Response, url: Opti
 
         found, capped = await _all_pages(page)
         if not found and not known:
-            return _absent("not-known", NOT_KNOWN_WORDS, items=None)
+            return _absent("not-known", reader.couldnt_tell or could_not_tell("failed"), items=None)
 
         async def row(st):
             item = {"guid": st.get("guid"), "qualifiedName": st.get("qualifiedName") or "",
@@ -1342,8 +1375,8 @@ async def get_folder_layout(guid: str, url: Optional[str] = Query(None), server:
         (standards, no_layout), (conformance, violations, reports, capped) = await asyncio.gather(
             _standards(reader, guid), _folder_annotations(reader, guid))
         found = build_folder_findings(standards, conformance, violations, reports)
-        if not (standards or no_layout or known or conformance):
-            return _absent("not-known", NOT_KNOWN_WORDS)
+        if not (standards or conformance) and (reader.couldnt_tell or not known):
+            return _absent("not-known", reader.couldnt_tell or could_not_tell("failed"))
         surveyed: dict = {}
         for section in found["sections"]:
             latest = section["findings"]["latest"]
@@ -1358,8 +1391,9 @@ async def get_folder_layout(guid: str, url: Optional[str] = Query(None), server:
         if capped:
             found["notes"].append("This folder has more findings than were read, so the history may be incomplete.")
         return {"state": "read", "folder": _folder_brief(folder), "layouts": found["sections"],
-                "rulesWithoutLayout": no_layout, "earlierLayouts": found["earlierLayouts"],
-                "resourceExplorerChecks": checks,
+                # A rule whose layout could not be looked up is not a rule without one.
+                "rulesWithoutLayout": [] if reader.couldnt_tell else no_layout, "couldntTell": reader.couldnt_tell,
+                "earlierLayouts": found["earlierLayouts"], "resourceExplorerChecks": checks,
                 "proposed": found["proposed"], "notes": found["notes"]}
     except HTTPException:
         raise
@@ -1378,6 +1412,8 @@ async def list_layout_specifications(response: Response, url: Optional[str] = Qu
         if absence:
             return {**absence, "layouts": None}
         rows, capped = await _specifications(reader)
+        if not rows and reader.couldnt_tell:
+            return _absent("not-known", reader.couldnt_tell, layouts=None)
         server_timing(response, "specifications", started, opened, reader)
         return {"state": "read", "capped": capped, "layouts": group_specifications(rows)}
     except HTTPException:

@@ -12,6 +12,11 @@ compares what Egeria found with its own full check of the profile you chose, and
 differ. To see the published specifications and each folder's result in the Portal, open **The Catalog → Data Assets →
 Directory Layouts**.
 
+On a folder's page, open **Layout checked** to see the layout the result was checked against, as a tree of folders. It is the
+layout recorded with the result, so it stays the same if the specification is published again later. For each name it says
+whether it is required, allowed or unchecked, if there may be more than one, and any condition. **Show as text** gives the
+recorded text, to copy.
+
 Egeria 6.3 and earlier don't check folder layouts.
 
 Egeria's survey can't reach every folder. Resource Explorer can check such a folder itself and publish the result. The Portal
