@@ -2,8 +2,12 @@
 SPDX-License-Identifier: Apache-2.0
 Copyright Contributors to the ODPi Egeria project.
 
-Egeria native feedback — proxies likes, ratings, and comments on any Egeria
-metadata element using the configured demo user identity (EGERIA_USER env var).
+Egeria native feedback — likes, ratings and comments on any Egeria metadata element.
+
+Every change is made as the person signed in, and is refused (401) without a sign-in: it never falls back to the
+Portal's configured user. Reading needs no sign-in. A comment can be edited by the person who wrote it, and deleted by
+them or by a Portal administrator. The answers say what this person may do: `canWrite`, and `canEdit` / `canDelete` on
+each comment. The page uses those to show its buttons; the routes check again.
 
 GET    /api/egeria-feedback/{guid}                        → summary (likes, ratings)
 POST   /api/egeria-feedback/{guid}/like                   → toggle like
@@ -21,13 +25,14 @@ change that worked, a list that could not be read again is {"comments": null, "e
 
 from egeria_auth import service_password  # PO-45: no built-in service password
 import os
-from typing import Optional
+from contextvars import ContextVar
+from typing import NamedTuple, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from loguru import logger
 from pydantic import BaseModel
 
-from egeria_auth import apply_token, get_request_token, token_user
+from egeria_auth import _token_expired, _token_sub, apply_token, check_client_platform, get_request_token, use_token
 
 router = APIRouter(tags=["egeria-feedback"])
 
@@ -40,36 +45,89 @@ _STAR_MAP: dict[str, int] = {
 
 # ── pyegeria client ────────────────────────────────────────────────────────────
 
-def _get_client():
+class Caller(NamedTuple):
+    """Who is asking: their Egeria user id and token, both "" when nobody is signed in."""
+    user: str = ""
+    token: str = ""
+
+
+# The caller of the request being answered, for the words of a failure (_failure).
+_caller: ContextVar[Caller] = ContextVar("feedback_caller", default=Caller())
+
+
+def _session_token(request: Request) -> str:
+    """The Egeria token in the Portal sign-in's signed cookie: where the server manages the sign-in (freshstart) the page
+    holds no token of its own. "" anywhere else."""
+    try:
+        from demo_config import SERVER_MANAGED_AUTH
+        if not SERVER_MANAGED_AUTH:
+            return ""
+        from demo_feedback_handler import _jwt_payload
+        return _jwt_payload(request).get("egeria_token") or ""
+    except Exception as exc:  # noqa: BLE001 - no sign-in that can be read is no sign-in
+        logger.warning(f"egeria feedback: the Portal sign-in can't be read ({type(exc).__name__})")
+        return ""
+
+
+def _who(request: Request) -> Caller:
+    token = get_request_token() or _session_token(request)
+    user = _token_sub(token) or ""
+    return Caller(user, token) if user else Caller()
+
+
+def _is_portal_admin(request: Request, caller: Caller) -> bool:
+    """Whether the caller is a Portal administrator; any doubt is no. Where the Portal has no sign-in of its own (a local
+    quickstart) its admin check says yes to everyone, so only a user named in EGERIA_ADMIN_USERS is one there."""
+    try:
+        import demo_config
+        if demo_config.DEMO_MODE or demo_config.SERVER_MANAGED_AUTH:
+            from demo_feedback_handler import _is_admin
+            return bool(_is_admin(request))
+        return caller.user in (getattr(demo_config, "EGERIA_ADMIN_USERS", None) or ())
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f"egeria feedback: the admin check failed, so not an admin ({type(exc).__name__})")
+        return False
+
+
+def _get_client(caller: Caller):
     from pyegeria import ServerClient
     url      = os.environ.get("EGERIA_PLATFORM_URL",  "https://localhost:9443")
     server   = os.environ.get("EGERIA_VIEW_SERVER",   "qs-view-server")
     user_id  = os.environ.get("EGERIA_USER",          "erinoverview")
     user_pwd = service_password()
     client = ServerClient(server_name=server, platform_url=url, user_id=user_id, user_pwd=user_pwd)
-    # With an X-Egeria-Token the signed-in user is the author of every like,
-    # rating and comment; without one this falls back to the configured user.
-    apply_token(client)
+    if caller.token:
+        check_client_platform(client, caller.token)
+        use_token(client, caller.token)
+    else:
+        apply_token(client)      # reading only: every change goes through _open_to_change
     return client
 
 
-def _open(what: str):
-    """The client, or the HTTP error for `what` when signing in fails."""
+def _open(what: str, request: Request) -> tuple:
+    """(client, caller) for a read, or the HTTP error for `what` when signing in to Egeria fails."""
+    caller = _who(request)
+    _caller.set(caller)
     try:
-        return _get_client()
+        if caller.token and _token_expired(caller.token):
+            raise HTTPException(status_code=401, detail=SIGN_IN_AGAIN)
+        return _get_client(caller), caller
     except Exception as exc:
         raise _refuse(what, exc)
 
 
-def _me(client) -> str:
-    """Whose feedback counts as "mine": the token's user, else the configured user."""
-    return token_user() or client.user_id
+def _open_to_change(what: str, request: Request) -> tuple:
+    """(client, caller) for a change: as _open, and refused when nobody is signed in."""
+    if not _who(request).user:
+        raise HTTPException(status_code=401, detail=f"{what}: you aren't signed in.")
+    return _open(what, request)
 
 
 # ── why a call failed, in words ────────────────────────────────────────────────
 
 # Egeria's message id for deleting an element that others depend on: for a comment, its replies.
 _HAS_DEPENDENTS = "OMAG-GENERIC-HANDLERS-403-005"
+SIGN_IN_AGAIN = "your sign-in has expired. Sign in again."
 
 
 def _code(exc: Exception) -> str:
@@ -84,8 +142,8 @@ def _failure(exc: Exception) -> tuple[int, str]:
     info = getattr(exc, "additional_info", None)
     named = str(info.get("exceptionClassName") or "") if isinstance(info, dict) else ""
     if code == "401":
-        if get_request_token():
-            return 401, "your sign-in has expired. Sign in again."
+        if _caller.get().token:
+            return 401, SIGN_IN_AGAIN
         return 502, "Egeria refused the Portal's sign-in."
     if code == "403" and (not named or named.endswith("UserNotAuthorizedException")):   # Egeria's other 403s are not this
         return 403, "you don't have permission."
@@ -143,26 +201,26 @@ def _star_int(element: dict) -> Optional[int]:
 
 # ── aggregate helpers ──────────────────────────────────────────────────────────
 
-def _likes_info(client, guid: str) -> tuple[int, bool]:
+def _likes_info(client, guid: str, me: str) -> tuple[int, bool]:
     """(how many, whether one is mine). Raises when they can't be read."""
     elems = _elements(client.get_attached_likes(guid))
-    return len(elems), any(_created_by(e) == _me(client) for e in elems)
+    return len(elems), bool(me) and any(_created_by(e) == me for e in elems)
 
 
-def _ratings_info(client, guid: str) -> tuple[Optional[float], int, Optional[int]]:
+def _ratings_info(client, guid: str, me: str) -> tuple[Optional[float], int, Optional[int]]:
     """(avg_rating, count, my_rating_int). Raises when they can't be read."""
     elems = _elements(client.get_attached_ratings(guid))
     if not elems:
         return None, 0, None
     stars = [s for e in elems if (s := _star_int(e)) is not None and s > 0]
-    my_rating = next((_star_int(e) for e in elems if _created_by(e) == _me(client)), None)
+    my_rating = next((_star_int(e) for e in elems if me and _created_by(e) == me), None)
     return (round(sum(stars) / len(stars), 1) if stars else None), len(elems), my_rating
 
 
-def _likes(client, guid: str) -> dict:
+def _likes(client, guid: str, me: str) -> dict:
     """The likes for the page. Null with `likes_error` when they can't be read; an expired sign-in is raised."""
     try:
-        count, mine = _likes_info(client, guid)
+        count, mine = _likes_info(client, guid, me)
         return {"likes_count": count, "my_like": mine, "likes_error": ""}
     except Exception as exc:
         failed = _refuse("Couldn't read the likes", exc)
@@ -171,10 +229,10 @@ def _likes(client, guid: str) -> dict:
         return {"likes_count": None, "my_like": None, "likes_error": failed.detail}
 
 
-def _ratings(client, guid: str) -> dict:
+def _ratings(client, guid: str, me: str) -> dict:
     """The ratings for the page, as _likes."""
     try:
-        avg, count, mine = _ratings_info(client, guid)
+        avg, count, mine = _ratings_info(client, guid, me)
         return {"avg_rating": avg, "ratings_count": count, "my_rating": mine, "ratings_error": ""}
     except Exception as exc:
         failed = _refuse("Couldn't read the ratings", exc)
@@ -186,23 +244,23 @@ def _ratings(client, guid: str) -> dict:
 # ── routes ─────────────────────────────────────────────────────────────────────
 
 @router.get("/api/egeria-feedback/{guid}", summary="Get likes and ratings for an element")
-def get_element_feedback(guid: str):
-    client = _open("Couldn't read the likes and ratings")
-    return {**_likes(client, guid), **_ratings(client, guid)}
+def get_element_feedback(guid: str, request: Request):
+    client, caller = _open("Couldn't read the likes and ratings", request)
+    return {**_likes(client, guid, caller.user), **_ratings(client, guid, caller.user), "canWrite": bool(caller.user)}
 
 
 @router.post("/api/egeria-feedback/{guid}/like", summary="Toggle like on an element")
-def toggle_like(guid: str):
-    client = _open("Couldn't change your like")
+def toggle_like(guid: str, request: Request):
+    client, caller = _open_to_change("Couldn't change your like", request)
     try:
-        _, my_like = _likes_info(client, guid)      # not known: change nothing, rather than guess
+        _, my_like = _likes_info(client, guid, caller.user)      # not known: change nothing, rather than guess
         if my_like:
             client.remove_like_from_element(guid)
         else:
             client.add_like_to_element(guid)
     except Exception as exc:
         raise _refuse("Couldn't change your like", exc)
-    return _likes(client, guid)
+    return _likes(client, guid, caller.user)
 
 
 class RatingRequest(BaseModel):
@@ -211,13 +269,13 @@ class RatingRequest(BaseModel):
 
 
 @router.post("/api/egeria-feedback/{guid}/rating", summary="Set or update a star rating")
-def set_rating(guid: str, req: RatingRequest):
+def set_rating(guid: str, req: RatingRequest, request: Request):
     if not 1 <= req.star_rating <= 5:
         raise HTTPException(status_code=400, detail="star_rating must be 1-5")
-    client = _open("Couldn't save your rating")
+    client, caller = _open_to_change("Couldn't save your rating", request)
     # Egeria: one rating per user — remove then add to update
     try:
-        _, _, my_rating = _ratings_info(client, guid)
+        _, _, my_rating = _ratings_info(client, guid, caller.user)
         if my_rating is not None:
             client.remove_rating_from_element(guid)
     except Exception as exc:
@@ -232,17 +290,17 @@ def set_rating(guid: str, req: RatingRequest):
         client.add_rating_to_element(guid, is_public=True, body=body)
     except Exception as exc:
         raise _refuse("Couldn't save your rating", exc)
-    return _ratings(client, guid)
+    return _ratings(client, guid, caller.user)
 
 
 @router.delete("/api/egeria-feedback/{guid}/rating", summary="Remove a star rating")
-def remove_rating(guid: str):
-    client = _open("Couldn't remove your rating")
+def remove_rating(guid: str, request: Request):
+    client, caller = _open_to_change("Couldn't remove your rating", request)
     try:
         client.remove_rating_from_element(guid)
     except Exception as exc:
         raise _refuse("Couldn't remove your rating", exc)
-    return _ratings(client, guid)
+    return _ratings(client, guid, caller.user)
 
 
 # ── Comments ───────────────────────────────────────────────────────────────────
@@ -253,13 +311,25 @@ _COMMENT_TYPES = {
 }
 
 
+def _wrote(comment: dict, caller: Caller) -> bool:
+    return bool(caller.user) and _created_by(comment) == caller.user
+
+
+def _the_comment(client, comment_guid: str) -> dict:
+    """The comment as Egeria has it now. Raises when it can't be read, so nobody changes it on a guess."""
+    found = _elements(client.get_comment_by_guid(comment_guid, output_format="JSON"))
+    if not found:
+        raise HTTPException(status_code=404, detail="Egeria couldn't find it. It may have been deleted.")
+    return found[0]
+
+
 class CommentRequest(BaseModel):
     comment_type: str = "STANDARD_COMMENT"
     text: str
 
 
-def _comments_list(client, guid: str) -> list[dict]:
-    """The comments on an element. Raises when they can't be read."""
+def _comments_list(client, guid: str, caller: Caller, admin: bool) -> list[dict]:
+    """The comments on an element, each with what this caller may do. Raises when they can't be read."""
     out = []
     for elem in _elements(client.get_attached_comments(guid, output_format="JSON")):
         hdr = elem.get("elementHeader") or {}
@@ -271,35 +341,44 @@ def _comments_list(client, guid: str) -> list[dict]:
             "guid":        hdr.get("guid", ""),
             "commentType": props.get("commentType", "STANDARD_COMMENT"),
             "text":        text,
-            "createdBy":   versions.get("createdBy", ""),
+            "createdBy":   _created_by(elem),
+            "canEdit":     _wrote(elem, caller),
+            "canDelete":   _wrote(elem, caller) or admin,
             "createTime":  versions.get("createTime", ""),
         })
     return out
 
 
-def _comments_after(client, guid: str) -> dict:
+def _comments_answer(client, guid: str, caller: Caller, request: Request) -> dict:
+    admin = bool(caller.user) and _is_portal_admin(request, caller)
+    return {"comments": _comments_list(client, guid, caller, admin), "error": "", "canWrite": bool(caller.user)}
+
+
+def _comments_after(client, guid: str, caller: Caller, request: Request) -> dict:
     """The comments after a change that worked. If they can't be read again the change still stands, so say that."""
     try:
-        return {"comments": _comments_list(client, guid), "error": ""}
+        return _comments_answer(client, guid, caller, request)
     except Exception as exc:
-        return {"comments": None, "error": _refuse("That worked, but the comments couldn't be read again", exc).detail}
+        return {"comments": None, "canWrite": True,
+                "error": _refuse("That worked, but the comments couldn't be read again", exc).detail}
 
 
 @router.get("/api/egeria-feedback/{guid}/comments", summary="List comments on an element")
-def get_comments(guid: str):
+def get_comments(guid: str, request: Request):
+    client, caller = _open("Couldn't read the comments", request)
     try:
-        return {"comments": _comments_list(_get_client(), guid), "error": ""}
+        return _comments_answer(client, guid, caller, request)
     except Exception as exc:
         raise _refuse("Couldn't read the comments", exc)
 
 
 @router.post("/api/egeria-feedback/{guid}/comments", summary="Add a comment to an element")
-def add_comment(guid: str, req: CommentRequest):
+def add_comment(guid: str, req: CommentRequest, request: Request):
     if not req.text.strip():
         raise HTTPException(status_code=400, detail="Comment text is required")
     if req.comment_type not in _COMMENT_TYPES:
         raise HTTPException(status_code=400, detail=f"Invalid comment_type: {req.comment_type!r}")
-    client = _open("Couldn't add the comment")
+    client, caller = _open_to_change("Couldn't add the comment", request)
     try:
         client.add_comment_to_element(
             element_guid=guid,
@@ -308,28 +387,25 @@ def add_comment(guid: str, req: CommentRequest):
         )
     except Exception as exc:
         raise _refuse("Couldn't add the comment", exc)
-    return _comments_after(client, guid)
+    return _comments_after(client, guid, caller, request)
 
 
 @router.put(
     "/api/egeria-feedback/{guid}/comments/{comment_guid}",
     summary="Update a comment",
 )
-def update_comment_endpoint(guid: str, comment_guid: str, req: CommentRequest):
+def update_comment_endpoint(guid: str, comment_guid: str, req: CommentRequest, request: Request):
     if not req.text.strip():
         raise HTTPException(status_code=400, detail="Comment text is required")
     if req.comment_type not in _COMMENT_TYPES:
         raise HTTPException(status_code=400, detail=f"Invalid comment_type: {req.comment_type!r}")
-    client = _open("Couldn't save the comment")
+    client, caller = _open_to_change("Couldn't save the comment", request)
     try:
+        existing = _the_comment(client, comment_guid)
+        if not _wrote(existing, caller):
+            raise HTTPException(status_code=403, detail="you can edit only your own comments.")
         # Egeria requires qualifiedName in the update body even for merge updates.
-        # Fetch it from the existing comment so we can include it.
-        existing = client.get_comment_by_guid(comment_guid, output_format="JSON")
-        if isinstance(existing, dict):
-            existing_props = existing.get("properties") or {}
-        else:
-            existing_props = {}
-        qualified_name = existing_props.get("qualifiedName") or f"Comment::{comment_guid}"
+        qualified_name = (existing.get("properties") or {}).get("qualifiedName") or f"Comment::{comment_guid}"
         body = {
             "class": "UpdateElementRequestBody",
             "mergeUpdate": True,
@@ -343,17 +419,19 @@ def update_comment_endpoint(guid: str, comment_guid: str, req: CommentRequest):
         client.update_comment(comment_guid=comment_guid, body=body)
     except Exception as exc:
         raise _refuse("Couldn't save the comment", exc)
-    return _comments_after(client, guid)
+    return _comments_after(client, guid, caller, request)
 
 
 @router.delete(
     "/api/egeria-feedback/{guid}/comments/{comment_guid}",
     summary="Remove a comment",
 )
-def delete_comment(guid: str, comment_guid: str):
-    client = _open("Couldn't delete the comment")
+def delete_comment(guid: str, comment_guid: str, request: Request):
+    client, caller = _open_to_change("Couldn't delete the comment", request)
     try:
+        if not _wrote(_the_comment(client, comment_guid), caller) and not _is_portal_admin(request, caller):
+            raise HTTPException(status_code=403, detail="you can delete only your own comments.")
         client.remove_comment_from_element(comment_guid)
     except Exception as exc:
         raise _refuse("Couldn't delete the comment", exc)
-    return _comments_after(client, guid)
+    return _comments_after(client, guid, caller, request)

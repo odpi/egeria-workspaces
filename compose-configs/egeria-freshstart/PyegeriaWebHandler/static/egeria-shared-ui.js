@@ -10,7 +10,7 @@
  *        and grouping helpers.
  * Depends on host globals: React, window.EgeriaDiagrams (static/egeria-diagrams.js); CSS: .mermaid-wrap;
  * CSS vars: --accent --border --panel --muted --dim --md-code-bg.
- * Feedback widgets use bare fetch() against /api/egeria-feedback/* (cookie auth).
+ * Feedback widgets act as the person signed in, from CredContext (/api/egeria-feedback/*).
  * Extracted verbatim from type-explorer.html (canonical) — keep in sync there.
  */
 
@@ -1892,15 +1892,19 @@ function ClassificationModal({ items, creds, action, initialClassificationName, 
 /* ──────────────────────────────────────────────────────────────────────────
  * Egeria Feedback widgets (likes / ratings / comments) — shared by both SPAs.
  * Behaviour-identical extraction from type-explorer.html (canonical). They use
- * bare fetch() against /api/egeria-feedback/* (session/cookie auth, env-agnostic).
+ * /api/egeria-feedback/*, which decides from the sign-in what this person may do and says so in its answer.
  * ────────────────────────────────────────────────────────────────────────── */
 
-// Optional props on both widgets: `creds` sends the signed-in user's Egeria token
-// (X-Egeria-Token via egeriaFetch) so likes, ratings and comments are authored by
-// that user rather than the server's configured one; `readOnly` shows the
-// feedback without the controls that change it (no signed-in user to author it).
+// Likes, ratings and comments are written as the person signed in. Both widgets take the page's sign-in from
+// CredContext, so a screen that shows one passes nothing; `creds` overrides it. A page that shows either must provide
+// CredContext. Without a sign-in, or with `readOnly`, the feedback is shown without the controls that change it.
 function _feedbackFetch(url, creds, opts) {
-  return creds ? egeriaFetch(url, creds, opts) : fetch(url, opts);
+  // With no token yet, a plain request: the server reads the Portal's own sign-in cookie, or answers as for nobody.
+  return creds && creds.token ? egeriaFetch(url, creds, opts) : fetch(url, opts);
+}
+function _useFeedbackCreds(creds) {
+  var provided = React.useContext(CredContext);
+  return creds === undefined ? provided : creds;
 }
 // The answer as JSON, or an Error with the server's reason. `fallback` is for an answer that gives none.
 function _feedbackJson(url, creds, opts, fallback) {
@@ -1917,7 +1921,8 @@ function _feedbackProblem(text) {
 
 // ── EgeriaFeedbackWidget ──────────────────────────────────────────────────────
 
-function EgeriaFeedbackWidget({ guid, creds, readOnly }) {
+function EgeriaFeedbackWidget({ guid, creds: ownCreds, readOnly: askedReadOnly }) {
+  var creds = _useFeedbackCreds(ownCreds);
   var _dataState       = React.useState(null),  feedbackData = _dataState[0],       setFeedbackData = _dataState[1];
   var _loadState       = React.useState(true),  loading      = _loadState[0],       setLoading      = _loadState[1];
   var _showRateState   = React.useState(false), showRate     = _showRateState[0],   setShowRate     = _showRateState[1];
@@ -1938,7 +1943,7 @@ function EgeriaFeedbackWidget({ guid, creds, readOnly }) {
   }, [guid, creds && creds.token]);
 
   function handleLike() {
-    if (readOnly || likeLoading || !feedbackData || feedbackData.likes_error) return;
+    if (askedReadOnly || likeLoading || !feedbackData || !feedbackData.canWrite || feedbackData.likes_error) return;
     setLikeLoading(true); setWriteErr('');
     _feedbackJson('/api/egeria-feedback/' + encodeURIComponent(guid) + '/like', creds, { method: 'POST' }, 'Couldn\u2019t change your like')
       .then(function(d) { setFeedbackData(function(p) { return Object.assign({}, p, d); }); })
@@ -1947,7 +1952,7 @@ function EgeriaFeedbackWidget({ guid, creds, readOnly }) {
   }
 
   function handleStar(n) {
-    if (readOnly || rateLoading || !feedbackData) return;
+    if (askedReadOnly || rateLoading || !feedbackData || !feedbackData.canWrite) return;
     setRateLoading(true); setWriteErr('');
     var sameRating = n === feedbackData.my_rating;
     var url = '/api/egeria-feedback/' + encodeURIComponent(guid) + '/rating';
@@ -1967,6 +1972,7 @@ function EgeriaFeedbackWidget({ guid, creds, readOnly }) {
   if (loading || !feedbackData) return null;
 
   var liked = feedbackData.my_like;
+  var readOnly = askedReadOnly || !feedbackData.canWrite;
   var likeStyle = {
     cursor: (likeLoading || readOnly) ? 'default' : 'pointer',
     color:  liked ? '#f87171' : 'var(--muted)',
@@ -2033,7 +2039,8 @@ function EgeriaFeedbackWidget({ guid, creds, readOnly }) {
 
 // ── EgeriaCommentsSection ─────────────────────────────────────────────────────
 
-function EgeriaCommentsSection({ guid, creds, readOnly }) {
+function EgeriaCommentsSection({ guid, creds: ownCreds, readOnly: askedReadOnly }) {
+  var creds = _useFeedbackCreds(ownCreds);
   var TYPES = ['STANDARD_COMMENT','QUESTION','ANSWER','SUGGESTION','USAGE_EXPERIENCE','REQUIREMENT','OTHER'];
   var TYPE_COLOR = {
     STANDARD_COMMENT: 'var(--muted)', QUESTION: '#60a5fa', ANSWER: '#34d399',
@@ -2058,8 +2065,14 @@ function EgeriaCommentsSection({ guid, creds, readOnly }) {
   var _reState = React.useState(''),                 readErr     = _reState[0],   setReadErr     = _reState[1];
   var _deState = React.useState(null),               delErr      = _deState[0],   setDelErr      = _deState[1];
 
+  // canWrite: null until an answer has said whether this person may comment. A failed read leaves it as it was, so what
+  // is typed stays on the page.
+  var _cwState = React.useState(null),               canWrite    = _cwState[0],   setCanWrite    = _cwState[1];
+  var readOnly = askedReadOnly || !canWrite;
+
   // The comments an answer carries, or why there are none to show.
   function show(d) {
+    if (d && typeof d.canWrite === 'boolean') setCanWrite(d.canWrite);
     var got = d && Array.isArray(d.comments);
     setComments(got ? d.comments : []);
     setReadErr(got ? '' : (d && d.error) || 'Couldn\u2019t read the comments: the answer wasn\u2019t understood.');
@@ -2124,15 +2137,15 @@ function EgeriaCommentsSection({ guid, creds, readOnly }) {
         React.createElement('span', { style: { fontSize: 10, fontWeight: 700, color: col, textTransform: 'uppercase' } }, TYPE_LABEL[c.commentType] || c.commentType),
         React.createElement('span', { style: { color: 'var(--dim)', fontSize: 10 } }, c.createdBy || 'unknown'),
         c.createTime && React.createElement('span', { style: { color: 'var(--dim)', fontSize: 10 } }, '· ' + new Date(c.createTime).toLocaleDateString()),
-        !isEditing && !readOnly && React.createElement('button', {
+        !isEditing && !readOnly && c.canEdit && React.createElement('button', {
           onClick: function() { startEdit(c); },
-          title: 'Edit comment',
+          title: 'Edit your comment',
           style: Object.assign({}, btnBase, { marginLeft: 'auto', background: 'var(--hover)', color: 'var(--muted)' })
         }, 'Edit'),
-        !isEditing && !readOnly && React.createElement('button', {
+        !isEditing && !readOnly && c.canDelete && React.createElement('button', {
           onClick: function() { handleDelete(c.guid); },
-          title: 'Delete comment',
-          style: Object.assign({}, btnBase, { background: 'rgba(248,113,113,.1)', color: '#f87171' })
+          title: c.canEdit ? 'Delete your comment' : 'Delete this comment (administrator)',
+          style: Object.assign({}, btnBase, { marginLeft: c.canEdit ? undefined : 'auto', background: 'rgba(248,113,113,.1)', color: '#f87171' })
         }, 'Delete')
       ),
       isEditing
@@ -2182,7 +2195,7 @@ function EgeriaCommentsSection({ guid, creds, readOnly }) {
       : comments.length === 0
         ? React.createElement('div', { style: { fontSize: 12, color: 'var(--dim)', marginBottom: 12, fontStyle: 'italic' } }, 'No comments yet.')
         : React.createElement('div', { style: { marginBottom: 12 } }, comments.map(renderComment)),
-    readOnly && React.createElement('div', { style: { fontSize: 12, color: 'var(--dim)', fontStyle: 'italic' } }, 'Sign in to comment.'),
+    (askedReadOnly || canWrite === false) && React.createElement('div', { style: { fontSize: 12, color: 'var(--dim)', fontStyle: 'italic' } }, 'Sign in to comment.'),
     !readOnly && React.createElement('div', { style: { marginBottom: 6 } },
       React.createElement('select', {
         value: commentType,
