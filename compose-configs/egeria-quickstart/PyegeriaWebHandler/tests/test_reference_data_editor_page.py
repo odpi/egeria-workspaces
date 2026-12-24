@@ -149,6 +149,15 @@ press('Add value'); type('Value', 'c'); type('For type', 'Paint'); press('Add va
     assert sent == ["POST", "/api/valid-value-editor/lists/l1/entries", {"preferredValue": "c", "forType": "Paint"}]
 
 
+@pytest.mark.parametrize("number, words", [(1, "at the end of the list"), (None, "in order of name")])
+def test_the_form_says_where_a_new_entry_goes(number, words):
+    assert words in page([[200, a_list(entries=[entry("a", number)])]], "press('Add entry'); out = text(t).join(' ');")
+
+
+def test_the_note_of_the_server_is_shown():
+    assert "Not here yet." in page([[200, {**a_list(), "note": "Not here yet."}]], COUNT)[4]
+
+
 NEW_LIST = "CredContext.value = null;\nvar made = [], W = ReferenceDataNewList, P = { onCreated: function(g) { made.push(g); } };\n"
 
 

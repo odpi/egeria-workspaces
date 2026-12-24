@@ -404,3 +404,19 @@ def test_a_propertys_values_are_put_in_order(api, egeria):
 
 def test_an_entry_of_a_list_has_no_type(api, egeria):
     assert api.post(f"{ROOT}/lists/list/entries", json={"preferredValue": "d", "forType": "Paint"}).status_code == 400
+
+
+def test_beside_values_without_a_number_a_new_one_gets_none(api, egeria):
+    a_property(egeria)
+    for link in egeria.links:
+        link[2] = None if link[0] == "prop" else link[2]
+    entries = api.post(f"{ROOT}/lists/prop/entries", json={"preferredValue": "3"}).json()["entries"]
+    assert [e["preferredValue"] for e in entries] == ["1", "2", "3"]        # with a number, 3 would come first
+    assert "ordinal" not in egeria.sent[0][1] and egeria.sent[1][3] is None
+
+
+def test_an_editor_is_told_why_a_packs_property_gets_no_new_values(api, egeria):
+    a_property(egeria, PACK)
+    assert "new values can't be added here yet" in api.get(f"{ROOT}/properties/shade").json()["note"]
+    assert api.get(f"{ROOT}/properties/shade", headers={"X-Egeria-Token": token_for("peter")}).json()["note"] == ""
+    assert api.get(f"{ROOT}/lists/list").json()["note"] == ""

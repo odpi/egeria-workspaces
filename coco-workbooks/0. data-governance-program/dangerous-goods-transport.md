@@ -28,9 +28,14 @@ The domain identifier is registered here because dangerous goods is the first su
 
 ## Part 1: Domain Registration
 
+The command adds the domain only where it is missing, so it never replaces what people changed. A later change to the text below therefore doesn't reach an Egeria that already has the domain.
+
 ___
 
 ## Setup Valid Metadata Value
+
+### Only Add Missing
+true
 
 ### Metadata Property Name
 domainIdentifier

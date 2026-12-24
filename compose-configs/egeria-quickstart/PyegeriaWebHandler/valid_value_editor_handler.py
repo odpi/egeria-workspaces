@@ -40,6 +40,7 @@ STATUSES = ("DRAFT", "PROPOSED", "APPROVED", "ACTIVE", "DEPRECATED")
 RETIRED = "DEPRECATED"
 REASON = "retiredReason"            # the key in additionalProperties; the type has no property for it
 TEXTS = ("displayName", "description", "preferredValue", "scope", "usage")
+NO_NEW_VALUES = "This property wasn't set up here, so new values can't be added here yet."
 NOT_AN_EDITOR = "you aren't one of the people who may change reference data in this Portal."
 
 
@@ -84,10 +85,10 @@ class Egeria:
             "class": "UpdateElementRequestBody", "mergeUpdate": True,
             "properties": {"class": "ValidValueDefinitionProperties", **properties}})
 
-    def link(self, list_guid: str, entry_guid: str, ordinal: int) -> None:
+    def link(self, list_guid: str, entry_guid: str, ordinal: Optional[int]) -> None:
         self.values.link_valid_value_definition(list_guid, entry_guid, {
             "class": "NewRelationshipRequestBody",
-            "properties": {"class": "ValidValueMemberProperties", "isDefaultValue": False, "ordinal": ordinal}})
+            "properties": {"class": "ValidValueMemberProperties", "isDefaultValue": False, **_given(ordinal=ordinal)}})
 
     def number_link(self, link_guid: str, ordinal: int) -> None:
         self.expert.update_related_elements_properties(link_guid, {
@@ -218,7 +219,8 @@ def _answer(element: dict, editor: bool) -> dict:
     props, is_property = element.get("properties") or {}, _is_property(element)
     ours = editor and _ours(_header(element)) and (whole["type"] == LIST_TYPE or is_property)
     return {"list": whole, "entries": entries, "statuses": list(STATUSES), "property": (props.get("identifier") or "") if is_property else "",
-            "canAdd": ours and (not is_property or _plain_property(props)), "canOrder": ours and len(entries) > 1}
+            "canAdd": ours and (not is_property or _plain_property(props)), "canOrder": ours and len(entries) > 1,
+            "note": NO_NEW_VALUES if editor and is_property and whole["source"] else ""}
 
 
 def _our_list(store: Egeria, guid: str, what: str) -> dict:
@@ -371,10 +373,12 @@ def create_entry(guid: str, body: NewEntry, request: Request):
         qualified_name = properties["qualifiedName"]
         if store.named(qualified_name):
             raise _stop(409, what, f"Egeria already has an entry with the unique name {qualified_name}.")
-        ordinal = max((n for e in entries for n in (e["linkOrdinal"], e["ordinal"]) if n is not None), default=0) + 1
-        new = store.create({**properties, "contentStatus": "DRAFT", "ordinal": ordinal,
+        # Entries without a number come last, by name. Beside those a new one gets none either, or it would come before them.
+        numbers = [[n for n in (e["linkOrdinal"], e["ordinal"]) if n is not None] for e in entries]
+        ordinal = max((n for own in numbers for n in own), default=0) + 1 if all(numbers) else None
+        new = store.create({**properties, "contentStatus": "DRAFT",
                             **_given(preferredValue=value, displayName=body.displayName.strip() or value,
-                                     description=body.description.strip(), isCaseSensitive=body.isCaseSensitive)})
+                                     description=body.description.strip(), isCaseSensitive=body.isCaseSensitive, ordinal=ordinal)})
         try:
             store.link(guid, new, ordinal)
         except Exception:

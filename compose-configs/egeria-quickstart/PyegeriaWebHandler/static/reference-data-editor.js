@@ -47,7 +47,7 @@ function rdLabel(words, control, hint) {
 }
 
 /* One form for a new entry, an entry or the list itself. `kind`: 'new', 'entry' or 'list'. */
-function rdForm(kind, form, set, offered, opened, busy, problem, onSave, onCancel, property) {
+function rdForm(kind, form, set, offered, opened, busy, problem, onSave, onCancel, property, atEnd) {
   function field(name) { return function(e) { var v = e.target.value, one = {}; one[name] = v; set(one); }; }
   function input(name, fixed) { return React.createElement('input', { type: 'text', value: form[name] || '', disabled: busy || !!fixed, onChange: field(name), style: RD_FIELD }); }
   var missing = kind === 'new' ? !(form.preferredValue || '').trim() : !(form.displayName || '').trim();
@@ -71,7 +71,8 @@ function rdForm(kind, form, set, offered, opened, busy, problem, onSave, onCance
     kind !== 'new' && rdLabel('Status', React.createElement('select', { value: form.contentStatus || '', disabled: busy, onChange: field('contentStatus'), style: RD_FIELD },
       rdStatusChoices(offered, opened.contentStatus || ''))),
     retiring && rdLabel('Why is it deprecated?', input('retiredReason'), RD_RETIRE_NOTE),
-    kind === 'new' && React.createElement('div', { style: { fontSize: 11, color: 'var(--dim)', marginBottom: 8 } }, 'It is added at the end of the list as a draft.'),
+    kind === 'new' && React.createElement('div', { style: { fontSize: 11, color: 'var(--dim)', marginBottom: 8 } }, atEnd ? 'It is added at the end of the list as a draft.'
+      : 'It is added as a draft, in order of name. With Change order you can move it.'),
     React.createElement('div', { style: { display: 'flex', gap: 8 } },
       React.createElement('button', { type: 'button', className: 'btn-sm', disabled: busy || missing, onClick: onSave }, busy ? 'Saving\u2026' : kind === 'new' ? (property ? 'Add value' : 'Add entry') : 'Save'),
       React.createElement('button', { type: 'button', className: 'btn-sm', disabled: busy, onClick: onCancel }, 'Cancel')),
@@ -162,9 +163,11 @@ function ReferenceDataListEditor({ guid, property, onChanged, onRead }) {
       free && list.canEdit && button('Edit list', function() { open('list', list); })),
     list.retired && list.retiredReason && React.createElement('div', { style: { fontSize: 12, marginBottom: 6 } }, 'Deprecated: ' + list.retiredReason),
     said && React.createElement('div', { role: 'status', style: { fontSize: 12, color: 'var(--dim)', marginBottom: 6 } }, said),
+    data.note && React.createElement('div', { style: { fontSize: 12, color: 'var(--dim)', marginBottom: 6 } }, data.note),
     readErr && _feedbackProblem(readErr),
     edit && rdForm(edit.kind, edit.form, function(one) { setEdit(function(was) { return Object.assign({}, was, { form: Object.assign({}, was.form, one) }); }); },
-                   data.statuses, edit.opened, busy, problem, save, stop, !!property),
+                   data.statuses, edit.opened, busy, problem, save, stop, !!property,
+                   entries.every(function(e) { return e.linkOrdinal != null || e.ordinal != null; })),
     order && React.createElement('div', { style: { display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 } },
       button(busy ? 'Saving\u2026' : 'Save order', function() {
         send('PUT', '/lists/' + encodeURIComponent(data.list.guid) + '/order', { seen: seen, wanted: order }, 'Couldn\u2019t save the order', 'The new order is saved.', true);

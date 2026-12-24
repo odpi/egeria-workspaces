@@ -303,7 +303,7 @@ Every change is saved in Egeria under your own name.
 | To | Do this |
 |---|---|
 | Make a list | Press **New list** on the left, give it a name and press **Create list** |
-| Add an entry | Open the list and press **Add entry**. Only the value is needed. It is added at the end, as a draft |
+| Add an entry | Open the list and press **Add entry**. Only the value is needed. It is added at the end, as a draft; in a list that was never put in order, by name |
 | Change an entry | Press **Edit** beside it |
 | Change the name, description or status of the list | Press **Edit list** |
 | Change the order | Press **Change order**, move entries with the arrows and press **Save order** |

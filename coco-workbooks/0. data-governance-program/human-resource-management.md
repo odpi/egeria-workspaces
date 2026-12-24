@@ -26,9 +26,14 @@ The command below extends the `domainIdentifier` valid value set with the Human 
 
 **Type Name is deliberately omitted.** The template applies a valid value to all open metadata types when Type Name is left unset, which is what is wanted here: `domainIdentifier` is a property of governance definitions, governance roles, governance zones, and several other types, and the domain means the same thing in each. Setting a type name would restrict the value to one of them.
 
+The command adds the domain only where it is missing, so it never replaces what people changed. A later change to the text below therefore doesn't reach an Egeria that already has the domain.
+
 ___
 
 ## Setup Valid Metadata Value
+
+### Only Add Missing
+true
 
 ### Metadata Property Name
 domainIdentifier
