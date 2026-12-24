@@ -1965,3 +1965,292 @@ def test_an_action_the_list_does_not_name_does_not_count_as_listed():
 @pytest.mark.parametrize("name", ["directory_layout_handler.py", "static/directory-layouts-ui.js"])
 def test_the_quickstart_and_freshstart_copies_are_the_same(name):
     assert (MODULE / name).read_bytes() == (FRESH / name).read_bytes()
+
+
+# ── Resource Explorer's own checks, of folders Egeria can't survey ────────────────────────────────────────────
+
+RE_DATA = {"surveyedBy": "Resource Explorer", "cannotSurveyReason": "re_only", "cannotSurveyWords": "Egeria can't survey this folder",
+           "detail": "summary", "checkedCount": 240, "conformingCount": 234, "violationCount": 6,
+           "violationsByKind": {"MISNAMED": 4, "MISSING_REQUIRED": 2}, "uncheckedCount": 3, "layoutId": "lakehouse-partitions",
+           "layoutVersion": "0.1.0", "layoutQualifiedName": "DataFolderLayoutSpecification::lakehouse-partitions::0.1.0"}
+RE_PATHS = [{"violationType": "MISNAMED", "offendingPath": "sales/dt=2026-1-5", "ruleId": "PG-partition"},
+            {"violationType": "UNEXPECTED", "offendingPath": "(a path with a secret-looking name)", "ruleId": "PG-partition"},
+            {"violationType": "MISSING_REQUIRED", "offendingPath": "orders", "expectedPattern": "_delta_log", "ruleId": "RQ-log"}]
+RE_TIME = "2026-12-23T18:00:00.000+00:00"
+
+
+def re_annotation(guid="re-1", score=97, drop=(), props=None, **data):
+    d = {k: v for k, v in {**RE_DATA, **data}.items() if k not in drop}
+    return {"guid": guid, "typeName": "DirectoryStructureAnnotation",
+            "properties": {"annotationType": dlh.RE_CHECK, "conformanceScore": score, "measurementTime": RE_TIME,
+                           "measurementScope": "the whole folder",
+                           "annotationSubject": "/data/f [layout_check:lakehouse-partitions]",
+                           "jsonProperties": json.dumps(d), **(props or {})}}
+
+
+def re_text(*annotations, layouts=(), **answer):
+    checks, _ = dlh.re_checks(list(annotations))
+    return card_text(layouts=list(layouts), resourceExplorerChecks=checks, **answer)
+
+
+def re_card(platform, api, *annotations):
+    platform.conformance = list(annotations)
+    platform.related.update({(a["guid"], "ReportedAnnotation"): [R1] for a in annotations})
+    return api.get(CARD).json()
+
+
+def test_a_resource_explorer_check_is_shown_apart_and_never_taken_for_egerias(platform, api):
+    d = re_card(platform, api, re_annotation(props={"proposedTemplate": "a/b"}))
+    assert [x["findings"]["status"] for x in d["layouts"]] == ["not-checked"]     # Egeria's own check still hasn't run
+    assert d["proposed"] is None and d["earlierLayouts"] == [] and d["notes"] == []
+    c, = d["resourceExplorerChecks"]
+    assert (c["displayName"], c["score"], c["checkedCount"], c["violationCount"]) == ("lakehouse-partitions 0.1.0", 97, 240, 6)
+    assert c["measured"] == RE_TIME                                               # not the report's date
+    assert "re-1" not in json.dumps(d)
+
+
+def test_the_layouts_own_totals_leave_resource_explorers_result_out(platform, api):
+    platform.conformance = [re_annotation()]
+    platform.related[("re-1", "ReportedAnnotation")] = [R1]
+    d = api.get(f"{LIST}/{SCHEMA_GUID}").json()
+    assert [f["findings"]["status"] for f in d["folders"]] == ["not-checked"]
+    assert d["folderTotals"] == dlh.folder_totals(d["folders"]) and "240" not in json.dumps(d["folderTotals"])
+
+
+def test_the_card_marks_it_and_gives_the_reason_as_written():
+    text = re_text(re_annotation())
+    assert {"Resource Explorer’s check", "Egeria can't survey this folder"} <= set(text)
+    assert "97% conform (234 of 240 checked), 6 problems." in text and "Misnamed 4 · Missing required 2." in text
+    assert "Checked 2026-12-23 18:00 UTC, by Resource Explorer." in text
+    assert not any("No layout" in s for s in text)
+
+
+def test_no_list_is_not_published_never_no_problems():
+    text = " ".join(re_text(re_annotation()))
+    assert "The paths of these problems aren’t in the current result. See them in Resource Explorer." in text
+    assert "no problems" not in text.lower() and "Path" not in re_text(re_annotation())
+    text = " ".join(re_text(re_annotation(violationsNotListed="too many findings to list paths")))
+    assert "aren’t in the current result (too many findings to list paths)." in text
+    text = " ".join(re_text(re_annotation(violationCount=1, violationsByKind={"MISNAMED": 1})))
+    assert "The path of this problem isn’t in the current result. See it in Resource Explorer." in text
+    text = " ".join(re_text(re_annotation(drop=("violationCount", "conformingCount", "violationsByKind"))))
+    assert "problems not recorded" in text and "The paths aren’t in the current result" in text and "Conforms" not in text
+
+
+def test_an_empty_list_with_a_total_of_zero_conforms():
+    text = re_text(re_annotation(score=100, detail="paths", conformingCount=240, violationCount=0, violationsByKind={}, violations=[]))
+    assert "Conforms: no problems found in 240 checks (3 not checked)." in text and not any("current result" in s for s in text)
+
+
+def test_an_empty_list_never_hides_a_total():
+    assert "None of the 6 problems is listed. See the rest in Resource Explorer." in re_text(re_annotation(violations=[]))
+
+
+def test_listed_paths_and_how_many_there_really_are():
+    text = re_text(re_annotation(detail="paths", violations=RE_PATHS))
+    assert {"sales/dt=2026-1-5", "Misnamed", "Unexpected", "Missing required", "Rule RQ-log"} <= set(text)
+    assert "The first 3 of 6 problems are listed. See the rest in Resource Explorer." in text
+    hundred = [{"violationType": "MISNAMED", "offendingPath": f"p{i}"} for i in range(100)]
+    text = re_text(re_annotation(detail="paths", violationCount=250, violations=hundred))
+    assert "The first 100 of 250 problems are listed. See the rest in Resource Explorer." in text
+    text = re_text(re_annotation(detail="paths", violationCount=3, violations=RE_PATHS))
+    assert not any("are listed" in s for s in text)
+
+
+def test_a_private_layout_is_never_named(platform, api):
+    hidden = "private-0123456789abcdef0123456789abcdef"
+    d = re_card(platform, api, re_annotation(layoutPrivate=True, violations=RE_PATHS,
+                                             props={"annotationSubject": f"/data/f [layout_check:{hidden}]"}))
+    assert hidden not in json.dumps(d) and "layout_check" not in json.dumps(d)
+    c, = d["resourceExplorerChecks"]
+    assert c["displayName"] == "a private layout" and "lakehouse" not in json.dumps(c)
+    assert not any(v["ruleId"] or v["expectedPattern"] for v in c["violations"])
+
+
+CAPPED = "the walked part only: the walk was capped"
+
+
+@pytest.mark.parametrize("scope, said", [
+    (CAPPED, CAPPED), ("not recorded whether the whole folder was walked",) * 2, ("some new words",) * 2,
+    ("The whole folder", "The whole folder"), (None, "how much of the folder was checked is not recorded")])
+def test_only_the_whole_folder_conforms_and_other_words_show_as_written(scope, said):
+    clean = {"score": 100, "conformingCount": 240, "violationCount": 0, "violationsByKind": {}, "violations": []}
+    text = re_text(re_annotation(**clean, props={"measurementScope": scope}))
+    assert f"Covers: {said}." in text and not any(s.startswith("Conforms") for s in text)
+    assert "Of what was checked: 100% conform (240 of 240 checked), 0 problems." in text
+
+
+def test_an_unchecked_count_that_is_missing_is_not_known_never_zero():
+    assert "3 files and folders here were not checked." in re_text(re_annotation())
+    assert "How much of this folder was not checked is not recorded." in re_text(re_annotation(drop=("uncheckedCount",)))
+    assert not any("not checked" in s for s in re_text(re_annotation(uncheckedCount=0)))
+
+
+def test_a_folder_with_both_shows_both_each_as_its_own():
+    text = re_text(re_annotation(), layouts=[{"guid": "l", "displayName": "L", "via": "Schema", "rule": None,
+                                              "findings": dlh.build_findings("L", [], [], {})}])
+    assert "Not yet checked by a survey." in text and text.index("L") < text.index("Resource Explorer’s check")
+
+
+def test_an_unreadable_result_is_said_and_a_missing_date_is_not_guessed(platform, api):
+    d = re_card(platform, api, re_annotation(props={"jsonProperties": "{"}))
+    assert d["resourceExplorerChecks"] == [] and "could not be read" in d["notes"][0]
+    assert "Checked date not known, by Resource Explorer." in re_text(re_annotation(props={"measurementTime": None}))
+
+
+RE_LIST = "/api/tech-catalog/resource-explorer-layout-checks"
+
+
+@pytest.fixture
+def re_platform(platform, monkeypatch):
+    """The fake platform with Resource Explorer's annotations, each read with its folder, as Egeria 6.4 answers at depth 1."""
+    platform.re_found, platform.re_asked = [], []
+
+    class Explorer:
+        async def _async_get_elements_by_property_value(self, value, names, type_name, **kw):
+            platform.re_asked.append((value, names, type_name, kw["graph_query_depth"], kw["start_from"]))
+            if isinstance(platform.re_found, Exception):
+                raise platform.re_found
+            return platform.re_found[kw["start_from"]:kw["start_from"] + kw["page_size"]] or "No elements found"
+    parts = dlh._pyegeria()
+    monkeypatch.setattr(dlh, "_pyegeria", lambda: {**parts, "ClassificationExplorer": Explorer})
+    return platform
+
+
+def re_found(guid, *folders, **kw):
+    a = re_annotation(guid, **kw)
+    return {"elementHeader": {"guid": guid}, "properties": a["properties"],
+            "annotationSubjects": [{"relatedElement": f} for f in folders]}
+
+
+def test_the_folders_come_with_the_annotations_and_each_is_listed_once(re_platform, api):
+    re_platform.re_found = [re_found("a1", folder_el("b", "/s/b")), re_found("a2", folder_el("a", "/s/a")),
+                            re_found("a3", folder_el("b", "/s/b"), layoutPrivate=True)]
+    re_platform.related[("b", "FolderHierarchy")] = [folder_el("s")]
+    d = api.get(RE_LIST).json()
+    assert [(f["guid"], f["path"], [c["displayName"] for c in f["checks"]]) for f in d["folders"]] == [
+        ("a", "/s/a", ["lakehouse-partitions 0.1.0"]), ("b", "/s/b", ["lakehouse-partitions 0.1.0", "a private layout"])]
+    assert [p["guid"] for p in d["folders"][1]["parents"]] == ["s"]
+    assert (d["state"], d["unplaced"], d["capped"]) == ("read", 0, False)
+    assert re_platform.re_asked[0] == (dlh.RE_CHECK, ["annotationType"], "DirectoryStructureAnnotation", 1, 0)
+    assert "a1" not in json.dumps(d)
+
+
+def test_only_resource_explorers_name_and_only_folders_count(re_platform, api):
+    egeria = re_found("e", folder_el("a"))
+    egeria["properties"]["annotationType"] = dlh.CONFORMANCE
+    re_platform.re_found = [egeria, re_found("x"), re_found("y", el("db", "Database"))]
+    d = api.get(RE_LIST).json()
+    assert d["folders"] == [] and d["unplaced"] == 2
+
+
+def test_none_found_is_an_empty_list_and_a_failed_read_is_an_error(re_platform, api):
+    assert api.get(RE_LIST).json()["folders"] == []
+    dlh._use_cache.clear()
+    re_platform.re_found = RuntimeError("Egeria did not answer")
+    assert api.get(RE_LIST).status_code >= 400
+
+
+def test_more_than_can_be_read_says_so(re_platform, api, monkeypatch):
+    monkeypatch.setattr(dlh, "_MAX_PAGES", 1)
+    re_platform.re_found = [re_found("a1", folder_el("a"))]
+    assert api.get(RE_LIST).json()["capped"] is True
+
+
+def test_the_checks_list_is_remembered_per_viewer(re_platform, api):
+    re_platform.re_found = [re_found("a1", folder_el("a"))]
+    for token, asked in (("t1", 2), ("t1", 2), ("t2", 4)):                       # two pages each time it is read
+        assert api.get(RE_LIST, headers={"X-Egeria-Token": token}).json()["folders"]
+        assert len(re_platform.re_asked) == asked
+    api.get(RE_LIST + "?fresh=true", headers={"X-Egeria-Token": "t1"})
+    assert len(re_platform.re_asked) == 6
+
+
+def test_before_6_4_the_checks_say_so(re_platform, api):
+    re_platform.version = (False, "6.3")
+    assert api.get(RE_LIST).json()["state"] == "needs-6.4"
+
+
+def js(*args):
+    return ", ".join(json.dumps(a) for a in args)
+
+
+def re_item(**state):
+    return run_js(f"dlReItem({js({'loading': False, 'error': '', 'data': None, **state})}, true)")
+
+
+RE_ROW = {"guid": "f", "displayName": "f", "path": "/s/f", "parents": [], "parentsRead": True,
+          "checks": [{"displayName": "lake 0.1.0", "cannotSurveyWords": "Egeria can't survey this folder"}]}
+EGERIA_ITEM = {"guid": "l", "displayName": "L", "useRead": True, "folders": [{"guid": "f", "displayName": "f", "path": "/s/f"}]}
+
+
+def test_loading_and_failed_never_look_like_no_folders():
+    assert run_js("dlReItem({loading: true}, false)") is None                    # not asked for yet
+    loading, failed = re_item(loading=True), re_item(error="HTTP 504")
+    assert run_js(f"dlFoldersIncomplete([{js(EGERIA_ITEM, loading)}], false)") == ["Still loading the folders Resource Explorer checked…"]
+    assert run_js(f"dlFoldersIncomplete([{js(EGERIA_ITEM, failed)}], false)") == [
+        "This list is incomplete: the folders Resource Explorer checked could not be read (HTTP 504)."]
+    assert run_js(f"dlFolderRows([{js(EGERIA_ITEM, failed)}]).length") == 1      # today's rows stay
+    part = re_item(data={"state": "read", "folders": [RE_ROW], "unplaced": 1, "capped": True})
+    said = run_js(f"dlFoldersIncomplete([{js(part)}], false)")
+    assert "only some of the folders" in said[0] and "1 result of Resource Explorer came with no folder" in said[1]
+    assert re_item(data={"state": "read", "folders": [], "unplaced": 0, "capped": False}) is None
+
+
+def test_a_folder_with_a_rule_and_a_check_is_one_row():
+    item = re_item(data={"state": "read", "folders": [RE_ROW], "unplaced": 0, "capped": False})
+    row, = run_js(f"dlFolderRows([{js(EGERIA_ITEM, item)}])")
+    assert [a["displayName"] for a in row["applied"]] == ["L"] and row["checks"] == RE_ROW["checks"]
+    assert run_js(f"dlFolderLayoutsText({js(row)})") == "L · lake 0.1.0"
+    assert run_js(f"dlReMarkText({js(row['checks'])})") == "Resource Explorer’s check · Egeria can't survey this folder"
+
+
+def re_answer(*layouts, **check):
+    c = dlh.re_check_view(re_annotation(**check))
+    return {"state": "read", "layouts": list(layouts), "resourceExplorerChecks": [c]}
+
+
+CLEAN = {"violationCount": 0, "conformingCount": 240}
+
+
+@pytest.mark.parametrize("answer, kind, count, words", [
+    (re_answer(), "problems", None, "Resource Explorer’s check: 6 problems, 3 not checked"),
+    (re_answer(**CLEAN), "none", None, "Resource Explorer’s check: no problems, 3 not checked"),
+    (re_answer(**CLEAN, props={"measurementScope": CAPPED}), "unknown", None,
+     f"Resource Explorer’s check: no problems, 3 not checked ({CAPPED})"),
+    (re_answer(**CLEAN, drop=("uncheckedCount",)), "none", None, "Resource Explorer’s check: no problems"),
+    (re_answer(drop=("violationCount",)), "unknown", None, "Resource Explorer’s check: problems not recorded, 3 not checked"),
+    (re_answer(section(3)), "problems", 3, "3 problems; Resource Explorer’s check: 6 problems, 3 not checked"),
+    (re_answer(section(0)), "problems", 0, "no problems; Resource Explorer’s check: 6 problems, 3 not checked"),
+    (re_answer(section(None, "not-checked"), **CLEAN), "unknown", None, "not yet checked; Resource Explorer’s check: no problems, 3 not checked")])
+def test_a_rows_problems_say_whose_they_are_and_egerias_count_stays_its_own(answer, kind, count, words):
+    p = run_js(f"dlProblemState({js(answer)})")
+    assert (p["kind"], p["count"], p["words"]) == (kind, count, words)
+
+
+def test_the_folder_above_never_adds_them_to_egerias_number():
+    below = [{"guid": "a"}, {"guid": "b"}]
+    results = {"a": {"state": "read", "layouts": [section(2)]}, "b": re_answer()}
+    b = run_js(f"dlBelowState({js(below, results, False)})")
+    assert (b["count"], b["re"], b["unknown"]) == (2, 6, 0)
+    assert b["words"] == "2 in folders inside it, 6 by Resource Explorer’s check in folders inside it"
+    b = run_js(f"dlBelowState({js(below[1:], results, False)})")
+    assert "none" not in b["words"]
+
+
+def test_they_filter_and_nest_as_any_other_row():
+    rows = [row("store"), {**RE_ROW, "applied": [], "parents": [{"guid": "store", "displayName": "store", "path": ""}]}]
+    assert tree(rows) == [["store", 0, ""], ["f", 1, ""]]
+    results = {"store": {"state": "read", "layouts": [section(0)]}, "f": re_answer()}
+
+    def shown_names(q, only):
+        return run_js(f"dlShownNodes(dlFolderTree({js(rows)}), {js(q, only, results)}).map(function(n) {{ return [n.row.guid, n.dim]; }})")
+    assert shown_names("", True) == [["store", False], ["f", False]]
+    assert shown_names("lake 0.1", False) == shown_names("resource explorer", False) == [["store", True], ["f", False]]
+
+
+def test_the_list_says_when_a_folder_appears_whether_it_is_full_or_empty():
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    assert "A folder checked only in Resource Explorer appears here once its result is published." in src
+    assert "isFolders && React.createElement('div', { 'data-dl-re-publish': ''" in src
+    assert "var reStarted = !s.loading && !specs.loading;" in src                # after today's list, never before it
