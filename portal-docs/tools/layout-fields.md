@@ -15,7 +15,8 @@ It describes `schema_version: 1`, as pyegeria 6.3.18 reads it.
   Explorer shows the layout as **cannot be chosen** and gives the reason.
 - **Order rarely matters.** You can put the fields, the folder patterns, the required items and the names in a list in any
   order, and the same problems are found. It matters in these places:
-  - `extends`, and `rules` and `file_roles`: the first rule that fits is used.
+  - `rules` and `file_roles`, which are for recognition: the first rule that fits is used.
+  - `extends`: the recognition rules of the first layout listed are tried first.
   - `entities`, in a file name pattern: a name must use them in that order.
   - `allowed_only`, a little: if two items cover the same folder, an unexpected file is reported under the first one.
 - **Each `id` is used once in a file**, and an extension can't use the id of a check that its base has.
@@ -166,7 +167,7 @@ there is always a `_`, and between an entity's key and its value a `-`. A name h
 | `entities` | **Yes** | The parts, **in the order they must come** | A list. Each has a `key`, and may have the fields below |
 | `label` | **Yes** | The rule for an entity's value | A regular expression |
 | `suffixes` | **Yes** | The endings allowed | A list of words of letters and digits. If they depend on a folder's token, `{by_token: site, values: {heron-bend: [level]}}` |
-| `extensions` | **Yes** | The extensions allowed | `{default: [".csv"], by_suffix: {}}`. In `by_suffix` you can give an ending extensions of its own: `{flow: [".txt"]}` |
+| `extensions` | **Yes** | The extensions allowed | `{default: [".csv"], by_suffix: {}}`. Each starts with a dot and has no `_` or `/`. In `by_suffix` you can give an ending extensions of its own: `{flow: [".txt"]}` |
 
 A short list, `extensions: [".csv"]`, can be checked but not published, so use the longer form.
 
@@ -214,7 +215,7 @@ it.
 |---|---|---|---|
 | `of` | **Yes** | Which kind of folder to count | The `id` of a folder pattern |
 | `name` | **Yes** | What to call the count | Any text, such as `no notes yet` |
-| `absent` | **Yes** | Count the folders where this isn't there | An exact name |
+| `absent` | **Yes** | Count the folders where this isn't there | An exact name, or a path below that folder |
 
 ## Fields for recognition
 
