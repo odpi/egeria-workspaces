@@ -2662,11 +2662,12 @@ var _LINK_STATUS_WORDS = { VALIDATED: 'Confirmed', DISCOVERED: 'Discovered', PRO
 function linkState(item) { return (item && item.link && item.link.state) || 'not_recorded'; }
 function linksThatCount(items) { return (items || []).filter(function(x) { return linkState(x) !== 'withdrawn'; }); }
 function linksWithdrawn(items) { return (items || []).filter(function(x) { return linkState(x) === 'withdrawn'; }); }
-// "Proposed by peterprofile on 12/24/2026, confidence 80%"
+// "Proposed, confidence 80%, steward erinoverview, last changed by peterprofile on 12/24/2026"
 function linkFactsText(item) {
   var l = (item && item.link) || {}, d = l.at ? new Date(l.at) : null;
-  return (_LINK_STATUS_WORDS[l.status] || 'Linked') + (l.by ? ' by ' + l.by : '')
-    + (d && !isNaN(d) ? ' on ' + d.toLocaleDateString() : '') + (l.confidence !== undefined ? ', confidence ' + l.confidence + '%' : '');
+  var when = d && !isNaN(d) ? ' on ' + d.toLocaleDateString() : '';
+  return (_LINK_STATUS_WORDS[l.status] || 'Linked') + (l.confidence !== undefined ? ', confidence ' + l.confidence + '%' : '')
+    + (l.steward ? ', steward ' + l.steward : '') + (l.by || when ? ', last changed' + (l.by ? ' by ' + l.by : '') + when : '');
 }
 function LinkMark({ item }) {
   var words = { not_confirmed: 'not confirmed', other: 'other' }[linkState(item)];
