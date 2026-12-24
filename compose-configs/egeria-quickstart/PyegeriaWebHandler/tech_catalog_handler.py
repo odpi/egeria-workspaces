@@ -586,7 +586,7 @@ async def _portal_session(request: Request, demo_mode: bool):
     Server-managed: the session's user and the Egeria token it carries; quickstart's sessions carry none,
     so that user is asked to send their own password. Returns an object with user_id and egeria_token."""
     from types import SimpleNamespace
-    from jose import JWTError
+    from jwt import PyJWTError
     from demo_auth_handler import _decode_jwt, _token_from_request
     token = _token_from_request(request)
     if not token:
@@ -597,7 +597,7 @@ async def _portal_session(request: Request, demo_mode: bool):
             return None
     try:
         payload = _decode_jwt(token)
-    except (JWTError, HTTPException):   # PO-46b: no usable session key, so no session can be trusted
+    except (PyJWTError, HTTPException):   # PO-46b: no usable session key, so no session can be trusted
         return None
     if not isinstance(payload, dict) or not payload.get("sub"):
         return None

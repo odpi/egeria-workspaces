@@ -94,7 +94,7 @@ def client(app):
 
 
 def _session_cookie(user_id):
-    from jose import jwt
+    import jwt
     claims = {"sub": user_id, "role": "user", "display_name": user_id,
               "exp": datetime.utcnow() + timedelta(hours=1)}
     _VERIFIED.add(user_id)

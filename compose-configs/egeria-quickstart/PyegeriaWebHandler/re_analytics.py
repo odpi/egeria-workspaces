@@ -95,8 +95,8 @@ def _egeria_bearer(persona_id: str, password: str) -> str:
 
 def _expiry(access_token: str) -> float:
     try:
-        from jose import jwt
-        exp = jwt.get_unverified_claims(access_token).get("exp")
+        import jwt
+        exp = jwt.decode(access_token, options={"verify_signature": False}).get("exp")
         if exp:
             return float(exp)
     except Exception:  # noqa: BLE001  an opaque token is fine; fall back to a short TTL

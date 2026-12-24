@@ -9,6 +9,8 @@ Endpoints:
   GET /api/tech-catalog/directory-layouts          -> the layouts, shared and private, with their rule and folder count
   GET /api/tech-catalog/directory-layouts/{guid}   -> expected structure, rule and its details, folders following it
                                                       with their totals, mermaid graph
+  GET /api/tech-catalog/resource-explorer-layout-checks -> the folders with a layout check by Resource Explorer, for the
+                                                      Folders tab (Egeria can't survey them, so a rule may not list them)
   GET /api/tech-catalog/folders/{guid}/layout      -> the folder card: each layout the folder has, with its latest
                                                       findings and history
 
@@ -45,6 +47,11 @@ side by side:
                                                          layout-standard rules bound to it and their folders
   GET /api/tech-catalog/layout-specifications/{guid}/use -> one version's use, as /directory-layouts/{guid}/use gives a
                                                          layout's: the folders its rules govern, for the Folders tab
+Resource Explorer's own layout checks: for a folder Egeria's survey can't reach, Resource Explorer publishes its check as a
+DirectoryStructureAnnotation of its own annotationType (RE_CHECK). It is never one of Egeria's results: the folder card
+gives it apart, as `resourceExplorerChecks`, and it is dated by its measurementTime, never by a report (all of Resource
+Explorer's reports on a folder share the one annotation). A result without a `violations` list was published without its
+paths: that is never "no problems".
 A conformance result says "conforms" only when a layout was checked and nothing was found; a folder with no layout
 is "no-layout", never a score.
 
@@ -84,6 +91,9 @@ _parent_cache: dict = {}   # the same memory for which folder each folder is ins
 
 CONFORMANCE = "Directory Layout Conformance"
 PROPOSED = "Proposed Directory Layout"
+RE_CHECK = "Resource Explorer Layout Check"   # Resource Explorer's own check, of a folder Egeria can't survey
+RE_PRIVATE_LAYOUT = "a private layout"
+RE_WHOLE_FOLDER = "the whole folder"          # the one measurementScope that lets its result say "conforms"
 SPECIFICATION = "DataFolderLayoutSpecification"
 SPECIFICATION_QN_PREFIX = SPECIFICATION + "::"
 DEFINITION = "DataFolderLayoutDefinition"   # LayoutStandardRule (end 1) -> DataFolderLayoutSpecification (end 2)
@@ -633,7 +643,7 @@ def build_findings(layout_qn: Optional[str], conformance: list, violations: list
     proposals = []
     for a in conformance:
         p = a.get("properties") or {}
-        if p.get("annotationType") != PROPOSED and not p.get("proposedTemplate"):
+        if p.get("annotationType") == RE_CHECK or (p.get("annotationType") != PROPOSED and not p.get("proposedTemplate")):
             continue
         reps = views(a)
         if layout_qn and latest_key not in {r["key"] for r in reps}:
@@ -718,6 +728,55 @@ def build_folder_findings(standards: list, conformance: list, violations: list, 
             newest["findings"]["latest"]["lastConfirmed"]):
         proposed = None                                        # older than the latest check of a layout the folder has
     return {"sections": sections, "earlierLayouts": rest["earlierLayouts"], "proposed": proposed, "notes": rest["notes"]}
+
+
+# ── Resource Explorer's own checks (pure) ─────────────────────────────────────────────────────────────────────
+
+def _whole(value) -> Optional[int]:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def re_check_view(annotation: dict) -> Optional[dict]:
+    """One Resource Explorer layout check; None when it can't be read. `violationsListed` False: published without its
+    paths. `byType` are the check's own totals by kind, whatever is listed. A private layout is never named, whatever else
+    the record holds (its annotationSubject carries an id, so that is never passed on). Anything but RE_WHOLE_FOLDER in
+    measurementScope, or nothing there, is not the whole folder. `uncheckedCount` None: not known, never 0."""
+    p = annotation.get("properties") or {}
+    data = _json_props(annotation)
+    if p.get("annotationType") != RE_CHECK or data is None:
+        return None
+    private = data.get("layoutPrivate") is True
+    scope = str(p.get("measurementScope") or "")
+    whole = scope == RE_WHOLE_FOLDER
+    listed = data.get("violations")
+    listed = [v for v in listed if isinstance(v, dict)] if isinstance(listed, list) else None
+    count, checked = _whole(data.get("violationCount")), _whole(data.get("checkedCount"))
+    rows = violation_rows({"violations": listed or []}, [])
+    if private:
+        rows = [{**r, "ruleId": "", "expectedPattern": ""} for r in rows]
+    by_kind = data.get("violationsByKind")
+    try:
+        score = float(p.get("conformanceScore"))
+        score = int(score) if score.is_integer() else score
+    except (TypeError, ValueError):
+        score = None
+    name = " ".join(str(x) for x in (data.get("layoutId"), data.get("layoutVersion")) if x)
+    return {"displayName": RE_PRIVATE_LAYOUT if private else name or str(data.get("layoutQualifiedName") or "") or "a layout not named",
+            "private": private, "cannotSurveyWords": str(data.get("cannotSurveyWords") or ""),
+            "score": score, "checkedCount": checked, "conformingCount": _whole(data.get("conformingCount")),
+            "violationCount": count, "uncheckedCount": _whole(data.get("uncheckedCount")),
+            "verdict": None if count is None else "violations" if count else "conforms" if whole else None,
+            "byType": {str(k): n for k, n in by_kind.items() if _whole(n)} if isinstance(by_kind, dict) else {},
+            "violationsListed": listed is not None, "violationsListedCount": None if listed is None else len(listed),
+            "notListedWords": str(data.get("violationsNotListed") or ""), "violations": rows,
+            "wholeFolder": whole, "scope": scope, "measured": p.get("measurementTime") or None}
+
+
+def re_checks(annotations: list) -> tuple:
+    """(views, how many could not be read) of the Resource Explorer checks among one folder's annotations, by layout."""
+    mine = [a for a in annotations if (a.get("properties") or {}).get("annotationType") == RE_CHECK]
+    views = [v for v in map(re_check_view, mine) if v]
+    return sorted(views, key=lambda v: (v["displayName"].lower(), -(e64_time(v["measured"]) or 0))), len(mine) - len(views)
 
 
 # ── Reads ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -879,6 +938,37 @@ async def _specification_use(reader: _Reader, spec_guid: str, scope: tuple = (),
         f["parents"], f["parentsRead"] = inside[guid]["parents"], inside[guid]["read"]
     return {"rules": [rule_view(r) for r in rules], "private": False, "shared": bool(rules),
             "folders": sorted(folders.values(), key=lambda f: (f["displayName"] or "").lower())}
+
+
+async def _re_check_folders(reader: _Reader, _guid: str, scope: tuple = (), fresh: bool = False) -> dict:
+    """{folders: [{..., checks, parents, parentsRead}], unplaced, capped}: every folder with a Resource Explorer check the
+    viewer is shown, found from the annotations by name: one read gives each with its folder (`annotationSubjects`), so
+    no folder without one is read. `unplaced`: results that came with no folder."""
+    async def page(start, size):
+        found = await reader.find(lambda: reader.explorer._async_get_elements_by_property_value(
+            RE_CHECK, ["annotationType"], "DirectoryStructureAnnotation", graph_query_depth=1, output_format="JSON",
+            start_from=start, page_size=size))
+        # pyegeria says "nothing found" in words; every other failure is raised
+        return [{"guid": e64.hdr(e).get("guid"), "element": e} for e in found] if isinstance(found, list) else []
+
+    rows, capped = await _all_pages(page)
+    folders, unplaced = {}, 0
+    for a in (r["element"] for r in rows):
+        if (a.get("properties") or {}).get("annotationType") != RE_CHECK:
+            continue
+        on = [s.get("relatedElement") or {} for s in a.get("annotationSubjects") or [] if isinstance(s, dict)]
+        on = [f for f in on if _is_folder(f)]
+        unplaced += not on
+        view = re_check_view(a)
+        for f in on:
+            row = folders.setdefault(e64.hdr(f).get("guid"), {**_folder_brief(f), "checks": []})
+            row["checks"].append({k: view[k] for k in ("displayName", "cannotSurveyWords")} if view else
+                                 {"displayName": "a result that could not be read", "cannotSurveyWords": ""})
+    inside = await _parents(reader, list(folders), scope, fresh)
+    for guid, f in folders.items():
+        f["parents"], f["parentsRead"] = inside[guid]["parents"], inside[guid]["read"]
+    return {"folders": sorted(folders.values(), key=lambda f: (f["displayName"] or "").lower()), "unplaced": unplaced,
+            "capped": capped}
 
 
 def _viewer(request: Request) -> str:
@@ -1219,6 +1309,26 @@ async def get_directory_layout(guid: str, request: Request, response: Response, 
         raise_egeria_http_error(exc, "get_directory_layout")
 
 
+@router.get("/api/tech-catalog/resource-explorer-layout-checks", responses=EGERIA_ERROR_RESPONSES)
+async def list_resource_explorer_checks(request: Request, response: Response, url: Optional[str] = Query(None),
+                                        server: Optional[str] = Query(None), fresh: bool = Query(False)):
+    """The folders with a Resource Explorer layout check. A read that fails is an error, never an empty list."""
+    try:
+        started = time.perf_counter()
+        reader, absence, _ = await _open(url, server)
+        opened = time.perf_counter()
+        if absence:
+            return {**absence, "folders": None}
+        found, _, _ = await _cached_use(reader, (_viewer(request), url, server, "resource-explorer"), "", fresh,
+                                        _re_check_folders)
+        server_timing(response, "resource-explorer-checks", started, opened, reader)
+        return {"state": "read", **found}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise_egeria_http_error(exc, "list_resource_explorer_checks")
+
+
 @router.get("/api/tech-catalog/folders/{guid}/layout", responses=EGERIA_ERROR_RESPONSES)
 async def get_folder_layout(guid: str, url: Optional[str] = Query(None), server: Optional[str] = Query(None)):
     try:
@@ -1242,10 +1352,14 @@ async def get_folder_layout(guid: str, url: Optional[str] = Query(None), server:
                 if key not in surveyed:
                     surveyed[key] = await _surveyed(reader, guid, key)
                 latest["surveyOf"] = surveyed[key]
+        checks, unread = re_checks(conformance)
+        if unread:
+            found["notes"].append(f"{unread} of Resource Explorer's own layout results here could not be read.")
         if capped:
             found["notes"].append("This folder has more findings than were read, so the history may be incomplete.")
         return {"state": "read", "folder": _folder_brief(folder), "layouts": found["sections"],
                 "rulesWithoutLayout": no_layout, "earlierLayouts": found["earlierLayouts"],
+                "resourceExplorerChecks": checks,
                 "proposed": found["proposed"], "notes": found["notes"]}
     except HTTPException:
         raise

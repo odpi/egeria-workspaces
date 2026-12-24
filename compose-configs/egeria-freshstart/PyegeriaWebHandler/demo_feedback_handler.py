@@ -89,7 +89,7 @@ def _get_engine():
 
 def _jwt_payload(request: Request) -> dict:
     try:
-        from jose import jwt
+        import jwt
         token = request.cookies.get("demo_token") or request.cookies.get("fs_token")
         if not token:
             auth = request.headers.get("Authorization", "")
