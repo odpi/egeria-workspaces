@@ -586,7 +586,7 @@ async def _portal_session(request: Request, demo_mode: bool):
     Server-managed: the session's user and the Egeria token it carries; quickstart's sessions carry none,
     so that user is asked to send their own password. Returns an object with user_id and egeria_token."""
     from types import SimpleNamespace
-    from jose import JWTError
+    from jwt import PyJWTError
     from demo_auth_handler import _decode_jwt, _token_from_request
     token = _token_from_request(request)
     if not token:
@@ -597,7 +597,7 @@ async def _portal_session(request: Request, demo_mode: bool):
             return None
     try:
         payload = _decode_jwt(token)
-    except (JWTError, HTTPException):   # PO-46b: no usable session key, so no session can be trusted
+    except (PyJWTError, HTTPException):   # PO-46b: no usable session key, so no session can be trusted
         return None
     if not isinstance(payload, dict) or not payload.get("sub"):
         return None
@@ -894,44 +894,27 @@ def _serialize_schema(el: dict, mgr=None, as_of_time: Optional[str] = None,
 
     attributes = _children_of(schema_type_guid, {schema_type_guid})
 
-    # Badge each node with its assigned glossary term(s), if any -- one bounded
-    # SemanticAssignment fetch for the whole tree (see semantic_links.py), not
-    # one relationship call per node. termsStatus says how far to trust the
-    # badges, so a missing badge is never silently read as "no term":
-    #   "complete" -- every assignment was read; "capped" -- the read stopped at
-    #   termsReadLimit, so some badges may be missing; "failed" -- the read failed,
-    #   no badges at all; None -- no attributes to badge.
-    terms_status = None
-    from semantic_links import READ_LIMIT
-    if mgr is not None and attributes:
-        def _collect_guids(nodes, out):
-            for n in nodes:
-                if n.get("guid"):
-                    out.add(n["guid"])
-                _collect_guids(n.get("children") or [], out)
-            return out
+    # A database schema whose tables are anchored to its database: the graph has none of them (schema_tables.py).
+    facts: dict = {}
+    if mgr is not None and not attributes:
+        import schema_tables
+        if schema_type["typeName"] in schema_tables.DATABASE_SCHEMA_TYPES:
+            def _node(e):
+                return {**_node_from_related_element(e), "classifications": _extract_classifications(_header(e))}
+            try:
+                attributes, facts = schema_tables.read_tables(_classification_explorer_from_asset_maker(mgr), schema_type_guid,
+                                                              _node, as_of_time)
+            except Exception as exc:
+                logger.warning(f"schema tables: no client ({type(exc).__name__})")
+                facts = {"tablesStatus": "failed"}
 
-        try:
-            from semantic_links import terms_for_element_guids
-            ce = _classification_explorer_from_asset_maker(mgr)
-            # identity keys semantic_links' short shared cache of the assignment read; _serialize_schema runs
-            # inside the request, so request_identity() sees this request's token (None = expired: no cache)
-            terms_by_guid, capped = terms_for_element_guids(ce, _collect_guids(attributes, set()), as_of_time,
-                                                            identity=request_identity(identity_user_id, identity_user_pwd))
-            terms_status = "capped" if capped else "complete"
-        except Exception:
-            logger.debug("schema tree: could not resolve assigned glossary terms")
-            terms_by_guid, terms_status = {}, "failed"
-
-        if terms_by_guid:
-            def _apply_terms(nodes):
-                for n in nodes:
-                    n["assignedTerms"] = terms_by_guid.get(n.get("guid"), [])
-                    _apply_terms(n.get("children") or [])
-            _apply_terms(attributes)
-
-    return {"schemaType": schema_type, "attributes": attributes,
-            "termsStatus": terms_status, "termsReadLimit": READ_LIMIT}
+    # Badge each node with its glossary terms and data classes, each link with its status (semantic_links.badge_tree).
+    from semantic_links import badge_tree
+    # identity keys semantic_links' short shared cache of the reads; _serialize_schema runs inside the request, so
+    # request_identity() sees this request's token (None = expired: no cache)
+    badges = badge_tree(lambda: _classification_explorer_from_asset_maker(mgr), attributes if mgr is not None else [],
+                        as_of_time, identity=request_identity(identity_user_id, identity_user_pwd))
+    return {"schemaType": schema_type, "attributes": attributes, **facts, **badges}
 
 
 def _serialize_tech_type(el: dict) -> dict:
@@ -2068,7 +2051,8 @@ def get_asset_schema(
     try:
         mgr = _asset_maker(url, server, user_id, user_pwd, token=_token_from_request(request))
         ac = _asset_catalog_from_asset_maker(mgr)
-        body = {"class": "ResultsRequestBody", "graphQueryDepth": 5}
+        # Depth 1: the graph lists the same schema elements at any depth, and deeper took 18 s more on a schema of 96 tables.
+        body = {"class": "ResultsRequestBody", "graphQueryDepth": 1}
         if as_of_time:
             body["asOfTime"] = as_of_time       # the whole tree, its node lookups and term badges share one time
         raw = ac.get_asset_graph_by_guid(guid, output_format="JSON", body=body)

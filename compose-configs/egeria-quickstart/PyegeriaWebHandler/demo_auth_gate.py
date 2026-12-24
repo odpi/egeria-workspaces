@@ -29,7 +29,7 @@ from typing import Optional
 
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
-from jose import JWTError
+from jwt import PyJWTError
 from starlette.concurrency import run_in_threadpool
 
 from demo_db_access import DB_UNAVAILABLE, unavailable_response
@@ -90,7 +90,7 @@ async def _authenticated(headers: dict) -> bool:
         return False
     try:
         user_id = _decode_jwt(token)["sub"]
-    except (JWTError, KeyError):
+    except (PyJWTError, KeyError):
         return False
     except HTTPException:   # PO-46b: no usable signing key, so no session can be trusted (fails closed)
         return False

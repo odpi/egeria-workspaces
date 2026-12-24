@@ -44,7 +44,7 @@ PORTAL_SESSION_KEY = "po78-test-only-signing-key-0123456789abcdef"
 
 def _portal_session(user_id="peterprofile"):
     from datetime import datetime, timedelta
-    from jose import jwt
+    import jwt
     return jwt.encode({"sub": user_id, "role": "user", "display_name": user_id,
                        "exp": datetime.utcnow() + timedelta(hours=8)}, PORTAL_SESSION_KEY, algorithm="HS256")
 

@@ -82,6 +82,11 @@ jobs:
         pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_demo_platform_body_persona_only.py
         pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_platform_allowlist.py
 
+    - name: Portal tokens are HS256, signed with the Portal's key and unexpired; sessions from before PyJWT still accepted
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_portal_token_checks.py
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_portal_token_checks.py
+
     - name: No built-in service password, in the handlers or the set-up scripts (both stacks)
       run: |
         pytest tests/test_po45_compose_and_start_script.py tests/test_po45_compose_service_password.py
