@@ -76,6 +76,7 @@ spec:
             {{- end }}
             {{- if eq $v.environment "freshstart" }}
             - {name: EGERIA_ADMIN_USERS, value: bootstrap}
+            - {name: EGERIA_LIST_EDITORS, value: ""}   # who may edit reference data lists besides administrators
             - {name: EGERIA_ADMIN_CALLER_ID, value: bootstrap}
             - {name: EGERIA_USER_SECRETS_PATH, value: /secrets/user-directory.omsecrets}
             - {name: APPLICATION_PROPERTIES_PATH, value: /platform/application.properties}

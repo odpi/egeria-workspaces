@@ -214,6 +214,8 @@ services:
       # Comma-separated Egeria user IDs that receive portal admin role.
       # Add your own admin userId here after first login.
       EGERIA_ADMIN_USERS: "bootstrap"
+      # Who may edit reference data lists besides administrators: Egeria user IDs, comma-separated.
+      EGERIA_LIST_EDITORS: "${EGERIA_LIST_EDITORS:-}"
       # Service account used to obtain fresh Egeria tokens for SecurityOfficer calls.
       # Password must be set in .env as EGERIA_ADMIN_CALLER_PASSWORD (never here). The Admin pages
       # (demo_config.EGERIA_ADMIN_CALLER_PASSWORD) read it under this name, so pass it through as well as

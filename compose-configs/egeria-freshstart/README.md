@@ -214,6 +214,8 @@ The portal authenticates directly against Egeria's `POST /api/token` endpoint, i
 
 The portal admin role is controlled by the `EGERIA_ADMIN_USERS` environment variable in `egeria-freshstart.yaml` — a comma-separated list of Egeria user IDs that receive portal admin access. Default is `bootstrap`.
 
+Administrators can edit reference data lists in the Portal. To let other people do so without making them administrators, set `EGERIA_LIST_EDITORS` in `.env` to their Egeria user IDs, separated by commas, and start the Portal container again. It is empty by default.
+
 For how this differs from quickstart and its demo mode, and for certificates, see [Configuring Security](../../docs/SECURITY-CONFIGURATION.md).
 
 ## Dr. Egeria Processing
