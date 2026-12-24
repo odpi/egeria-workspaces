@@ -8282,6 +8282,54 @@ const AREA_NAMES = {
 // ── Solution Architect ─────────────────────────────────────────────────────────
 
 // ── Data Design tab ──────────────────────────────────────────────────────────
+// How a data class recognises values. `recognises` holds only what Egeria has (data_design_handler._recognises).
+// Patterns and values are shown as they are, never as markdown.
+var DATA_CLASS_VALUES_SHOWN = 50;
+function dataClassRows(r) {
+  r = r || {};
+  function yesNo(v) { return v === undefined ? undefined : (v === true || v === 'true' ? 'Yes' : 'No'); }
+  var from = r.valueRangeFrom, to = r.valueRangeTo;
+  var range = from !== undefined && to !== undefined ? from + ' to ' + to
+    : from !== undefined ? from + ' or more' : to !== undefined ? 'up to ' + to : undefined;
+  return [
+    ['Specification',           r.specification, 'code'],
+    ['Patterns',                r.dataPatterns, 'code'],
+    ['Allowed values',          r.valueList, 'code'],
+    ['Range',                   range],
+    ['Sample values',           r.sampleValues, 'code'],
+    ['Column names to match',   r.matchPropertyNames, 'code'],
+    ['Match threshold',         r.matchThreshold],
+    ['Case sensitive',          yesNo(r.isCaseSensitive)],
+    ['Can be empty',            yesNo(r.isNullable)],
+    ['Duplicates allowed',      yesNo(r.allowsDuplicateValues)],
+    ['Default value',           r.defaultValue, 'code'],
+    ['Average value',           r.averageValue],
+  ].concat(Object.entries(r.specificationDetails || {}).map(function(e) { return [e[0], e[1], 'code']; }))
+   .filter(function(row) { return row[1] !== undefined; });
+}
+function DataClassRecognises({ recognises }) {
+  var rows = dataClassRows(recognises);
+  var mono = { fontFamily: 'monospace', fontSize: 12, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' };
+  function value(v, code) {
+    var all = Array.isArray(v) ? v : [v], shown = all.slice(0, DATA_CLASS_VALUES_SHOWN);
+    return shown.map(function(x, i) {
+      return React.createElement(code ? 'code' : 'span', { key: i, style: code ? Object.assign({ display: 'block' }, mono) : null }, String(x));
+    }).concat(all.length > shown.length ? [React.createElement('div', { key: 'more', style: { color: 'var(--dim)', fontSize: 12 } },
+      'and ' + (all.length - shown.length).toLocaleString() + ' more')] : []);
+  }
+  return React.createElement('div', { style: { marginBottom: 20 } },
+    React.createElement('div', { style: { fontWeight: 600, fontSize: 13, marginBottom: 6, color: 'var(--accent)' } }, 'How it recognises values'),
+    rows.length === 0
+      ? React.createElement('div', { style: { fontSize: 13, color: 'var(--dim)' } }, 'Egeria holds no pattern, values or names to match for this data class.')
+      : React.createElement('table', { style: { width: '100%', borderCollapse: 'collapse', fontSize: 13 } },
+          React.createElement('tbody', null, rows.map(function(row) {
+            return React.createElement('tr', { key: row[0], style: { borderTop: '1px solid var(--border)' } },
+              React.createElement('td', { style: { padding: '6px 12px 6px 0', color: 'var(--dim)', width: 160, verticalAlign: 'top' } }, row[0]),
+              React.createElement('td', { style: { padding: '6px 0' } }, value(row[1], row[2] === 'code')));
+          })))
+  );
+}
+
 function DataDesignView({ navGuid, navType, onNavigateToGlossary, onNavigateToDigitalProduct, onNavigateToElement }) {
   const creds = React.useContext(CredContext);
   const _ddPersonaId = React.useContext(PersonaContext);
@@ -8441,9 +8489,7 @@ function DataDesignView({ navGuid, navType, onNavigateToGlossary, onNavigateToDi
       subNav === 'fields'  ? ['Default Value',         detail.defaultValue] : null,
       subNav === 'fields'  ? ['Min Length',             detail.minimumLength ? String(detail.minimumLength) : ''] : null,
       subNav === 'fields'  ? ['Length',                 detail.length ? String(detail.length) : ''] : null,
-      subNav === 'classes' ? ['Match Criteria',         detail.matchCriteria] : null,
-      subNav === 'classes' ? ['Match Threshold',        detail.matchThreshold ? String(detail.matchThreshold) : ''] : null,
-      subNav === 'classes' ? ['Specification Details',  detail.specificationDetails] : null,
+      subNav === 'classes' ? ['Units',                  detail.units] : null,
     ].filter(function(r) { return r && r[1] && String(r[1]).trim(); });
 
     return React.createElement("div", { style: { padding: '20px 24px', overflowY: 'auto', height: '100%' } },
@@ -8470,6 +8516,7 @@ function DataDesignView({ navGuid, navType, onNavigateToGlossary, onNavigateToDi
           })
         )
       ),
+      subNav === 'classes' && React.createElement(DataClassRecognises, { recognises: detail.recognises }),
       renderAllRels(detail.relationships),
       React.createElement(E64RelatedPanel, { guid: detail.guid, onNavigateToElement: typeof onNavigateToElement === 'function' ? onNavigateToElement : null }),
     React.createElement(EgeriaCommentsSection, { guid: detail.guid })

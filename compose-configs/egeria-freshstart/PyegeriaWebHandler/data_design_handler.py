@@ -247,6 +247,22 @@ def _serialize_grain(el: dict) -> dict:
     return n
 
 
+def _recognises(p: dict) -> dict:
+    """How a data class recognises values: only what Egeria holds. A threshold of 0 and an answer of No are kept."""
+    out = {}
+    for key in ("specification", "valueRangeFrom", "valueRangeTo", "matchThreshold", "isCaseSensitive", "isNullable",
+                "allowsDuplicateValues", "defaultValue", "averageValue"):
+        if p.get(key) not in (None, ""):
+            out[key] = p[key]
+    for key in ("dataPatterns", "valueList", "sampleValues", "matchPropertyNames"):
+        if isinstance(p.get(key), list) and p[key]:
+            out[key] = [str(v) for v in p[key]]
+    details = p.get("specificationDetails")
+    if isinstance(details, dict) and details:
+        out["specificationDetails"] = {str(k): str(v) for k, v in details.items()}
+    return out
+
+
 def _serialize_class(el: dict) -> dict:
     p = _props(el)
     n = _base(el)
@@ -254,9 +270,8 @@ def _serialize_class(el: dict) -> dict:
         "dataType":             p.get("dataType", "") or "",
         "namespace":            p.get("namespace", "") or p.get("namespacePath", "") or "",
         "versionIdentifier":    p.get("versionIdentifier", "") or "",
-        "matchThreshold":       p.get("matchThreshold", 0) or 0,
-        "matchCriteria":        p.get("matchCriteria", "") or "",
-        "specificationDetails": p.get("specificationDetails", "") or "",
+        "units":                p.get("units", "") or "",
+        "recognises":           _recognises(p),
     })
     n.update(_extract_mermaid_fields(el))
     return n
