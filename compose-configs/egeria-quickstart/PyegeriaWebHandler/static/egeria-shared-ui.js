@@ -1902,6 +1902,18 @@ function ClassificationModal({ items, creds, action, initialClassificationName, 
 function _feedbackFetch(url, creds, opts) {
   return creds ? egeriaFetch(url, creds, opts) : fetch(url, opts);
 }
+// The answer as JSON, or an Error with the server's reason. `fallback` is for an answer that gives none.
+function _feedbackJson(url, creds, opts, fallback) {
+  return _feedbackFetch(url, creds, opts).then(function(r) {
+    if (r.ok) return r.json();
+    return r.json().catch(function() { return {}; }).then(function(d) {
+      throw new Error(typeof d.detail === 'string' && d.detail ? d.detail : fallback + ' (HTTP ' + r.status + ')');
+    });
+  }, function() { throw new Error(fallback + ': the Portal didn\u2019t answer.'); });
+}
+function _feedbackProblem(text) {
+  return text ? React.createElement('div', { role: 'alert', style: { color: '#f87171', fontSize: 11, marginTop: 4 } }, text) : null;
+}
 
 // ── EgeriaFeedbackWidget ──────────────────────────────────────────────────────
 
@@ -1912,44 +1924,46 @@ function EgeriaFeedbackWidget({ guid, creds, readOnly }) {
   var _hoverState      = React.useState(0),     hoverStar    = _hoverState[0],      setHoverStar    = _hoverState[1];
   var _likeLoadState   = React.useState(false), likeLoading  = _likeLoadState[0],   setLikeLoading  = _likeLoadState[1];
   var _rateLoadState   = React.useState(false), rateLoading  = _rateLoadState[0],   setRateLoading  = _rateLoadState[1];
+  var _readErrState    = React.useState(''),    readErr      = _readErrState[0],    setReadErr      = _readErrState[1];
+  var _writeErrState   = React.useState(''),    writeErr     = _writeErrState[0],   setWriteErr     = _writeErrState[1];
 
   React.useEffect(function() {
     if (!guid) return;
-    setLoading(true);
-    _feedbackFetch('/api/egeria-feedback/' + encodeURIComponent(guid), creds)
-      .then(function(r) { return r.ok ? r.json() : null; })
-      .then(function(d) { if (d) setFeedbackData(d); setLoading(false); })
-      .catch(function() { setLoading(false); });
+    var cancelled = false;                               // an answer for an element that is no longer shown
+    setLoading(true); setFeedbackData(null); setReadErr(''); setWriteErr('');
+    _feedbackJson('/api/egeria-feedback/' + encodeURIComponent(guid), creds, undefined, 'Couldn\u2019t read the likes and ratings')
+      .then(function(d) { if (!cancelled) { setFeedbackData(d); setLoading(false); } })
+      .catch(function(e) { if (!cancelled) { setReadErr(e.message); setLoading(false); } });
+    return function() { cancelled = true; };
   }, [guid, creds && creds.token]);
 
   function handleLike() {
-    if (readOnly || likeLoading || !feedbackData) return;
-    setLikeLoading(true);
-    _feedbackFetch('/api/egeria-feedback/' + encodeURIComponent(guid) + '/like', creds, { method: 'POST' })
-      .then(function(r) { return r.ok ? r.json() : null; })
-      .then(function(d) { if (d) setFeedbackData(function(p) { return Object.assign({}, p, d); }); })
-      .catch(function() {})
+    if (readOnly || likeLoading || !feedbackData || feedbackData.likes_error) return;
+    setLikeLoading(true); setWriteErr('');
+    _feedbackJson('/api/egeria-feedback/' + encodeURIComponent(guid) + '/like', creds, { method: 'POST' }, 'Couldn\u2019t change your like')
+      .then(function(d) { setFeedbackData(function(p) { return Object.assign({}, p, d); }); })
+      .catch(function(e) { setWriteErr(e.message); })
       .finally(function() { setLikeLoading(false); });
   }
 
   function handleStar(n) {
     if (readOnly || rateLoading || !feedbackData) return;
-    setRateLoading(true);
+    setRateLoading(true); setWriteErr('');
     var sameRating = n === feedbackData.my_rating;
     var url = '/api/egeria-feedback/' + encodeURIComponent(guid) + '/rating';
     var opts = sameRating
       ? { method: 'DELETE' }
       : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ star_rating: n }) };
-    _feedbackFetch(url, creds, opts)
-      .then(function(r) { return r.ok ? r.json() : null; })
+    _feedbackJson(url, creds, opts, 'Couldn\u2019t save your rating')
       .then(function(d) {
-        if (d) setFeedbackData(function(p) { return Object.assign({}, p, d); });
+        setFeedbackData(function(p) { return Object.assign({}, p, d); });
         setShowRate(false); setHoverStar(0);
       })
-      .catch(function() {})
+      .catch(function(e) { setWriteErr(e.message); })
       .finally(function() { setRateLoading(false); });
   }
 
+  if (readErr) return _feedbackProblem(readErr);
   if (loading || !feedbackData) return null;
 
   var liked = feedbackData.my_like;
@@ -2009,10 +2023,11 @@ function EgeriaFeedbackWidget({ guid, creds, readOnly }) {
   },
     React.createElement(CurrentNotAsOfNote, null),
     React.createElement('span', { onClick: handleLike, title: readOnly ? 'Sign in to like' : (liked ? 'Unlike' : 'Like'), style: likeStyle },
-      '♥ ' + feedbackData.likes_count),
+      '♥ ' + (feedbackData.likes_error ? '?' : feedbackData.likes_count)),
     React.createElement('span', { style: { color: 'var(--border)' } }, '|'),
-    ratingDisplay,
-    starPicker
+    feedbackData.ratings_error ? null : ratingDisplay,
+    feedbackData.ratings_error ? null : starPicker,
+    _feedbackProblem([feedbackData.likes_error, feedbackData.ratings_error, writeErr].filter(Boolean).join(' '))
   );
 }
 
@@ -2039,34 +2054,46 @@ function EgeriaCommentsSection({ guid, creds, readOnly }) {
   var _edState = React.useState(null),               editing     = _edState[0],   setEditing     = _edState[1];
   var _esState = React.useState(false),              editSaving  = _esState[0],   setEditSaving  = _esState[1];
   var _eeState = React.useState(''),                 editErr     = _eeState[0],   setEditErr     = _eeState[1];
+  // readErr: why the comments aren't shown. delErr: null | { guid, text }, a delete that was refused.
+  var _reState = React.useState(''),                 readErr     = _reState[0],   setReadErr     = _reState[1];
+  var _deState = React.useState(null),               delErr      = _deState[0],   setDelErr      = _deState[1];
+
+  // The comments an answer carries, or why there are none to show.
+  function show(d) {
+    var got = d && Array.isArray(d.comments);
+    setComments(got ? d.comments : []);
+    setReadErr(got ? '' : (d && d.error) || 'Couldn\u2019t read the comments: the answer wasn\u2019t understood.');
+    setDelErr(null);
+  }
 
   React.useEffect(function() {
     if (!guid) return;
-    setLoading(true);
-    _feedbackFetch('/api/egeria-feedback/' + encodeURIComponent(guid) + '/comments', creds)
-      .then(function(r) { return r.ok ? r.json() : []; })
-      .then(function(d) { setComments(Array.isArray(d) ? d : []); setLoading(false); })
-      .catch(function() { setLoading(false); });
+    var cancelled = false;                               // an answer for an element that is no longer shown
+    setLoading(true); setReadErr(''); setDelErr(null);
+    _feedbackJson('/api/egeria-feedback/' + encodeURIComponent(guid) + '/comments', creds, undefined, 'Couldn\u2019t read the comments')
+      .then(function(d) { if (!cancelled) { show(d); setLoading(false); } })
+      .catch(function(e) { if (!cancelled) { show({ error: e.message }); setLoading(false); } });
+    return function() { cancelled = true; };
   }, [guid, creds && creds.token]);
 
   function handleSubmit() {
     if (!text.trim() || submitting) return;
     setSubmitting(true); setErrMsg('');
-    _feedbackFetch('/api/egeria-feedback/' + encodeURIComponent(guid) + '/comments', creds, {
+    _feedbackJson('/api/egeria-feedback/' + encodeURIComponent(guid) + '/comments', creds, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ comment_type: commentType, text: text.trim() })
-    })
-      .then(function(r) { return r.ok ? r.json() : r.json().then(function(d) { throw new Error(d.detail || 'Error'); }); })
-      .then(function(d) { setComments(Array.isArray(d) ? d : []); setText(''); })
+    }, 'Couldn\u2019t add the comment')
+      .then(function(d) { show(d); setText(''); })
       .catch(function(e) { setErrMsg(e.message || 'Failed to post comment'); })
       .finally(function() { setSubmitting(false); });
   }
 
   function handleDelete(cguid) {
-    _feedbackFetch('/api/egeria-feedback/' + encodeURIComponent(guid) + '/comments/' + encodeURIComponent(cguid), creds, { method: 'DELETE' })
-      .then(function(r) { return r.ok ? r.json() : []; })
-      .then(function(d) { setComments(Array.isArray(d) ? d : []); if (editing && editing.guid === cguid) setEditing(null); })
-      .catch(function() {});
+    setDelErr(null);
+    _feedbackJson('/api/egeria-feedback/' + encodeURIComponent(guid) + '/comments/' + encodeURIComponent(cguid), creds, { method: 'DELETE' },
+                  'Couldn\u2019t delete the comment')
+      .then(function(d) { show(d); if (editing && editing.guid === cguid) setEditing(null); })
+      .catch(function(e) { setDelErr({ guid: cguid, text: e.message }); });   // the list stays as it is
   }
 
   function startEdit(c) {
@@ -2077,12 +2104,11 @@ function EgeriaCommentsSection({ guid, creds, readOnly }) {
   function handleEditSave() {
     if (!editing || !editing.text.trim() || editSaving) return;
     setEditSaving(true); setEditErr('');
-    _feedbackFetch('/api/egeria-feedback/' + encodeURIComponent(guid) + '/comments/' + encodeURIComponent(editing.guid), creds, {
+    _feedbackJson('/api/egeria-feedback/' + encodeURIComponent(guid) + '/comments/' + encodeURIComponent(editing.guid), creds, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ comment_type: editing.commentType, text: editing.text.trim() })
-    })
-      .then(function(r) { return r.ok ? r.json() : r.json().then(function(d) { throw new Error(d.detail || 'Error'); }); })
-      .then(function(d) { setComments(Array.isArray(d) ? d : []); setEditing(null); })
+    }, 'Couldn\u2019t save the comment')
+      .then(function(d) { show(d); setEditing(null); })
       .catch(function(e) { setEditErr(e.message || 'Save failed'); })
       .finally(function() { setEditSaving(false); });
   }
@@ -2139,18 +2165,20 @@ function EgeriaCommentsSection({ guid, creds, readOnly }) {
             ),
             editErr && React.createElement('div', { style: { color: '#f87171', fontSize: 11, marginTop: 4 } }, editErr)
           )
-        : React.createElement('div', { style: { color: 'var(--text)', lineHeight: 1.55, whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, c.text)
+        : React.createElement('div', { style: { color: 'var(--text)', lineHeight: 1.55, whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, c.text),
+      delErr && delErr.guid === c.guid ? _feedbackProblem(delErr.text) : null
     );
   }
 
   return React.createElement('div', { style: { marginTop: 28, borderTop: '1px solid var(--border)', paddingTop: 16 } },
     React.createElement('div', { style: { fontSize: 11, fontWeight: 700, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 } },
       'Comments',
-      !loading && React.createElement('span', { style: { background: 'rgba(96,165,250,.12)', color: 'var(--accent)', borderRadius: 8, padding: '0 6px', fontSize: 10, fontWeight: 600 } }, comments.length),
+      !loading && !readErr && React.createElement('span', { style: { background: 'rgba(96,165,250,.12)', color: 'var(--accent)', borderRadius: 8, padding: '0 6px', fontSize: 10, fontWeight: 600 } }, comments.length),
       React.createElement(CurrentNotAsOfNote, null)
     ),
     loading
       ? React.createElement('div', { style: { fontSize: 12, color: 'var(--dim)', marginBottom: 12 } }, 'Loading…')
+      : readErr ? React.createElement('div', { 'data-comments-unread': '', style: { marginBottom: 12 } }, _feedbackProblem(readErr))
       : comments.length === 0
         ? React.createElement('div', { style: { fontSize: 12, color: 'var(--dim)', marginBottom: 12, fontStyle: 'italic' } }, 'No comments yet.')
         : React.createElement('div', { style: { marginBottom: 12 } }, comments.map(renderComment)),

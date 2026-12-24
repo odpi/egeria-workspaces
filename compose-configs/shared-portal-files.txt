@@ -21,3 +21,4 @@ diagrams_handler.py
 static/catalog-back.js
 static/file-state.js
 demo_db_access.py
+egeria_feedback_handler.py
