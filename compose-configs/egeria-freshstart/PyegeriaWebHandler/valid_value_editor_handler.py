@@ -40,7 +40,7 @@ STATUSES = ("DRAFT", "PROPOSED", "APPROVED", "ACTIVE", "DEPRECATED")
 RETIRED = "DEPRECATED"
 REASON = "retiredReason"            # the key in additionalProperties; the type has no property for it
 TEXTS = ("displayName", "description", "preferredValue", "scope", "usage")
-NO_NEW_VALUES = "This property wasn't set up here, so new values can't be added here yet."
+NO_NEW_VALUES = "This property came from another server, so new values can't be added here."
 NOT_AN_EDITOR = "you aren't one of the people who may change reference data in this Portal."
 
 
@@ -161,9 +161,13 @@ def _for_type(props: dict) -> str:
     return name[len(VALUE_NAME):].split(":", 1)[0] if name.startswith(VALUE_NAME) else ""
 
 
+def _from_pack(header: dict) -> bool:
+    return (header.get("origin") or {}).get("originCategory") == "CONTENT_PACK"
+
+
 def _source(header: dict) -> str:
     origin = header.get("origin") or {}
-    if origin.get("originCategory") == "CONTENT_PACK":
+    if _from_pack(header):
         name = origin.get("homeMetadataCollectionName")
         return f"From a content pack: {name}" if name else "From a content pack"
     return "" if _ours(header) else "Not made here"
@@ -218,16 +222,18 @@ def _answer(element: dict, editor: bool) -> dict:
     entries = [{k: v for k, v in e.items() if not k.startswith("_")} for e in _entries(element, editor)]
     props, is_property = element.get("properties") or {}, _is_property(element)
     ours = editor and _ours(_header(element)) and (whole["type"] == LIST_TYPE or is_property)
+    can_add = ours or (editor and is_property and _from_pack(_header(element)))
     return {"list": whole, "entries": entries, "statuses": list(STATUSES), "property": (props.get("identifier") or "") if is_property else "",
-            "canAdd": ours and (not is_property or _plain_property(props)), "canOrder": ours and len(entries) > 1,
-            "note": NO_NEW_VALUES if editor and is_property and whole["source"] else ""}
+            "canAdd": can_add and (not is_property or _plain_property(props)), "canOrder": ours and len(entries) > 1,
+            "note": NO_NEW_VALUES if editor and is_property and not can_add else ""}
 
 
-def _our_list(store: Egeria, guid: str, what: str) -> dict:
+def _our_list(store: Egeria, guid: str, what: str, adding: bool = False) -> dict:
+    """`adding`: a property from a content pack will do too. A value added to one is still there when the pack is loaded again."""
     element = store.read(guid)
     if _type(element) != LIST_TYPE and not _is_property(element):
         raise _stop(400, what, "it isn't a reference data list or a property with values.")
-    if not _ours(_header(element)):
+    if not _ours(_header(element)) and not (adding and _is_property(element) and _from_pack(_header(element))):
         raise _stop(403, what, f"the {'property' if _is_property(element) else 'list'} came from a content pack or another server, so it can only be viewed.")
     return element
 
@@ -357,7 +363,7 @@ def create_entry(guid: str, body: NewEntry, request: Request):
     if not value:
         raise _stop(400, what, "give it a value.")
     try:
-        whole = _our_list(store, guid, what)
+        whole = _our_list(store, guid, what, adding=True)
         entries = _entries(whole, editor)
         for_type, is_property = body.forType.strip(), _is_property(whole)
         if any(e["preferredValue"] == value and e["forType"] == for_type for e in entries):

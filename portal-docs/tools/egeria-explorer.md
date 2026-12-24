@@ -314,8 +314,7 @@ There are three differences:
 
 - A saved value can't be changed. Deprecate it and add another.
 - A value can be for one Egeria type, such as Project, or for every type.
-- You can add and order values only for properties that were set up here, not for those from a content pack. Values that were made
-  here can always be changed.
+- A property from a content pack can get new values. The pack's own values stay view only, and the order can't be changed.
 
 **Statuses** are Draft, Proposed, Approved, Active and Deprecated. "No status" means that none was ever given.
 

@@ -375,13 +375,15 @@ def test_a_value_that_cant_be_one_is_refused(api, egeria, body):
     assert api.post(f"{ROOT}/lists/prop/entries", json=body).status_code == 400 and not egeria.sent
 
 
-def test_values_arent_added_to_a_property_from_a_pack_or_to_the_key_of_a_map(api, egeria):
+def test_a_packs_property_gets_new_values_but_no_other_order_and_the_key_of_a_map_gets_none(api, egeria):
     a_property(egeria, PACK)
     got = api.get(f"{ROOT}/properties/shade").json()
-    assert not got["canAdd"] and not got["canOrder"] and got["entries"][0]["canEdit"]
-    assert api.post(f"{ROOT}/lists/prop/entries", json={"preferredValue": "3"}).status_code == 403
+    assert got["canAdd"] and not got["canOrder"] and got["entries"][0]["canEdit"] and got["note"] == ""
+    assert api.post(f"{ROOT}/lists/prop/entries", json={"preferredValue": "3"}).status_code == 200
+    assert api.put(f"{ROOT}/lists/prop/order", json={"seen": ["v1"], "wanted": ["v1"]}).status_code == 403
+    egeria.sent.clear()
     a_property(egeria, tail=f"{NAME}:additionalProperties--shade--")
-    assert api.post(f"{ROOT}/lists/prop/entries", json={"preferredValue": "3"}).status_code == 400 and not egeria.sent
+    assert api.post(f"{ROOT}/lists/prop/entries", json={"preferredValue": "4"}).status_code == 400 and not egeria.sent
 
 
 @pytest.mark.parametrize("fields, status", [({"description": "d"}, 200), ({"contentStatus": "DEPRECATED", "retiredReason": "r"}, 200),
@@ -415,8 +417,9 @@ def test_beside_values_without_a_number_a_new_one_gets_none(api, egeria):
     assert "ordinal" not in egeria.sent[0][1] and egeria.sent[1][3] is None
 
 
-def test_an_editor_is_told_why_a_packs_property_gets_no_new_values(api, egeria):
-    a_property(egeria, PACK)
-    assert "new values can't be added here yet" in api.get(f"{ROOT}/properties/shade").json()["note"]
+def test_an_editor_is_told_why_another_servers_property_gets_no_new_values(api, egeria):
+    a_property(egeria, {"originCategory": "EXTERNAL_SOURCE"})
+    assert api.post(f"{ROOT}/lists/prop/entries", json={"preferredValue": "3"}).status_code == 403
+    assert "new values can't be added here" in api.get(f"{ROOT}/properties/shade").json()["note"]
     assert api.get(f"{ROOT}/properties/shade", headers={"X-Egeria-Token": token_for("peter")}).json()["note"] == ""
     assert api.get(f"{ROOT}/lists/list").json()["note"] == ""
