@@ -40,6 +40,7 @@ SHARED_FLOOR = {
     "static/directory-layouts-ui.js",
     "egeria_feedback_handler.py",
     "valid_value_editor_handler.py",
+    "static/reference-data-editor.js",
 }
 
 

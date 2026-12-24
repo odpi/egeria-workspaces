@@ -199,8 +199,8 @@ def _answer(element: dict, editor: bool) -> dict:
             "canOrder": whole["canEdit"] and whole["type"] == LIST_TYPE and len(entries) > 1}
 
 
-def _our_list(egeria: Egeria, guid: str, what: str) -> dict:
-    element = egeria.read(guid)
+def _our_list(store: Egeria, guid: str, what: str) -> dict:
+    element = store.read(guid)
     if _type(element) != LIST_TYPE:
         raise _stop(400, what, "it isn't a reference data list.")
     if not _ours(_header(element)):
@@ -211,9 +211,9 @@ def _our_list(egeria: Egeria, guid: str, what: str) -> dict:
 @router.get("/lists/{guid}", summary="A reference data list and its entries, in order")
 def get_list(guid: str, request: Request):
     what = "Couldn't read the list"
-    egeria, editor = _open(what, request)
+    store, editor = _open(what, request)
     try:
-        return _answer(egeria.read(guid), editor)
+        return _answer(store.read(guid), editor)
     except Exception as exc:
         raise signed_in._refuse(what, exc)
 
@@ -269,17 +269,17 @@ def _given(**properties: Any) -> dict:
 @router.post("/lists", summary="Create a reference data list")
 def create_list(body: NewList, request: Request):
     what = "Couldn't create the list"
-    egeria, editor = _open(what, request, change=True)
+    store, editor = _open(what, request, change=True)
     name = body.displayName.strip()
     if not name:
         raise _stop(400, what, "give it a name.")
     qualified_name = f"{LIST_TYPE}::{name}"
     try:
-        if egeria.name_taken(qualified_name):
+        if store.name_taken(qualified_name):
             raise _stop(409, what, f"there already is a list named {name}.")
-        guid = egeria.create({"class": f"{LIST_TYPE}Properties", "qualifiedName": qualified_name,
+        guid = store.create({"class": f"{LIST_TYPE}Properties", "qualifiedName": qualified_name,
                               **_given(displayName=name, description=body.description.strip())})
-        return _answer(egeria.read(guid), editor)
+        return _answer(store.read(guid), editor)
     except Exception as exc:
         raise _tell(what, exc)
 
@@ -294,35 +294,35 @@ def _tell(what: str, exc: Exception) -> HTTPException:
 @router.post("/lists/{guid}/entries", summary="Add an entry, as a draft")
 def create_entry(guid: str, body: NewEntry, request: Request):
     what = "Couldn't add the entry"
-    egeria, editor = _open(what, request, change=True)
+    store, editor = _open(what, request, change=True)
     value = body.preferredValue.strip()
     if not value:
         raise _stop(400, what, "give it a value.")
     try:
-        whole = _our_list(egeria, guid, what)
+        whole = _our_list(store, guid, what)
         entries = _entries(whole, editor)
         if any(e["preferredValue"] == value for e in entries):
             raise _stop(409, what, f"the list already has the value {value}.")
         list_name = (whole.get("properties") or {}).get("qualifiedName") or guid
         qualified_name = f"{ENTRY_TYPE}::{list_name.removeprefix(LIST_TYPE + '::')}::{value}"
-        if egeria.name_taken(qualified_name):
+        if store.name_taken(qualified_name):
             raise _stop(409, what, f"Egeria already has an entry with the unique name {qualified_name}.")
         ordinal = max((n for e in entries for n in (e["linkOrdinal"], e["ordinal"]) if n is not None), default=0) + 1
-        new = egeria.create({"class": f"{ENTRY_TYPE}Properties", "qualifiedName": qualified_name,
+        new = store.create({"class": f"{ENTRY_TYPE}Properties", "qualifiedName": qualified_name,
                              "contentStatus": "DRAFT", "ordinal": ordinal,
                              **_given(preferredValue=value, displayName=body.displayName.strip() or value,
                                       description=body.description.strip(), scope=body.scope.strip(),
                                       isCaseSensitive=body.isCaseSensitive)})
         try:
-            egeria.link(guid, new, ordinal)
+            store.link(guid, new, ordinal)
         except Exception:
             try:
-                egeria.remove_new(new)
+                store.remove_new(new)
             except Exception as left:  # noqa: BLE001 - said below; the first failure is the one to report
                 signed_in.logger.warning(f"valid value editor: entry {new} is in no list ({type(left).__name__})")
                 raise _stop(502, what, f"Egeria created it but didn't put it in the list. Its unique name is {qualified_name}.")
             raise
-        return _answer(egeria.read(guid), editor)
+        return _answer(store.read(guid), editor)
     except Exception as exc:
         raise _tell(what, exc)
 
@@ -374,9 +374,9 @@ def _changes(body: Change, props: dict, what: str, kind: str) -> dict:
 @router.put("/elements/{guid}", summary="Change a list or an entry")
 def change_element(guid: str, body: Change, request: Request):
     what = "Couldn't save"
-    egeria, editor = _open(what, request, change=True)
+    store, editor = _open(what, request, change=True)
     try:
-        element = egeria.read(guid)
+        element = store.read(guid)
         kind, header = _type(element), _header(element)
         if kind not in (LIST_TYPE, ENTRY_TYPE):
             raise _stop(400, what, "it isn't reference data.")
@@ -385,11 +385,11 @@ def change_element(guid: str, body: Change, request: Request):
         now = _element(element, editor)
         if now["version"] != body.version:
             by = f" by {now['updatedBy']}" if now["updatedBy"] else ""
-            raise _stop(409, what, f"it was changed{by} after you opened it. Nothing was saved. Reload it to see the change.")
+            raise _stop(409, what, f"it was changed{by} after you opened it. Nothing was saved. Press Cancel to see the change, then try again.")
         changes = _changes(body, element.get("properties") or {}, what, kind)
         if changes:
-            egeria.update(guid, changes)
-            element = egeria.read(guid)
+            store.update(guid, changes)
+            element = store.read(guid)
             stored = element.get("properties") or {}
             wrong = [name for name, wanted in changes.items() if (stored.get(name) or None) != (wanted or None)]
             if wrong:
@@ -402,14 +402,14 @@ def change_element(guid: str, body: Change, request: Request):
 @router.put("/lists/{guid}/order", summary="Put the entries in a new order")
 def order_entries(guid: str, body: Order, request: Request):
     what = "Couldn't save the order"
-    egeria, editor = _open(what, request, change=True)
+    store, editor = _open(what, request, change=True)
     if len(body.wanted) != len(set(body.wanted)) or sorted(body.wanted) != sorted(body.seen):
         raise _stop(400, what, "the new order must have each entry once.")
     started = False
     try:
-        entries = _entries(_our_list(egeria, guid, what), editor)
+        entries = _entries(_our_list(store, guid, what), editor)
         if [e["guid"] for e in entries] != body.seen:
-            raise _stop(409, what, "the list was changed after you opened it. Nothing was saved. Reload it and order it again.")
+            raise _stop(409, what, "the list was changed after you opened it. Nothing was saved. Press Cancel to see the change, then order it again.")
         by_guid = {e["guid"]: e for e in entries}
         if any(not e["_link_ours"] or not e["_link"] for e in entries):
             raise _stop(403, what, "some entries were put in this list by a content pack or another server.")
@@ -417,11 +417,11 @@ def order_entries(guid: str, body: Order, request: Request):
             entry = by_guid[entry_guid]
             if entry["linkOrdinal"] != number:
                 started = True
-                egeria.number_link(entry["_link"], number)
+                store.number_link(entry["_link"], number)
             if entry["ordinal"] != number and not entry["source"]:
                 started = True
-                egeria.update(entry_guid, {"ordinal": number})
-        whole = _answer(egeria.read(guid), editor)
+                store.update(entry_guid, {"ordinal": number})
+        whole = _answer(store.read(guid), editor)
         if [e["guid"] for e in whole["entries"]] != body.wanted:
             raise _stop(502, what, "Egeria shows another order than the one saved. Reload the page.")
         return whole

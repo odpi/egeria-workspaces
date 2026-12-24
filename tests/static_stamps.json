@@ -107,6 +107,22 @@
      "sha256": "642f5c13f75b7552950ebd9460e192aebcdb6376fc63c1535acf551175ebdc01"
     }
    ]
+  },
+  {
+   "script": "reference-data-editor.js",
+   "trees": [
+    "egeria-quickstart",
+    "egeria-freshstart"
+   ],
+   "pages": [
+    "type-explorer.html"
+   ],
+   "history": [
+    {
+     "stamp": "2026-12-24a",
+     "sha256": "0224df7cc2091109adb3cf19da6aea35cd7cfd838f2e14ad2374259ec984b955"
+    }
+   ]
   }
  ]
 }

@@ -25,3 +25,4 @@ static/file-state.js
 demo_db_access.py
 egeria_feedback_handler.py
 valid_value_editor_handler.py
+static/reference-data-editor.js

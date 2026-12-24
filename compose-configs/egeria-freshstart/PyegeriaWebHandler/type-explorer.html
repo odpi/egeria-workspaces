@@ -594,6 +594,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
   <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
   <script>window.EGERIA_FOR_LINEAGE = true; window.EGERIA_FOR_LINEAGE_VISIBLE = false;  /* shown per-section by App */</script>
   <script src="/static/egeria-shared-ui.js?v=2026-12-24-links-replies"></script>
+  <script src="/static/reference-data-editor.js?v=2026-12-24a"></script>
   <script src="/static/chart-render-guard.js?v=2026-12-02a"></script>
   <script>"use strict";
 
@@ -3379,7 +3380,7 @@ function GlossaryView({ navGuid, onNavigateToDataDesign, onNavigateToElement }) 
 
 // ── Reference Data Explorer ───────────────────────────────────────────────────
 
-function ReferenceDataDetail({ item, onNavigateToElement }) {
+function ReferenceDataDetail({ item, onNavigateToElement, onChanged }) {
   var _rdPersonaId = React.useContext(PersonaContext);
   if (!item) return null;
 
@@ -3397,6 +3398,7 @@ function ReferenceDataDetail({ item, onNavigateToElement }) {
     ),
     React.createElement("code", { style: { fontSize: 11, color: 'var(--dim)', display: 'block', marginBottom: 16 } }, item.guid),
     item.description && React.createElement("div", { style: { fontSize: 13, marginBottom: 16 } }, renderMd(item.description)),
+    item.typeName === 'ReferenceDataSet' && React.createElement(ReferenceDataListEditor, { guid: item.guid, onChanged: onChanged }),
     React.createElement(MermaidSection, { guid: item.guid }),
     React.createElement("div", { style: { marginBottom: 8 } },
       React.createElement(GenericPropertiesTable, {
@@ -3413,10 +3415,17 @@ function ReferenceDataDetail({ item, onNavigateToElement }) {
 function RefDataTreeNode({ item, byGuid, depth, selected, onSelect, expanded, toggleExpanded, search, selection }) {
   const q = search.trim().toLowerCase();
   const children = useMemo(function() {
+    // The number on the link to this list, then the entry's own; without either, last.
+    function placeIn(it) {
+      const link = (it.parentSets || []).find(function(ps) { return ps.guid === item.guid; });
+      return link && link.ordinal != null ? link.ordinal : it.ordinal != null ? it.ordinal : Infinity;
+    }
     return Object.values(byGuid).filter(function(it) {
       return (it.parentSets || []).some(function(ps) { return ps.guid === item.guid; });
     }).sort(function(a, b) {
       if (a.isSet !== b.isSet) return a.isSet ? -1 : 1;
+      const na = placeIn(a), nb = placeIn(b);
+      if (na !== nb) return na < nb ? -1 : 1;
       return (a.displayName || '').toLowerCase().localeCompare((b.displayName || '').toLowerCase());
     });
   }, [byGuid, item.guid]);
@@ -3503,6 +3512,14 @@ function ReferenceDataView({ navGuid, onNavigateToElement }) {
       .catch(function(err) { setError(err.message); setLoadState('error'); });
   }, [attempt, inclTempl]);
 
+  // After a change: the tree is read again without losing the place. `open`: a list to select.
+  function reread(open) {
+    egeriaFetch('/api/reference-data?page_size=500' + (inclTempl ? '&include_templates=true' : ''), creds)
+      .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(data) { setItems(data.definitions || []); if (open) setSelected(open); })
+      .catch(function(err) { setError(err.message); setLoadState('error'); });
+  }
+
   const byGuid = useMemo(function() {
     const m = {};
     items.forEach(function(it) { m[it.guid] = it; });
@@ -3578,7 +3595,8 @@ function ReferenceDataView({ navGuid, onNavigateToElement }) {
         React.createElement("label", { style: { display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--dim)', cursor: 'pointer', userSelect: 'none' } },
           React.createElement("input", { type: "checkbox", checked: inclTempl, onChange: function(e) { setInclTempl(e.target.checked); }, style: { cursor: 'pointer', accentColor: 'var(--accent)' } }),
           "Include templates"
-        )
+        ),
+        React.createElement(ReferenceDataNewList, { onCreated: reread })
       ),
       React.createElement("div", { className: "tree-scroll" },
         rootNodes.map(function(root) {
@@ -3600,7 +3618,7 @@ function ReferenceDataView({ navGuid, onNavigateToElement }) {
     React.createElement(ResizeDivider, { onMouseDown: onDivDown }),
     React.createElement("div", { className: "main" },
       selectedItem
-        ? React.createElement(ReferenceDataDetail, { item: selectedItem, onNavigateToElement: onNavigateToElement })
+        ? React.createElement(ReferenceDataDetail, { item: selectedItem, onNavigateToElement: onNavigateToElement, onChanged: function() { reread(); } })
         : React.createElement("div", { className: "center" },
             React.createElement("span", { style: { color: 'var(--muted)' } }, items.length === 0 ? "No valid value definitions found" : "Select an item to view details")
           )
