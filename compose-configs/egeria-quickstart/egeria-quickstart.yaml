@@ -338,6 +338,9 @@ services:
       EGERIA_KROKI_URL: "http://egeria-shared-kroki:8000"
       # ── Demo mode — set DEMO_MODE=true to enable public access with auth ──────
       DEMO_MODE: "false"
+      # Without Portal sign-in nobody is an administrator, except the Egeria user ids named here (comma-separated).
+      # An administrator can delete anyone's comment.
+      EGERIA_ADMIN_USERS: "${EGERIA_ADMIN_USERS:-}"
       DEMO_DB_PATH: "/app/demo-data/demo.db"
       FEEDBACK_DB_PATH: "/app/demo-data/feedback.db"
       # The Portal's own database login (favorites, feedback, demo accounts), used in every mode. No published default:

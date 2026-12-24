@@ -83,7 +83,8 @@ def _is_portal_admin(request: Request, caller: Caller) -> bool:
         if demo_config.DEMO_MODE or demo_config.SERVER_MANAGED_AUTH:
             from demo_feedback_handler import _is_admin
             return bool(_is_admin(request))
-        return caller.user in (getattr(demo_config, "EGERIA_ADMIN_USERS", None) or ())
+        named = os.environ.get("EGERIA_ADMIN_USERS", "").split(",")     # quickstart's demo_config doesn't read it
+        return bool(caller.user) and caller.user in {u.strip() for u in named}
     except Exception as exc:  # noqa: BLE001
         logger.warning(f"egeria feedback: the admin check failed, so not an admin ({type(exc).__name__})")
         return False

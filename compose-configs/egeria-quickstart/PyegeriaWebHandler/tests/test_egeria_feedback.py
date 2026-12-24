@@ -243,7 +243,7 @@ def test_who_is_an_administrator(monkeypatch, demo, managed, role, listed, expec
     for module in (demo_config, dfh):
         monkeypatch.setattr(module, "DEMO_MODE", demo, raising=False)
         monkeypatch.setattr(module, "SERVER_MANAGED_AUTH", managed, raising=False)
-    monkeypatch.setattr(demo_config, "EGERIA_ADMIN_USERS", listed, raising=False)
+    monkeypatch.setenv("EGERIA_ADMIN_USERS", ", ".join(sorted(listed or ())))      # as the stack sets it
     monkeypatch.setattr(dfh, "_jwt_payload", lambda request: {"sub": "someone", "role": role} if role else {})
     assert fb._is_portal_admin(None, fb.Caller("erin", "t")) is expected
 
