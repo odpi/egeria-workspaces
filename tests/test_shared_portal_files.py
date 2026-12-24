@@ -36,6 +36,7 @@ SHARED_FLOOR = {
     "egeria_6_4_support.py",
     "demo_db_access.py",
     "static/directory-layouts-ui.js",
+    "egeria_feedback_handler.py",
 }
 
 
