@@ -141,7 +141,7 @@ async def _canary_present(family: dict) -> tuple[bool, bool]:
                 "class": "FindRequestBody", "metadataElementTypeName": family["canary_type"],
                 "searchProperties": {
                     "class": "SearchProperties", "matchCriteria": "ALL",
-                    "conditions": [{"property": "displayName", "operator": "EQ",
+                    "conditions": [{"property": family.get("canary_property") or "displayName", "operator": "EQ",
                                      "value": {"class": "PrimitiveTypePropertyValue", "typeName": "string",
                                                "primitiveValue": family["canary_name"]}}],
                 },
@@ -576,6 +576,9 @@ def _dynamic_families() -> list[dict]:
             "batch_id":    batch["id"],
             "canary_type": canary["type"],
             "canary_name": canary["name"],
+            # A name people can change needs another property, or the batch would run again after a rename.
+            "canary_property": canary.get("property") or "displayName",
+            "blocked":     batch.get("blocked"),
             "manual_steps": batch.get("manualSteps") or [],
             "docs":        [str(Path(batch["path"]) / f) for f in batch["files"]],
             "userids":     {str(Path(batch["path"]) / f): u for f, u in batch.get("userids", {}).items()},
@@ -619,7 +622,9 @@ async def check_and_heal_all() -> bool:
             fam["present"] = present
             if present and reachable:
                 _canary_back(fam)
-            blocked = None if present else _heal_blocked(fam)
+            blocked = None if present else family.get("blocked") or _heal_blocked(fam)
+            if not present and family.get("blocked"):
+                fam["healState"], fam["healDetail"] = "needs attention", family["blocked"]
         if not present:
             if blocked:
                 logger.info(f"bootstrap monitor: {family['name']} canary missing, not healing this pass: {blocked}")
