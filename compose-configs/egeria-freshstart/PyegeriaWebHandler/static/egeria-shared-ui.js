@@ -2742,6 +2742,35 @@ function MermaidSection({ guid, data }) {
   );
 }
 
+/* The status of a link to a glossary term or data class (semantic_links.py's link_facts). A confirmed link is shown
+ * plainly. A withdrawn one is never counted as assigned. A link with no status is said once above the list, by
+ * LinksWithoutStatus, not on every row. */
+var _LINK_STATUS_WORDS = { VALIDATED: 'Confirmed', DISCOVERED: 'Discovered', PROPOSED: 'Proposed', IMPORTED: 'Imported',
+  DEPRECATED: 'Deprecated', OBSOLETE: 'Obsolete' };
+function linkState(item) { return (item && item.link && item.link.state) || 'not_recorded'; }
+function linksThatCount(items) { return (items || []).filter(function(x) { return linkState(x) !== 'withdrawn'; }); }
+function linksWithdrawn(items) { return (items || []).filter(function(x) { return linkState(x) === 'withdrawn'; }); }
+// "Proposed, confidence 80%, steward erinoverview, last changed by peterprofile on 12/24/2026"
+function linkFactsText(item) {
+  var l = (item && item.link) || {}, d = l.at ? new Date(l.at) : null;
+  var when = d && !isNaN(d) ? ' on ' + d.toLocaleDateString() : '';
+  return (_LINK_STATUS_WORDS[l.status] || 'Linked') + (l.confidence !== undefined ? ', confidence ' + l.confidence + '%' : '')
+    + (l.steward ? ', steward ' + l.steward : '') + (l.by || when ? ', last changed' + (l.by ? ' by ' + l.by : '') + when : '');
+}
+function LinkMark({ item }) {
+  var words = { not_confirmed: 'not confirmed', other: 'other' }[linkState(item)];
+  return words ? React.createElement('span', { title: linkFactsText(item), style: { fontSize: 10, color: words === 'other' ? 'var(--dim)' : '#fbbf24', flexShrink: 0 } }, words) : null;
+}
+function linksWithoutStatusText(items) {
+  var all = linksThatCount(items), n = all.filter(function(x) { return linkState(x) === 'not_recorded'; }).length;
+  return n === 0 ? null : 'Status not recorded in Egeria for ' + (n === all.length ? (n === 1 ? 'this link' : 'these ' + n.toLocaleString() + ' links')
+    : n.toLocaleString() + ' of these ' + all.length.toLocaleString() + ' links') + '.';
+}
+function LinksWithoutStatus({ items }) {
+  var words = linksWithoutStatusText(items);
+  return words && React.createElement('div', { style: { fontSize: 11, color: 'var(--dim)', marginBottom: 6 } }, words);
+}
+
 /* Reverse SemanticAssignment lookup for a glossary term: "which physical and
  * logical elements are assigned this term?" — split into two groups server-
  * side (glossary_handler.py's /assigned-elements, backed by semantic_links.py)
@@ -2784,6 +2813,7 @@ function AssignedElementsSection({ termGuid, onNavigateToElement, isElementLinka
         var linkable = onNavigateToElement && isElementLinkable && isElementLinkable(el);
         return React.createElement('div', { key: el.guid, style: { display: 'flex', alignItems: 'center', gap: 6, padding: '3px 0', borderTop: '1px solid var(--border)' } },
           React.createElement('span', { style: { flex: 1, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: el.qualifiedName || el.guid }, el.displayName || el.qualifiedName || el.guid),
+          React.createElement(LinkMark, { item: el }),
           el.typeName && React.createElement('span', { style: { fontSize: 10, color: 'var(--dim)', flexShrink: 0 } }, el.typeName),
           linkable && React.createElement('button', { onClick: function() { onNavigateToElement(el); }, style: { fontSize: 11, padding: '2px 8px', borderRadius: 4, border: '1px solid rgba(96,165,250,.4)', background: 'rgba(96,165,250,.08)', color: 'var(--accent)', cursor: 'pointer' } }, 'View →')
         );
@@ -2800,10 +2830,12 @@ function AssignedElementsSection({ termGuid, onNavigateToElement, isElementLinka
     visible && !loading && data && data.capped && React.createElement('div', { style: { fontSize: 11, color: '#fbbf24', padding: '4px 0' } },
       'At least ' + data.total + ' — the assignment read stopped at ' + (data.readLimit || 5000).toLocaleString() + ', so more may exist.'),
     visible && !loading && data && data.total === 0 && !data.capped && React.createElement('div', { style: { fontSize: 11, color: 'var(--dim)', padding: '4px 0' } }, asOf ? 'No physical or logical elements were assigned this term at ' + asOfLabel(asOf) + '.' : 'No physical or logical elements are assigned this term yet.'),
-    visible && !loading && data && data.total > 0 && React.createElement('div', { style: { marginTop: 8 } },
+    visible && !loading && data && (data.total > 0 || (data.withdrawn || []).length > 0) && React.createElement('div', { style: { marginTop: 8 } },
+      React.createElement(LinksWithoutStatus, { items: [].concat(data.physical || [], data.logical || [], data.other || []) }),
       renderGroup('Physical elements', data.physical),
       renderGroup('Logical elements', data.logical),
-      renderGroup('Other', data.other)
+      renderGroup('Other', data.other),
+      renderGroup('Withdrawn, no longer assigned', data.withdrawn)
     )
   );
 }

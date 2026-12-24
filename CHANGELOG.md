@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Database schemas in The Catalog list their tables and columns when the whole database was catalogued at once**, quickstart and freshstart. Before, the schema of such a database showed no attributes. Up to 300 tables are shown, and the page says when there are more or when some couldn't be read. Large schemas also open faster.
+- **Columns in The Catalog show their data classes**, beside their glossary terms, quickstart and freshstart. Filter by a data class; open a column to see each link's status, confidence and steward, and who last changed it.
+- **A link to a glossary term or data class says its status**, on columns and on the term's and class's pages. One that is only discovered, proposed or imported is marked "not confirmed"; a deprecated or obsolete one is listed as withdrawn and no longer counted. Links with no status in Egeria are said once above the list.
+- **A data class's page shows how it recognises values**, quickstart and freshstart: its specification, patterns, allowed values, range, sample values, the column names it matches and its threshold. The specification's details are now shown one by one instead of `[object Object]`, and "Match Criteria", which Egeria doesn't have, is gone.
 - **Replies to comments**, quickstart and freshstart. Reply to a comment, or answer a question, and it is shown under the comment it answers. The number beside Comments includes replies.
 - **Comments, likes and ratings are now written as the person signed in**, quickstart and freshstart. You can edit or delete your own comments, a Portal administrator can delete any comment, and anyone not signed in can read them. An expired sign-in asks you to sign in again and keeps what you typed.
 - **Comments, likes and ratings say when they couldn't be read**, quickstart and freshstart. A failed read gives the reason instead of "No comments yet" or 0, and a change that Egeria refuses, such as deleting a comment that has replies, says so and leaves the list as it is.
@@ -62,6 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The READMEs describe what the start scripts do now**: which images are built, which are downloaded, how the Egeria build is chosen, and where the secrets come from.
 
 ### Fixed
+- **Freshstart shows glossary terms on columns, and where a term is used.** The read asked for more than Egeria allows in one page, so it was refused and both looked empty. A failed read is now said.
 - **A new demo gets its first admin account.** The Portal didn't act on `ADMIN_BOOTSTRAP_EMAIL` and
   `ADMIN_BOOTSTRAP_PASSWORD`, so no admin was created and nothing was logged. It now creates the account when it starts in
   demo mode and there is no admin yet. The address is stored in lower case, as sign-in looks it up, and if it already

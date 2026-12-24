@@ -597,6 +597,8 @@ def get_term_assigned_elements(
     except Exception as exc:
         _raise_http(exc, "elements_for_term_guid failed")
 
+    withdrawn = [el for el in elements if el["link"]["state"] == "withdrawn"]      # said, never counted as assigned
+    elements = [el for el in elements if el["link"]["state"] != "withdrawn"]
     physical, logical, other = [], [], []
     _LOGICAL_TYPES = {"DataField", "DataStructure", "DataClass", "DataGrain"}
     for el in elements:
@@ -612,6 +614,7 @@ def get_term_assigned_elements(
         "physical": physical,
         "logical":  logical,
         "other":    other,
+        "withdrawn": withdrawn,
         "total":    len(elements),
         # capped: the SemanticAssignment read stopped at readLimit, so total is a lower bound ("at least N"),
         # and an empty list means "none in the part that was read", not "none assigned".

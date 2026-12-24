@@ -100,7 +100,7 @@ def test_schema_route_passes_the_slider_time_to_the_tree_read(monkeypatch):
     app = FastAPI(); app.include_router(tc.router)
     c = TestClient(app)
     c.get("/api/tech-catalog/assets/a1/schema")
-    assert calls["graph"][-1] == {"class": "ResultsRequestBody", "graphQueryDepth": 5} and calls["serialize_as_of"] is None
+    assert calls["graph"][-1] == {"class": "ResultsRequestBody", "graphQueryDepth": 1} and calls["serialize_as_of"] is None
     c.get("/api/tech-catalog/assets/a1/schema", params={"as_of_time": T})
     assert calls["graph"][-1]["asOfTime"] == T and calls["serialize_as_of"] == T
 
@@ -123,6 +123,7 @@ def test_schema_terms_status(monkeypatch, n_rels, expected):
                              "relationshipHeader": {"type": {"typeName": rel_type}}}]}
     out = tc._serialize_schema(el, mgr=object(), as_of_time=None)
     assert out["attributes"], "fixture did not produce a tree"
+    assert out["classesStatus"] == ("failed" if n_rels is None else out["classesStatus"])
     assert out["termsStatus"] == expected and out["termsReadLimit"] == sl.READ_LIMIT
 
 
@@ -131,7 +132,8 @@ def test_the_ui_says_so_when_the_read_was_cut_short_or_failed():
     assert "'At least ' + data.total + ' — the assignment read stopped at '" in ui
     assert "data.total === 0 && !data.capped" in ui                      # capped-and-empty is not "none assigned"
     tcat = (HERE / "tech-catalog.html").read_text()
-    assert "data.termsStatus === 'capped'" in tcat and "data.termsStatus === 'failed'" in tcat
+    assert "readNote(data.termsStatus" in tcat and "readNote(data.classesStatus" in tcat
+    assert "status === 'capped'" in tcat and "status === 'failed'" in tcat
     pane = tcat[tcat.index("function SchemaPane("): tcat.index("// LineagePane")]
     assert "useAsOf()" in pane and "'/schema' + asOfParam(asOf)" in pane and "key: asOf || 'now'" in pane
 

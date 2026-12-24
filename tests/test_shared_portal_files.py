@@ -32,6 +32,8 @@ SHARED_FLOOR = {
     "static/egeria-shared-ui.js",
     "type_system_handler.py",
     "perspectives_handler.py",
+    "semantic_links.py",
+    "schema_tables.py",
     "directory_layout_handler.py",
     "egeria_6_4_support.py",
     "demo_db_access.py",

@@ -602,7 +602,7 @@ def get_term_assigned_elements(
     """
     user_pwd = None  # never from the URL: a password in a query string lands in access logs
     from catalog_search_handler import _TYPE_CATEGORY
-    from semantic_links import elements_for_term_guid
+    from semantic_links import READ_LIMIT, elements_for_term_guid
 
     try:
         ce = _get_classification_explorer(url, server, user_id, user_pwd)
@@ -610,10 +610,12 @@ def get_term_assigned_elements(
         _raise_http(exc, "Failed to create ClassificationExplorer")
 
     try:
-        elements = elements_for_term_guid(ce, term_guid)
+        elements, capped = elements_for_term_guid(ce, term_guid)
     except Exception as exc:
         _raise_http(exc, "elements_for_term_guid failed")
 
+    withdrawn = [el for el in elements if el["link"]["state"] == "withdrawn"]      # said, never counted as assigned
+    elements = [el for el in elements if el["link"]["state"] != "withdrawn"]
     physical, logical, other = [], [], []
     _LOGICAL_TYPES = {"DataField", "DataStructure", "DataClass", "DataGrain"}
     for el in elements:
@@ -629,5 +631,8 @@ def get_term_assigned_elements(
         "physical": physical,
         "logical":  logical,
         "other":    other,
+        "withdrawn": withdrawn,
         "total":    len(elements),
+        "capped":   capped,          # the read stopped at readLimit: total is a lower bound
+        "readLimit": READ_LIMIT,
     })

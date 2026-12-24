@@ -159,6 +159,7 @@ def _extract_all_rels(element: dict) -> dict:
     Skips structural keys (elementHeader, properties, mermaidGraph).
     """
     SKIP = {"elementHeader", "properties", "mermaidGraph"}
+    from semantic_links import LINK_TYPES, link_facts
     result = {}
     for key, val in element.items():
         if key in SKIP or not isinstance(val, list) or not val:
@@ -169,12 +170,16 @@ def _extract_all_rels(element: dict) -> dict:
             rh = re.get("elementHeader") or {}
             rp = re.get("properties") or {}
             g  = rh.get("guid") or re.get("guid") or ""
+            kind = ((entry.get("relationshipHeader") or {}).get("type") or {}).get("typeName") or ""
             if g:
                 items.append({
-                    "guid":          g,
-                    "displayName":   rp.get("displayName") or rp.get("name") or "",
-                    "qualifiedName": rp.get("qualifiedName") or "",
-                    "typeName":      (rh.get("type") or {}).get("typeName") or "",
+                    "guid":             g,
+                    "displayName":      rp.get("displayName") or rp.get("name") or "",
+                    "qualifiedName":    rp.get("qualifiedName") or "",
+                    "typeName":         (rh.get("type") or {}).get("typeName") or "",
+                    "relationshipType": kind,
+                    # a link to a glossary term or a data class says its status
+                    **({"link": link_facts(entry)} if kind in LINK_TYPES else {}),
                 })
         if items:
             result[key] = items
@@ -247,6 +252,22 @@ def _serialize_grain(el: dict) -> dict:
     return n
 
 
+def _recognises(p: dict) -> dict:
+    """How a data class recognises values: only what Egeria holds. A threshold of 0 and an answer of No are kept."""
+    out = {}
+    for key in ("specification", "valueRangeFrom", "valueRangeTo", "matchThreshold", "isCaseSensitive", "isNullable",
+                "allowsDuplicateValues", "defaultValue", "averageValue"):
+        if p.get(key) not in (None, ""):
+            out[key] = p[key]
+    for key in ("dataPatterns", "valueList", "sampleValues", "matchPropertyNames"):
+        if isinstance(p.get(key), list) and p[key]:
+            out[key] = [str(v) for v in p[key]]
+    details = p.get("specificationDetails")
+    if isinstance(details, dict) and details:
+        out["specificationDetails"] = {str(k): str(v) for k, v in details.items()}
+    return out
+
+
 def _serialize_class(el: dict) -> dict:
     p = _props(el)
     n = _base(el)
@@ -254,9 +275,8 @@ def _serialize_class(el: dict) -> dict:
         "dataType":             p.get("dataType", "") or "",
         "namespace":            p.get("namespace", "") or p.get("namespacePath", "") or "",
         "versionIdentifier":    p.get("versionIdentifier", "") or "",
-        "matchThreshold":       p.get("matchThreshold", 0) or 0,
-        "matchCriteria":        p.get("matchCriteria", "") or "",
-        "specificationDetails": p.get("specificationDetails", "") or "",
+        "units":                p.get("units", "") or "",
+        "recognises":           _recognises(p),
     })
     n.update(_extract_mermaid_fields(el))
     return n
