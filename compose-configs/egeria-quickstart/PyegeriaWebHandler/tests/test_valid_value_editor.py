@@ -56,10 +56,10 @@ class Fake:
              "relatedElement": copy.deepcopy(self.elements[e])} for g, e, o, origin in self.links if g == guid]
         return found
 
-    def name_taken(self, name):
-        if "name_taken" in self.fail:
-            raise self.fail["name_taken"]
-        return any(self.props(g).get("qualifiedName") == name for g in self.elements)
+    def named(self, name):
+        if "named" in self.fail:
+            raise self.fail["named"]
+        return next((g for g in self.elements if self.props(g).get("qualifiedName") == name), "")
 
     def create(self, properties):
         self._call("create", properties)
@@ -322,8 +322,85 @@ def test_an_order_that_failed_half_way_says_so(egeria, api):
 
 @pytest.mark.parametrize("code, status", [("401", 401), ("403", 403), ("404", 404), ("500", 502)])
 def test_a_refusal_by_egeria_is_shown_without_internals(egeria, api, code, status):
-    egeria.fail.update(read=EgeriaError(code), name_taken=EgeriaError(code))
+    egeria.fail.update(read=EgeriaError(code), named=EgeriaError(code))
     answers = [api.get(f"{ROOT}/lists/list")] + [api.request(m, ROOT + p, json=b) for m, p, b in WRITES]
     for r in answers:
         assert r.status_code == status and r.json()["detail"].startswith("Couldn't ") and "platform.example" not in r.text
     assert egeria.sent == []
+
+
+# ── The allowed values of a property ──────────────────────────────────────────
+
+NAME = "Egeria:ValidMetadataValue:"
+
+
+def a_property(egeria, origin=OURS, kind="string", name="shade", tail=None):
+    egeria.add("prop", "ValidMetadataValue", origin, qualifiedName=tail or f"{NAME}:{name}-", identifier=name, scope="Ecosystem")
+    for n, (guid, value, for_type) in enumerate((("v1", "1", ""), ("v2", "2", "Paint")), 1):
+        egeria.add(guid, "ValidMetadataValue", OURS, qualifiedName=f"{NAME}{for_type}:{name}-({value})", identifier=name,
+                   displayName=value, preferredValue=value, dataType=kind, scope="Ecosystem")
+        egeria.links.append(["prop", guid, n, OURS])
+
+
+def test_a_property_is_read_by_its_name(api, egeria):
+    a_property(egeria)
+    got = api.get(f"{ROOT}/properties/shade").json()
+    assert got["property"] == "shade" and got["canAdd"] and got["canOrder"] and not got["list"]["canEdit"]
+    assert [(e["preferredValue"], e["forType"], e["canEdit"]) for e in got["entries"]] == [("1", "", True), ("2", "Paint", True)]
+    answer = api.get(f"{ROOT}/properties/nothing")
+    assert answer.status_code == 404 and "Egeria has no list of values for the property nothing." in answer.json()["detail"]
+
+
+def test_a_new_value_is_what_egeria_writes_itself_but_a_draft(api, egeria):
+    a_property(egeria)
+    answer = api.post(f"{ROOT}/lists/prop/entries", json={"preferredValue": "3", "displayName": "Three", "forType": "Paint"})
+    assert answer.status_code == 200 and [e["preferredValue"] for e in answer.json()["entries"]] == ["1", "2", "3"]
+    assert egeria.sent[0] == ("create", {
+        "class": "ValidMetadataValueProperties", "qualifiedName": f"{NAME}Paint:shade-(3)", "identifier": "shade", "usage": "Paint",
+        "category": "Valid Metadata Values", "dataType": "string", "scope": "Ecosystem", "contentStatus": "DRAFT", "ordinal": 3,
+        "preferredValue": "3", "displayName": "Three"})
+    assert egeria.sent[1][:2] == ("link", "prop")
+
+
+def test_the_same_value_may_be_there_for_another_type_only(api, egeria):
+    a_property(egeria)
+    add = lambda **body: api.post(f"{ROOT}/lists/prop/entries", json=body).status_code  # noqa: E731
+    assert add(preferredValue="1") == 409 and add(preferredValue="2", forType="Paint") == 409 and not egeria.sent
+    assert add(preferredValue="1", forType="Paint") == 200
+
+
+@pytest.mark.parametrize("body", [{"preferredValue": "x"}, {"preferredValue": "3", "forType": "a:b"}, {"preferredValue": "3", "scope": "s"}])
+def test_a_value_that_cant_be_one_is_refused(api, egeria, body):
+    a_property(egeria, kind="int")
+    assert api.post(f"{ROOT}/lists/prop/entries", json=body).status_code == 400 and not egeria.sent
+
+
+def test_values_arent_added_to_a_property_from_a_pack_or_to_the_key_of_a_map(api, egeria):
+    a_property(egeria, PACK)
+    got = api.get(f"{ROOT}/properties/shade").json()
+    assert not got["canAdd"] and not got["canOrder"] and got["entries"][0]["canEdit"]
+    assert api.post(f"{ROOT}/lists/prop/entries", json={"preferredValue": "3"}).status_code == 403
+    a_property(egeria, tail=f"{NAME}:additionalProperties--shade--")
+    assert api.post(f"{ROOT}/lists/prop/entries", json={"preferredValue": "3"}).status_code == 400 and not egeria.sent
+
+
+@pytest.mark.parametrize("fields, status", [({"description": "d"}, 200), ({"contentStatus": "DEPRECATED", "retiredReason": "r"}, 200),
+                                            ({"preferredValue": "9"}, 400), ({"scope": "s"}, 400), ({"usage": "Other"}, 400)])
+def test_a_saved_value_and_its_type_stay(api, egeria, fields, status):
+    a_property(egeria)
+    assert change(api, "v1", **fields).status_code == status and bool(egeria.sent) == (status == 200)
+
+
+def test_the_property_itself_isnt_changed(api, egeria):
+    a_property(egeria)
+    assert change(api, "prop", description="x").status_code == 400 and not egeria.sent
+
+
+def test_a_propertys_values_are_put_in_order(api, egeria):
+    a_property(egeria)
+    got = api.put(f"{ROOT}/lists/prop/order", json={"seen": ["v1", "v2"], "wanted": ["v2", "v1"]}).json()
+    assert [e["guid"] for e in got["entries"]] == ["v2", "v1"]
+
+
+def test_an_entry_of_a_list_has_no_type(api, egeria):
+    assert api.post(f"{ROOT}/lists/list/entries", json={"preferredValue": "d", "forType": "Paint"}).status_code == 400

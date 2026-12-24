@@ -135,6 +135,20 @@ def test_an_answer_for_a_list_no_longer_shown_is_dropped():
     assert "NEW" in words and "OLD" not in words
 
 
+def test_the_values_of_a_property_use_the_same_form_with_a_fixed_value():
+    start = START.replace("guid: 'l1',", "property: 'shade', onRead: function(l) { order = l.map(function(e) { return e.guid; }); },").replace("var W =", "var order, W =")
+    whole = {**a_list(entries=[entry("a", 1, forType="Paint"), entry("b", 2, forType="")]), "property": "shade"}
+    whole["list"]["canEdit"] = False
+    steps = """out = [asked[0][1], order, button(t, 'Edit list').length, text(t).join(' ')]; press('Edit');
+out.push(find(t, function(n) { return n.type === 'label'; }).map(function(l) { return l.kids[0]; }),
+  find(t, function(n) { return n.type === 'input' && n.props.type === 'text'; })[0].props.disabled); press('Cancel');
+press('Add value'); type('Value', 'c'); type('For type', 'Paint'); press('Add value'); await again(); out.push(sent(1));"""
+    path, order, edit_list, words, labels, fixed, sent = page([[200, whole], [200, whole]], steps, start)
+    assert path == "/api/valid-value-editor/properties/shade" and order == ["a", "b"] and edit_list == 0
+    assert "Paint" in words and "Every type" in words and "Scope" not in labels and "Value" in labels and fixed is True
+    assert sent == ["POST", "/api/valid-value-editor/lists/l1/entries", {"preferredValue": "c", "forType": "Paint"}]
+
+
 NEW_LIST = "CredContext.value = null;\nvar made = [], W = ReferenceDataNewList, P = { onCreated: function(g) { made.push(g); } };\n"
 
 

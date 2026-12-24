@@ -2,7 +2,8 @@
 SPDX-License-Identifier: Apache-2.0
 Copyright Contributors to the ODPi Egeria project.
 
-Editing reference data: lists (ReferenceDataSet) and their entries (ReferenceDataValue).
+Editing reference data: lists (ReferenceDataSet) and their entries (ReferenceDataValue), and in the same way the allowed
+values of a property (ValidMetadataValue). A property is itself a ValidMetadataValue, without a value, that the values are linked to.
 
 Everyone can read. Every change is made as the person signed in, never as the Portal's configured user, and only for a
 Portal administrator or somebody named in EGERIA_LIST_EDITORS (Egeria user ids, comma-separated; empty: administrators
@@ -12,8 +13,9 @@ a content pack is view only.
 GET  /api/valid-value-editor/lists/{guid}          → the list and its entries, in order
 POST /api/valid-value-editor/lists                 → a new list
 POST /api/valid-value-editor/lists/{guid}/entries  → a new entry, as a draft
+GET  /api/valid-value-editor/properties/{name}     → a property and its values, in order; the two routes below take its GUID
 PUT  /api/valid-value-editor/lists/{guid}/order    → the entries in a new order
-PUT  /api/valid-value-editor/elements/{guid}       → change a list or an entry
+PUT  /api/valid-value-editor/elements/{guid}       → change a list, an entry or a property's value
 
 There is no delete: an entry is retired (content status DEPRECATED) with a reason. A change sends only what the person
 changed and is merged by Egeria. It is refused (409) when the element has another version than the one the person opened.
@@ -21,6 +23,7 @@ The order is kept twice, on the link to the list and on the entry, because reade
 """
 
 import os
+import re
 from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException, Request
@@ -31,7 +34,8 @@ from egeria_auth import _token_expired, apply_token, check_client_platform, get_
 
 router = APIRouter(prefix="/api/valid-value-editor", tags=["valid-value-editor"])
 
-LIST_TYPE, ENTRY_TYPE = "ReferenceDataSet", "ReferenceDataValue"
+LIST_TYPE, ENTRY_TYPE, VALUE_TYPE = "ReferenceDataSet", "ReferenceDataValue", "ValidMetadataValue"
+VALUE_NAME = "Egeria:ValidMetadataValue:"   # then the type it is for (or nothing), ":", the property, "-(", the value and ")"
 STATUSES = ("DRAFT", "PROPOSED", "APPROVED", "ACTIVE", "DEPRECATED")
 RETIRED = "DEPRECATED"
 REASON = "retiredReason"            # the key in additionalProperties; the type has no property for it
@@ -63,9 +67,10 @@ class Egeria:
             raise HTTPException(status_code=404, detail="Egeria couldn't find it. It may have been deleted.")
         return found
 
-    def name_taken(self, qualified_name: str) -> bool:
+    def named(self, qualified_name: str) -> str:
+        """The GUID of the element with this unique name, or nothing."""
         found = self.expert.get_metadata_guid_by_unique_name(qualified_name, "qualifiedName")
-        return bool(found) and found != "No elements found"
+        return "" if not found or found == "No elements found" else found
 
     def create(self, properties: dict) -> str:
         guid = self.values.create_valid_value_definition(
@@ -145,6 +150,16 @@ def _ours(header: dict) -> bool:
     return (header.get("origin") or {}).get("originCategory") == "LOCAL_COHORT"
 
 
+def _is_property(element: dict) -> bool:
+    return _type(element) == VALUE_TYPE and not (element.get("properties") or {}).get("preferredValue")
+
+
+def _for_type(props: dict) -> str:
+    """The type a property's value is for, from its unique name; nothing when it is for every type."""
+    name = props.get("qualifiedName") or ""
+    return name[len(VALUE_NAME):].split(":", 1)[0] if name.startswith(VALUE_NAME) else ""
+
+
 def _source(header: dict) -> str:
     origin = header.get("origin") or {}
     if origin.get("originCategory") == "CONTENT_PACK":
@@ -168,7 +183,8 @@ def _element(element: dict, editor: bool) -> dict:
         **{name: props.get(name) or "" for name in ("qualifiedName", *TEXTS)},
         "isCaseSensitive": props.get("isCaseSensitive"), "contentStatus": status, "retired": status == RETIRED,
         "retiredReason": (_details(props).get(REASON) or "") if status == RETIRED else "",
-        "source": _source(header), "canEdit": editor and ours,
+        "source": _source(header), "canEdit": editor and ours and not _is_property(element),
+        "forType": _for_type(props) if _type(element) == VALUE_TYPE else "",
     }
 
 
@@ -191,20 +207,26 @@ def _entries(element: dict, editor: bool) -> list[dict]:
     return sorted((_member(link, editor) for link in element.get("validValueMembers") or []), key=_place)
 
 
+def _plain_property(props: dict) -> bool:
+    """Not the key of a map, such as additionalProperties: Egeria names those values in another way."""
+    return bool(props.get("identifier")) and props.get("qualifiedName") == f"{VALUE_NAME}:{props['identifier']}-"
+
+
 def _answer(element: dict, editor: bool) -> dict:
     whole = _element(element, editor)
     entries = [{k: v for k, v in e.items() if not k.startswith("_")} for e in _entries(element, editor)]
-    return {"list": whole, "entries": entries, "statuses": list(STATUSES),
-            "canAdd": whole["canEdit"] and whole["type"] == LIST_TYPE,
-            "canOrder": whole["canEdit"] and whole["type"] == LIST_TYPE and len(entries) > 1}
+    props, is_property = element.get("properties") or {}, _is_property(element)
+    ours = editor and _ours(_header(element)) and (whole["type"] == LIST_TYPE or is_property)
+    return {"list": whole, "entries": entries, "statuses": list(STATUSES), "property": (props.get("identifier") or "") if is_property else "",
+            "canAdd": ours and (not is_property or _plain_property(props)), "canOrder": ours and len(entries) > 1}
 
 
 def _our_list(store: Egeria, guid: str, what: str) -> dict:
     element = store.read(guid)
-    if _type(element) != LIST_TYPE:
-        raise _stop(400, what, "it isn't a reference data list.")
+    if _type(element) != LIST_TYPE and not _is_property(element):
+        raise _stop(400, what, "it isn't a reference data list or a property with values.")
     if not _ours(_header(element)):
-        raise _stop(403, what, "the list came from a content pack or another server, so it can only be viewed.")
+        raise _stop(403, what, f"the {'property' if _is_property(element) else 'list'} came from a content pack or another server, so it can only be viewed.")
     return element
 
 
@@ -216,6 +238,19 @@ def get_list(guid: str, request: Request):
         return _answer(store.read(guid), editor)
     except Exception as exc:
         raise signed_in._refuse(what, exc)
+
+
+@router.get("/properties/{name}", summary="A property and its allowed values, in order")
+def get_property(name: str, request: Request):
+    what = "Couldn't read the values"
+    store, editor = _open(what, request)
+    try:
+        guid = store.named(f"{VALUE_NAME}:{name}-")
+        if not guid:
+            raise _stop(404, what, f"Egeria has no list of values for the property {name}.")
+        return _answer(store.read(guid), editor)
+    except Exception as exc:
+        raise _tell(what, exc)
 
 
 @router.get("/access", summary="Whether this person may change reference data")
@@ -240,6 +275,7 @@ class NewEntry(_Body):
     displayName: str = ""
     description: str = ""
     scope: str = ""
+    forType: str = ""                               # only for a property's value
     isCaseSensitive: Optional[bool] = None
 
 
@@ -275,7 +311,7 @@ def create_list(body: NewList, request: Request):
         raise _stop(400, what, "give it a name.")
     qualified_name = f"{LIST_TYPE}::{name}"
     try:
-        if store.name_taken(qualified_name):
+        if store.named(qualified_name):
             raise _stop(409, what, f"there already is a list named {name}.")
         guid = store.create({"class": f"{LIST_TYPE}Properties", "qualifiedName": qualified_name,
                               **_given(displayName=name, description=body.description.strip())})
@@ -291,6 +327,26 @@ def _tell(what: str, exc: Exception) -> HTTPException:
     return signed_in._refuse(what, exc)
 
 
+def _new_value(whole: dict, value: str, for_type: str, scope: str, what: str) -> dict:
+    """What Egeria's own "set up a valid value" writes for a property's value. That call isn't used, as it replaces a value
+    that is there, and can't make a draft."""
+    props = whole.get("properties") or {}
+    if not _plain_property(props):
+        raise _stop(400, what, "values for the keys of a map can't be added here.")
+    if scope.strip():
+        raise _stop(400, what, "a property's value has no scope of its own.")
+    if for_type and not for_type.isidentifier():
+        raise _stop(400, what, f"{for_type} isn't the name of a type.")
+    others = [(m.get("relatedElement") or {}).get("properties") or {} for m in whole.get("validValueMembers") or []]
+    kinds = {o.get("dataType") for o in others} - {None, ""}
+    kind = kinds.pop() if len(kinds) == 1 else "string"
+    if kind == "int" and not re.fullmatch(r"-?\d+", value):
+        raise _stop(400, what, f"the values of {props['identifier']} are whole numbers.")
+    return {"class": f"{VALUE_TYPE}Properties", "qualifiedName": f"{VALUE_NAME}{for_type}:{props['identifier']}-({value})",
+            "identifier": props["identifier"], "category": "Valid Metadata Values", "dataType": kind,
+            **_given(usage=for_type, scope=props.get("scope"))}
+
+
 @router.post("/lists/{guid}/entries", summary="Add an entry, as a draft")
 def create_entry(guid: str, body: NewEntry, request: Request):
     what = "Couldn't add the entry"
@@ -301,18 +357,24 @@ def create_entry(guid: str, body: NewEntry, request: Request):
     try:
         whole = _our_list(store, guid, what)
         entries = _entries(whole, editor)
-        if any(e["preferredValue"] == value for e in entries):
-            raise _stop(409, what, f"the list already has the value {value}.")
-        list_name = (whole.get("properties") or {}).get("qualifiedName") or guid
-        qualified_name = f"{ENTRY_TYPE}::{list_name.removeprefix(LIST_TYPE + '::')}::{value}"
-        if store.name_taken(qualified_name):
+        for_type, is_property = body.forType.strip(), _is_property(whole)
+        if any(e["preferredValue"] == value and e["forType"] == for_type for e in entries):
+            raise _stop(409, what, f"the list already has the value {value}{' for ' + for_type if for_type else ''}.")
+        if is_property:
+            properties = _new_value(whole, value, for_type, body.scope, what)
+        elif for_type:
+            raise _stop(400, what, "an entry of a reference data list isn't for one type.")
+        else:
+            list_name = (whole.get("properties") or {}).get("qualifiedName") or guid
+            properties = {"class": f"{ENTRY_TYPE}Properties", **_given(scope=body.scope.strip()),
+                          "qualifiedName": f"{ENTRY_TYPE}::{list_name.removeprefix(LIST_TYPE + '::')}::{value}"}
+        qualified_name = properties["qualifiedName"]
+        if store.named(qualified_name):
             raise _stop(409, what, f"Egeria already has an entry with the unique name {qualified_name}.")
         ordinal = max((n for e in entries for n in (e["linkOrdinal"], e["ordinal"]) if n is not None), default=0) + 1
-        new = store.create({"class": f"{ENTRY_TYPE}Properties", "qualifiedName": qualified_name,
-                             "contentStatus": "DRAFT", "ordinal": ordinal,
-                             **_given(preferredValue=value, displayName=body.displayName.strip() or value,
-                                      description=body.description.strip(), scope=body.scope.strip(),
-                                      isCaseSensitive=body.isCaseSensitive)})
+        new = store.create({**properties, "contentStatus": "DRAFT", "ordinal": ordinal,
+                            **_given(preferredValue=value, displayName=body.displayName.strip() or value,
+                                     description=body.description.strip(), isCaseSensitive=body.isCaseSensitive)})
         try:
             store.link(guid, new, ordinal)
         except Exception:
@@ -341,6 +403,8 @@ def _changes(body: Change, props: dict, what: str, kind: str) -> dict:
             raise _stop(400, what, f"the {'name' if name == 'displayName' else 'value'} can't be empty.")
         if name == "preferredValue" and kind != ENTRY_TYPE:
             raise _stop(400, what, "the value can't be changed. Retire it and add another.")
+        if name in ("scope", "usage") and kind == VALUE_TYPE:
+            raise _stop(400, what, f"the {name} of a property's value is set by Egeria.")
         out[name] = new                                             # "" empties a text: a merge can't remove it
     if asked.get("isCaseSensitive") is not None and asked["isCaseSensitive"] != props.get("isCaseSensitive"):
         out["isCaseSensitive"] = asked["isCaseSensitive"]
@@ -378,8 +442,8 @@ def change_element(guid: str, body: Change, request: Request):
     try:
         element = store.read(guid)
         kind, header = _type(element), _header(element)
-        if kind not in (LIST_TYPE, ENTRY_TYPE):
-            raise _stop(400, what, "it isn't reference data.")
+        if kind not in (LIST_TYPE, ENTRY_TYPE, VALUE_TYPE) or _is_property(element):
+            raise _stop(400, what, "it isn't a reference data list, an entry or a value of a property.")
         if not _ours(header):
             raise _stop(403, what, "it came from a content pack or another server, so it can only be viewed.")
         now = _element(element, editor)

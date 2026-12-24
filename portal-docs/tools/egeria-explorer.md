@@ -309,6 +309,14 @@ Every change is saved in Egeria under your own name.
 | Change the order | Press **Change order**, move entries with the arrows and press **Save order** |
 | Stop using an entry | Press **Edit**, choose the status **Deprecated** and say why |
 
+**The allowed values of a property** are edited in the same way, under **Valid Values**: choose the property and leave the values unselected.
+There are three differences:
+
+- A saved value can't be changed. Deprecate it and add another.
+- A value can be for one Egeria type, such as Project, or for every type.
+- You can add and order values only for properties that were set up here, not for those from a content pack. Values that were made
+  here can always be changed.
+
 **Statuses** are Draft, Proposed, Approved, Active and Deprecated. "No status" means that none was ever given.
 
 **There is no delete.** A deprecated entry stays in the list with your reason, so that people can still see what older data means.
