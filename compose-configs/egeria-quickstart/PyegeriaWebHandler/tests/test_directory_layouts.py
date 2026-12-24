@@ -10,6 +10,7 @@ No platform is needed: the routes run against a fake pyegeria.
 """
 import asyncio
 import copy
+import gzip
 import json
 import shutil
 import subprocess
@@ -808,7 +809,7 @@ function egeriaFetch(url, creds) {
     assert state == {"loading": False, "data": {"state": "read"} if ok else None, "error": "" if ok else "Sign in"}
 
 
-def card_text(findings=None, layouts=None, place=None, **answer):
+def card_text(findings=None, layouts=None, place=None, open_checked=False, **answer):
     """The folder card's strings, in render order, with React and the fetch stubbed. `findings`: of a folder with one
     layout; or give `layouts`."""
     node = shutil.which("node")
@@ -830,6 +831,14 @@ function colResizeHandle() { return null; }
 """
     run = f"""
 _useDlJson = function() {{ return {{ loading: false, error: '', data: {json.dumps(data)} }}; }};
+if ({json.dumps(open_checked)}) {{
+  var drawn = _DlCheckedLayout;
+  _DlCheckedLayout = function(p) {{
+    var was = React.useState, first = true;
+    React.useState = function(v) {{ if (first) {{ first = false; v = {{ text: p.text, tree: dlCheckedTree(p.text) }}; }} return was(v); }};
+    try {{ return drawn(p); }} finally {{ React.useState = was; }}
+  }};
+}}
 var out = [];
 (function walk(n) {{
   if (typeof n === 'string') out.push(n);
@@ -1814,6 +1823,97 @@ def test_a_folder_that_only_looks_alike_is_not_folded():
                          _node("c", _node("x")), _node("d", _node("x"), _node("cache", kinds=("unchecked",)))]}
     rows = run_js(f"dlSpecTreeRows({json.dumps(tree)})")
     assert [r["name"] for r in rows] == ["a", "x", "y", "b", "x", "y", "c", "x", "d", "x", "cache"]
+
+
+# ── "Layout checked": the layout as Egeria recorded it with the result, as a tree ─────────────────────────────────────
+
+CHECKED_TEXTS = ["cae-sweep", "clinical-trials", "lakehouse-partitions"]
+
+
+def checked_text(name):
+    """`cae-sweep` and `clinical-trials` are as Egeria recorded them with a result. `lakehouse-partitions` is written by the rules of
+    Egeria's FolderLayoutSpecification.toTemplate from the profile's translation (the same way gives cae-sweep's recorded lines)."""
+    (path,) = FIX.glob(f"checked-{name}-*")
+    return (gzip.decompress(path.read_bytes()) if path.suffix == ".gz" else path.read_bytes()).decode()
+
+
+def run_checked(text, js):
+    """`js` over `text`, which goes in on stdin: a recorded layout can be longer than a command line may be."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    src = (MODULE / "static" / "directory-layouts-ui.js").read_text()
+    words = src.split("/* dl-words:begin */")[1].split("/* dl-words:end */")[0]
+    out = subprocess.run([node, "-e", words + "\nvar text = require('fs').readFileSync(0, 'utf8');\n"
+                          f"console.log(JSON.stringify({js}))"], input=text, capture_output=True, text=True, check=True)
+    return json.loads(out.stdout)
+
+
+@pytest.mark.parametrize("name", CHECKED_TEXTS)
+def test_every_line_of_a_recorded_layout_is_in_its_tree(name):
+    text = checked_text(name)
+    paths = run_checked(text, """(function walk(n, above) { return n.children.reduce(function(out, k) {
+        return out.concat([above + k.namePattern], walk(k, above + k.namePattern)); }, []); })(dlCheckedTree(text), '')""")
+    lines = [line for line in text.splitlines() if line]
+    assert len(paths) == len(lines) > 100
+    assert all(line == path or line.startswith(path + " [") for line, path in zip(lines, paths))
+
+
+@pytest.mark.parametrize("name", CHECKED_TEXTS)
+def test_a_recorded_layout_starts_closed(name):
+    rows = run_checked(checked_text(name), "dlSpecTreeRows(dlCheckedTree(text), {}, true)")
+    assert rows and all(r["depth"] == 0 and not (r["fold"] or {}).get("open") for r in rows)
+    folder = next(r for r in rows if r["fold"] and r["fold"]["kind"] == "folder")
+    opened = run_checked(checked_text(name), f"dlSpecTreeRows(dlCheckedTree(text), {json.dumps({folder['id']: True})}, true)")
+    assert {r["depth"] for r in opened} == {0, 1} and not any(r["fold"]["open"] for r in opened if r["fold"] and r["depth"])
+
+
+@pytest.mark.parametrize("line, names, words, role", [
+    (r"baseline/{file:[^/]*\.msh} [optional] [multiple]", ["baseline/", r"{file:[^/]*\.msh}"], "allowed, may be more than one", ""),
+    ("run_{y:[0-9]{4}}/", ["run_{y:[0-9]{4}}/"], "required", ""),
+    ("notes.txt [required] [role=input deck]", ["notes.txt"], "required", "input deck"),
+    ("{hidden:[^/]*} [unchecked]", ["{hidden:[^/]*}"], "unchecked", ""),
+    # Egeria applies it only to a folder where none of the names is there.
+    ("solve.log [multiple] [when absent system, attempt=*]", ["solve.log"],
+     "required if there is no system and no attempt=*, may be more than one", ""),
+    ("a.csv [for each sub, ses] [when present raw/x.json]", ["a.csv"], "required for each sub and ses if there is raw/x.json", ""),
+    ("a.csv [optional] [new flag]", ["a.csv"], "allowed [new flag]", ""),
+])
+def test_a_recorded_line_is_read_from_its_end(line, names, words, role):
+    got = run_js(f"dlCheckedLine({json.dumps(line)})")
+    assert (got["names"], got["words"], got["role"]) == (names, words, role)
+
+
+@pytest.mark.parametrize("bad", [
+    "run_{n:[0-9]+/", "run_}/a", "/etc/", "a//b", "a.txt [role=odd [x]]",
+    "elsewhere/b.txt",                # its folder has no line above it
+    "notes.txt/b.txt",                # inside a file
+])
+def test_a_line_that_cant_be_read_shows_the_whole_text(bad):
+    assert run_js(f"dlCheckedTree({json.dumps('run/ [optional]' + chr(10) + 'run/notes.txt' + chr(10))})") is not None
+    text = "run/ [optional]\nnotes.txt\n" + bad + "\nlast.txt\n"
+    assert run_js(f"dlCheckedTree({json.dumps(text)})") is None
+    shown = checked_card(text)
+    assert text in shown and any("can’t be shown as a tree" in s for s in shown) and "Show as text" not in shown
+
+
+def checked_card(text):
+    """What "Layout checked" shows once it is opened."""
+    latest = {"score": 100, "checkedCount": 1, "conformingCount": 1, "violationCount": 0, "violationsListed": True, "expression": text}
+    return card_text({"status": "checked", "latest": latest, "violations": [], "violationsKnown": True, "history": [],
+                      "resolved": [], "notes": []}, open_checked=True)
+
+
+def test_layout_checked_is_a_tree_with_its_text_one_click_away():
+    shown = checked_card("run_{n:[0-9]+}/ [optional] [multiple] [role=run]\nrun_{n:[0-9]+}/kpis.json\n")
+    at = shown.index("▾ Layout checked")
+    assert shown[at + 1:at + 5] == ["Show as text", "Name pattern", "Rule", "Role"]
+    assert "run_{n:[0-9]+}/" in shown and "allowed, may be more than one" in shown and "run" in shown
+    assert "kpis.json" not in shown and any("(1 row folded)" in s for s in shown)       # closed to start with
+
+
+def test_a_result_with_no_recorded_layout_shows_nothing_for_it():
+    assert not any("Layout checked" in s for s in checked_card(""))
 
 
 def test_a_translated_description_is_read_not_dumped():
