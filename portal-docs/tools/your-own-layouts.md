@@ -216,11 +216,13 @@ allowed_only:
 
 What an extension can't do:
 
-- **Add rules inside a folder that the other layout describes, and still be published.** Resource Explorer can check such a
-  layout, but publishing is refused. Write one layout instead.
+- **Add rules inside a folder that the other layout describes, and have Egeria check them.** Resource Explorer checks such
+  rules, but Egeria can't. With a `required` rule there, publishing is refused. An `allowed_only` rule there is left out of
+  what is published, and no message says so: Egeria would still report a file that your rule allows. If you want to publish,
+  write one layout instead.
 - **Repeat a folder pattern the other layout has.** Unless your copy is also listed in a `dirs`, its rules can't be checked
-  and you can't choose the layout. If you do list it, the layout can't be published. Use the other layout's own pattern id
-  in your rule instead.
+  and you can't choose the layout. If you do list it, the layout can't be published. For a check in Resource
+  Explorer only, use the other layout's own pattern id in your rule. To publish, write one layout.
 - **Name a file or folder that the other layout already names in the same place.** Publishing is refused, and the message
   names both rules. A wildcard isn't caught: if the other layout requires `sites.csv`, don't allow `*.csv` beside it.
 - **Reuse a rule's `id`, or switch off an inherited check.** `disable` works only on recognition rules (`rules` and
