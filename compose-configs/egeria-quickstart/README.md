@@ -341,7 +341,7 @@ latest hasn't changed the step is a cache hit; when it has, only that layer rebu
 recreated (e.g. by `--refresh-platform`), so use these flags instead:
 
 ```bash
-./quick-start-local --pyegeria-version 6.3.15   # pin a release; saved in .env.pyegeria, persists across re-runs
+./quick-start-local --pyegeria-version 6.3.19   # pin a release; saved in .env.pyegeria, persists across re-runs
 ./quick-start-local --pyegeria-version latest   # clear the pin, go back to tracking the latest
 ./quick-start-local --no-refresh-pyegeria       # skip the PyPI check and keep the images' current version
 ./quick-start-local --refresh-pyegeria          # force the pyegeria layer to rebuild even if the version is unchanged

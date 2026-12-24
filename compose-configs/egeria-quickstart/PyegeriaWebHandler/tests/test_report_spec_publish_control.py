@@ -272,10 +272,10 @@ def test_result_cache_drop():
 
 
 def test_router_is_registered_and_the_floor_is_6_3_9():
-    # The floor moved from 6.3.8 to 6.3.9 (Location Arena commands, Asset Maker re-runs).
+    # The floor of 6.3.9 or later: Location Arena commands and Asset Maker re-runs. It is 6.3.19 now (list_layouts).
     assert "from report_spec_publish_handler import router as report_spec_publish_router" in (ROOT / "pyegeria_handler.py").read_text()
-    assert (ROOT / "requirements.txt").read_text().splitlines()[6].startswith("pyegeria>=6.3.9")
-    assert "ARG PYEGERIA_VERSION=pyegeria>=6.3.9" in (ROOT / "Dockerfile-fast-api").read_text()
+    assert (ROOT / "requirements.txt").read_text().splitlines()[6].startswith("pyegeria>=6.3.19")
+    assert "ARG PYEGERIA_VERSION=pyegeria>=6.3.19" in (ROOT / "Dockerfile-fast-api").read_text()
 
 
 def test_the_handler_never_falls_back_to_a_password():

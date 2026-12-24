@@ -96,7 +96,7 @@ NO_CACHE=1 ./quick-start-local
 
 # pyegeria-web + jupyter install the latest pyegeria from PyPI on every run
 # (a cached no-op when it hasn't changed). To hold a specific release instead:
-./quick-start-local --pyegeria-version 6.3.15   # pin; persists across re-runs
+./quick-start-local --pyegeria-version 6.3.19   # pin; persists across re-runs
 ./quick-start-local --pyegeria-version latest   # clear the pin
 ./quick-start-local --no-refresh-pyegeria       # skip the check (e.g. offline)
 ```
