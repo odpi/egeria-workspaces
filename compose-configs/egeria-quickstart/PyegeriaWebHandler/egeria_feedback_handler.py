@@ -333,27 +333,41 @@ def _the_comment(client, comment_guid: str) -> dict:
 class CommentRequest(BaseModel):
     comment_type: str = "STANDARD_COMMENT"
     text: str
+    reply_to: Optional[str] = None       # the comment this one answers
 
 
 def _comments_list(client, guid: str, caller: Caller, admin: bool) -> list[dict]:
-    """The comments on an element, each with what this caller may do. Raises when they can't be read."""
-    out = []
-    for elem in _elements(client.get_attached_comments(guid, output_format="JSON")):
-        hdr = elem.get("elementHeader") or {}
-        versions = hdr.get("versions") or {}
-        props = elem.get("properties") or {}
+    """The comments on an element, newest first, each with what this caller may do and, under it, its replies, oldest first.
+    Raises when they can't be read."""
+    out = [_comment(elem, caller, admin) for elem in _elements(client.get_attached_comments(guid, output_format="JSON"))]
+    return sorted(out, key=lambda c: c["createTime"], reverse=True)
+
+
+def _comment(elem: dict, caller: Caller, admin: bool) -> dict:
+    versions = (elem.get("elementHeader") or {}).get("versions") or {}
+    props = elem.get("properties") or {}
+    return {
+        "guid":        (elem.get("elementHeader") or {}).get("guid", ""),
+        "commentType": props.get("commentType", "STANDARD_COMMENT"),
         # Egeria stores comment text as "description" in CommentProperties
-        text = props.get("description") or props.get("text") or ""
-        out.append({
-            "guid":        hdr.get("guid", ""),
-            "commentType": props.get("commentType", "STANDARD_COMMENT"),
-            "text":        text,
-            "createdBy":   _created_by(elem),
-            "canEdit":     _wrote(elem, caller),
-            "canDelete":   _wrote(elem, caller) or admin,
-            "createTime":  versions.get("createTime", ""),
-        })
-    return out
+        "text":        props.get("description") or props.get("text") or "",
+        "createdBy":   _created_by(elem),
+        "canEdit":     _wrote(elem, caller),
+        "canDelete":   _wrote(elem, caller) or admin,
+        "createTime":  versions.get("createTime", ""),
+        "replies":     _replies(elem, caller, admin),
+    }
+
+
+def _replies(elem: dict, caller: Caller, admin: bool) -> list[dict]:
+    """The comments on a comment, from the same read: Egeria nests them as related elements, a comment's under `comments`
+    and a reply's own under `nestedElements`."""
+    out = []
+    for related in (elem.get("comments") or []) + (elem.get("nestedElements") or []):
+        kind = ((related.get("relationshipHeader") or {}).get("type") or {}).get("typeName")
+        if kind == "AttachedComment" and related.get("relatedElement"):
+            out.append(_comment({**related["relatedElement"], "nestedElements": related.get("nestedElements")}, caller, admin))
+    return sorted(out, key=lambda c: c["createTime"])
 
 
 def _comments_answer(client, guid: str, caller: Caller, request: Request) -> dict:
@@ -387,11 +401,12 @@ def add_comment(guid: str, req: CommentRequest, request: Request):
         raise HTTPException(status_code=400, detail=f"Invalid comment_type: {req.comment_type!r}")
     client, caller = _open_to_change("Couldn't add the comment", request)
     try:
-        client.add_comment_to_element(
-            element_guid=guid,
-            comment=req.text.strip(),
-            comment_type=req.comment_type,
-        )
+        on, kind = guid, req.comment_type
+        if req.reply_to:                 # a reply to a question is an answer; any other reply is a comment
+            on = req.reply_to
+            asked = (_the_comment(client, on).get("properties") or {}).get("commentType")
+            kind = "ANSWER" if asked == "QUESTION" else "STANDARD_COMMENT"
+        client.add_comment_to_element(element_guid=on, comment=req.text.strip(), comment_type=kind)
     except Exception as exc:
         raise _refuse("Couldn't add the comment", exc)
     return _comments_after(client, guid, caller, request)

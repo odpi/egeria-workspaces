@@ -2063,6 +2063,10 @@ function EgeriaCommentsSection({ guid, creds: ownCreds, readOnly: askedReadOnly 
   var _edState = React.useState(null),               editing     = _edState[0],   setEditing     = _edState[1];
   var _esState = React.useState(false),              editSaving  = _esState[0],   setEditSaving  = _esState[1];
   var _eeState = React.useState(''),                 editErr     = _eeState[0],   setEditErr     = _eeState[1];
+  // replying: null | { guid, text }, the comment being answered. A reply that fails keeps what was typed.
+  var _rpState = React.useState(null),               replying    = _rpState[0],   setReplying    = _rpState[1];
+  var _rsState = React.useState(false),              replySaving = _rsState[0],   setReplySaving = _rsState[1];
+  var _rrState = React.useState(''),                 replyErr    = _rrState[0],   setReplyErr    = _rrState[1];
   // readErr: why the comments aren't shown. delErr: null | { guid, text }, a delete that was refused.
   var _reState = React.useState(''),                 readErr     = _reState[0],   setReadErr     = _reState[1];
   var _deState = React.useState(null),               delErr      = _deState[0],   setDelErr      = _deState[1];
@@ -2103,6 +2107,20 @@ function EgeriaCommentsSection({ guid, creds: ownCreds, readOnly: askedReadOnly 
       .finally(function() { setSubmitting(false); });
   }
 
+  function countAll(list) { return (list || []).reduce(function(n, c) { return n + 1 + countAll(c.replies); }, 0); }
+
+  function handleReply() {
+    if (!replying || !replying.text.trim() || replySaving) return;
+    setReplySaving(true); setReplyErr('');
+    _feedbackJson('/api/egeria-feedback/' + encodeURIComponent(guid) + '/comments', creds, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: replying.text.trim(), reply_to: replying.guid })
+    }, 'Couldn\u2019t add the reply')
+      .then(function(d) { show(d); setReplying(null); })
+      .catch(function(e) { setReplyErr(e.message); })
+      .finally(function() { setReplySaving(false); });
+  }
+
   function handleDelete(cguid) {
     setDelErr(null);
     _feedbackJson('/api/egeria-feedback/' + encodeURIComponent(guid) + '/comments/' + encodeURIComponent(cguid), creds, { method: 'DELETE' },
@@ -2130,7 +2148,9 @@ function EgeriaCommentsSection({ guid, creds: ownCreds, readOnly: askedReadOnly 
 
   var btnBase = { border: 'none', borderRadius: 4, fontSize: 11, fontWeight: 600, cursor: 'pointer', padding: '3px 10px' };
 
-  function renderComment(c) {
+  // `under`: this comment is a reply. Reply is offered on the comment itself, so a conversation stays under it.
+  function renderComment(c, under) {
+    var replies = c.replies || [], answers = c.commentType === 'QUESTION';
     var col = TYPE_COLOR[c.commentType] || 'var(--muted)';
     var isEditing = editing && editing.guid === c.guid;
 
@@ -2139,15 +2159,19 @@ function EgeriaCommentsSection({ guid, creds: ownCreds, readOnly: askedReadOnly 
         React.createElement('span', { style: { fontSize: 10, fontWeight: 700, color: col, textTransform: 'uppercase' } }, TYPE_LABEL[c.commentType] || c.commentType),
         React.createElement('span', { style: { color: 'var(--dim)', fontSize: 10 } }, c.createdBy || 'unknown'),
         c.createTime && React.createElement('span', { style: { color: 'var(--dim)', fontSize: 10 } }, '· ' + new Date(c.createTime).toLocaleDateString()),
+        !isEditing && !readOnly && under !== true && React.createElement('button', {
+          onClick: function() { setReplying({ guid: c.guid, text: '' }); setReplyErr(''); },
+          style: Object.assign({}, btnBase, { marginLeft: 'auto', background: 'var(--hover)', color: 'var(--muted)' })
+        }, answers ? 'Answer' : 'Reply'),
         !isEditing && !readOnly && c.canEdit && React.createElement('button', {
           onClick: function() { startEdit(c); },
           title: 'Edit your comment',
-          style: Object.assign({}, btnBase, { marginLeft: 'auto', background: 'var(--hover)', color: 'var(--muted)' })
+          style: Object.assign({}, btnBase, { marginLeft: under === true ? 'auto' : undefined, background: 'var(--hover)', color: 'var(--muted)' })
         }, 'Edit'),
         !isEditing && !readOnly && c.canDelete && React.createElement('button', {
           onClick: function() { handleDelete(c.guid); },
           title: c.canEdit ? 'Delete your comment' : 'Delete this comment (administrator)',
-          style: Object.assign({}, btnBase, { marginLeft: c.canEdit ? undefined : 'auto', background: 'rgba(248,113,113,.1)', color: '#f87171' })
+          style: Object.assign({}, btnBase, { marginLeft: c.canEdit || under !== true ? undefined : 'auto', background: 'rgba(248,113,113,.1)', color: '#f87171' })
         }, 'Delete')
       ),
       isEditing
@@ -2181,14 +2205,35 @@ function EgeriaCommentsSection({ guid, creds: ownCreds, readOnly: askedReadOnly 
             editErr && React.createElement('div', { style: { color: '#f87171', fontSize: 11, marginTop: 4 } }, editErr)
           )
         : React.createElement('div', { style: { color: 'var(--text)', lineHeight: 1.55, whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, c.text),
-      delErr && delErr.guid === c.guid ? _feedbackProblem(delErr.text) : null
+      delErr && delErr.guid === c.guid ? _feedbackProblem(delErr.text) : null,
+      replies.length > 0 && React.createElement('div', { style: { marginTop: 8, marginLeft: 8 } }, replies.map(function(r) { return renderComment(r, true); })),
+      replying && replying.guid === c.guid && !readOnly && React.createElement('div', { style: { marginTop: 8, marginLeft: 8 } },
+        React.createElement('textarea', {
+          value: replying.text, autoFocus: true, rows: 2,
+          onChange: function(e) { setReplying({ guid: c.guid, text: e.target.value }); },
+          onKeyDown: function(e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleReply(); },
+          placeholder: answers ? 'Write an answer… (Ctrl/Cmd+Enter to post)' : 'Write a reply… (Ctrl/Cmd+Enter to post)',
+          style: { width: '100%', background: 'var(--card)', border: '1px solid var(--accent)', borderRadius: 4, color: 'var(--text)', fontSize: 12, padding: '6px 8px', resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.5, outline: 'none', marginBottom: 4 }
+        }),
+        React.createElement('div', { style: { display: 'flex', gap: 6 } },
+          React.createElement('button', {
+            onClick: handleReply, disabled: replySaving || !replying.text.trim(),
+            style: Object.assign({}, btnBase, { background: 'var(--accent)', color: '#fff', padding: '4px 14px' })
+          }, replySaving ? '…' : (answers ? 'Post answer' : 'Post reply')),
+          React.createElement('button', {
+            onClick: function() { setReplying(null); setReplyErr(''); },
+            style: Object.assign({}, btnBase, { background: 'var(--hover)', color: 'var(--muted)', padding: '4px 14px' })
+          }, 'Cancel')
+        ),
+        _feedbackProblem(replyErr)
+      )
     );
   }
 
   return React.createElement('div', { style: { marginTop: 28, borderTop: '1px solid var(--border)', paddingTop: 16 } },
     React.createElement('div', { style: { fontSize: 11, fontWeight: 700, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 } },
       'Comments',
-      !loading && !readErr && React.createElement('span', { style: { background: 'rgba(96,165,250,.12)', color: 'var(--accent)', borderRadius: 8, padding: '0 6px', fontSize: 10, fontWeight: 600 } }, comments.length),
+      !loading && !readErr && React.createElement('span', { style: { background: 'rgba(96,165,250,.12)', color: 'var(--accent)', borderRadius: 8, padding: '0 6px', fontSize: 10, fontWeight: 600 } }, countAll(comments)),
       React.createElement(CurrentNotAsOfNote, null)
     ),
     loading
@@ -2196,7 +2241,7 @@ function EgeriaCommentsSection({ guid, creds: ownCreds, readOnly: askedReadOnly 
       : readErr ? React.createElement('div', { 'data-comments-unread': '', style: { marginBottom: 12 } }, _feedbackProblem(readErr))
       : comments.length === 0
         ? React.createElement('div', { style: { fontSize: 12, color: 'var(--dim)', marginBottom: 12, fontStyle: 'italic' } }, 'No comments yet.')
-        : React.createElement('div', { style: { marginBottom: 12 } }, comments.map(renderComment)),
+        : React.createElement('div', { style: { marginBottom: 12 } }, comments.map(function(c) { return renderComment(c); })),
     (askedReadOnly || canWrite === false) && React.createElement('div', { style: { fontSize: 12, color: 'var(--dim)', fontStyle: 'italic' } }, 'Sign in to comment.'),
     !readOnly && React.createElement('div', { style: { marginBottom: 6 } },
       React.createElement('select', {
@@ -2250,7 +2295,7 @@ var _SESSION_ID = (function() {
 // the button should stay wherever the user last put it regardless of which
 // page they're on — moving it once should mean it's out of the way
 // everywhere, not just on the page they moved it on).
-var _FEEDBACK_POS_KEY = 'egeria-feedback-btn-pos';
+var _FEEDBACK_POS_KEY = 'egeria-feedback-ctn-pos';
 function _loadFeedbackPos() {
   try {
     var raw = localStorage.getItem(_FEEDBACK_POS_KEY);

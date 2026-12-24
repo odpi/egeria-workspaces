@@ -57,7 +57,9 @@ class Fake:
     def remove_like_from_element(self, guid): self._do("unlike")
     def add_rating_to_element(self, guid, is_public, body): self._do("rate")
     def remove_rating_from_element(self, guid): self._do("unrate")
-    def add_comment_to_element(self, element_guid, comment, comment_type): self._do("add")
+    def add_comment_to_element(self, element_guid, comment, comment_type):
+        self._do("add")
+        self.added = (element_guid, comment, comment_type)
     def update_comment(self, comment_guid, body): self._do("update")
     def remove_comment_from_element(self, comment_guid): self._do("remove")
 
@@ -439,3 +441,68 @@ await _feedbackJson('/api/x', {}, { method: 'POST', headers: { 'Content-Type': '
 await _feedbackJson('/api/x', {}, undefined, 'no'); out = sent;"""
     assert widget([[200, {}], [200, {}]], steps) == [
         ["POST", {"X-Portal-Page": "1", "Content-Type": "application/json"}], ["GET", {}]]
+
+
+# ── Replies ───────────────────────────────────────────────────────────────────
+
+def related(element, kind="AttachedComment", nested=None):
+    return {"relationshipHeader": {"type": {"typeName": kind}}, "relatedElement": element, **({"nestedElements": nested} if nested else {})}
+
+
+def at(element, when):
+    element["elementHeader"]["versions"]["createTime"] = when
+    return element
+
+
+def test_replies_are_under_the_comment_they_answer_oldest_first(egeria, api):
+    note = related(comment("n1", "erin", "a note"))
+    question = {**at(comment("q", "peter", "why?", "QUESTION"), "2026-12-24T09:00:00Z"), "comments": [
+        related(at(comment("a2", "peter", "second", "ANSWER"), "2026-12-24T12:00:00Z")),
+        related(at(comment("a1", "erin", "first", "ANSWER"), "2026-12-24T11:00:00Z"), nested=[note]),
+        related(comment("t", "erin"), kind="AttachedTag")]}
+    egeria.comments = [question, at(comment("c9", "erin"), "2026-12-24T13:00:00Z")]
+    got = api.get(COMMENTS).json()["comments"]
+    assert [c["guid"] for c in got] == ["c9", "q"], "the newest comment first"
+    assert [(r["guid"], r["canEdit"], [n["guid"] for n in r["replies"]]) for r in got[1]["replies"]] == [("a1", True, ["n1"]), ("a2", False, [])]
+    assert egeria.calls == ["comments"], "one read"
+
+
+@pytest.mark.parametrize("asked, kind", [("QUESTION", "ANSWER"), ("STANDARD_COMMENT", "STANDARD_COMMENT"), ("SUGGESTION", "STANDARD_COMMENT")])
+def test_a_reply_goes_on_the_comment_and_a_reply_to_a_question_is_an_answer(egeria, api, asked, kind):
+    egeria.comments = [comment("c2", "peter", kind=asked)]
+    r = api.post(COMMENTS, json={"text": " because ", "reply_to": "c2"})
+    assert r.status_code == 200 and egeria.added == ("c2", "because", kind) and egeria.acting_as == "erin"
+
+
+def test_a_reply_to_a_comment_that_is_gone_says_so_and_adds_nothing(egeria, api):
+    r = api.post(COMMENTS, json={"text": "x", "reply_to": "gone"})
+    assert r.status_code == 404 and r.json()["detail"].startswith("Couldn't add the comment: ") and "add" not in egeria.calls
+
+
+THREAD = [shown("q", "peter", "why?", commentType="QUESTION", canEdit=False, canDelete=False,
+                replies=[shown("a1", "erin", "because", commentType="ANSWER", canEdit=True, canDelete=True, replies=[])])]
+
+
+def test_the_page_shows_replies_and_offers_answer_on_a_question_only():
+    out = widget([[200, {"comments": THREAD, "error": "", "canWrite": True}]], DRAW.replace("PROPS", SIGNED) +
+                 "out = [text(t), button(t, 'Answer').length, button(t, 'Reply').length, button(t, 'Edit').length];")
+    words, *counts = out
+    assert words.index("why?") < words.index("because") and "2" in words and counts == [1, 0, 1]
+
+
+def test_a_reply_is_sent_and_one_that_fails_keeps_what_was_typed():
+    steps = DRAW.replace("PROPS", SIGNED) + """
+button(t, 'Answer')[0].props.onClick(); t = draw(W, P);
+find(t, function(n) { return n.type === 'textarea'; })[0].props.onChange({ target: { value: 'my answer' } }); t = draw(W, P);
+button(t, 'Post answer')[0].props.onClick(); await later(); t = draw(W, P);
+out = [asked[1], text(t), find(t, function(n) { return n.type === 'textarea'; })[0].props.value];
+button(t, 'Post answer')[0].props.onClick(); await later(); out.push(button(draw(W, P), 'Post answer').length);"""
+    ok = [200, {"comments": THREAD, "error": "", "canWrite": True}]
+    sent, words, typed, open_after = widget([ok, [401, {"detail": "Couldn't add the comment: sign in again."}], ok], steps)
+    assert sent[0] == "POST" and json.loads(sent[2]) == {"text": "my answer", "reply_to": "q"}
+    assert "Couldn't add the comment: sign in again." in words and typed == "my answer" and open_after == 0
+
+
+def test_signed_out_there_is_no_reply_button():
+    out = widget([[200, {"comments": THREAD, "error": "", "canWrite": False}]], DRAW.replace("PROPS", SIGNED) + "out = [button(t, 'Answer').length];")
+    assert out == [0]
