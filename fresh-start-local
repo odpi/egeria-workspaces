@@ -29,7 +29,7 @@ Options:
   --refresh-platform  Force rebuild of freshstart-egeria-main so Docker pulls the latest base image.
   --pyegeria-version VERSION
                       Pin pyegeria-web and jupyter to a specific pyegeria
-                      release (e.g. 6.3.15). Persists in
+                      release (e.g. 6.3.19). Persists in
                       compose-configs/egeria-freshstart/.env.pyegeria, so plain re-runs
                       stay pinned; pass `latest` to clear the pin. Without a
                       pin, every run installs the latest release from PyPI

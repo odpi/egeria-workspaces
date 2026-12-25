@@ -23,7 +23,7 @@ Options:
                       the latest base image.
   --pyegeria-version VERSION
                       Pin pyegeria-web, jupyter and my-profile to a specific pyegeria
-                      release (e.g. 6.3.15). Persists in
+                      release (e.g. 6.3.19). Persists in
                       compose-configs/egeria-quickstart/.env.pyegeria, so plain re-runs
                       stay pinned; pass `latest` to clear the pin. Without a
                       pin, every run installs the latest release from PyPI

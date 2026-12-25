@@ -68,7 +68,7 @@ the platform image. It never changes to another Egeria release. `./fresh-start-m
 Every run installs the latest pyegeria release from PyPI into freshstart-pyegeria-web and jupyter (the version is the cache key for that image layer, so an unchanged release costs nothing). An upgrade done *inside* a running container is lost whenever the container is recreated, so use these flags instead:
 
 ```bash
-./fresh-start-local --pyegeria-version 6.3.15   # pin a release; saved in .env.pyegeria, persists across re-runs
+./fresh-start-local --pyegeria-version 6.3.19   # pin a release; saved in .env.pyegeria, persists across re-runs
 ./fresh-start-local --pyegeria-version latest   # clear the pin, go back to tracking the latest
 ./fresh-start-local --no-refresh-pyegeria       # skip the PyPI check and keep the images' current version
 ./fresh-start-local --refresh-pyegeria          # force the pyegeria layer to rebuild even if the version is unchanged

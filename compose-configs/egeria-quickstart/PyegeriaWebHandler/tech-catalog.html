@@ -591,7 +591,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
 <script>window.EGERIA_FOR_LINEAGE = true; window.EGERIA_FOR_LINEAGE_VISIBLE = false;  /* shown per-section by App */</script>
 <script src="/static/egeria-shared-ui.js?v=2026-12-24-value-status"></script>
 <script src="/static/catalog-back.js?v=2026-12-10"></script>
-<script src="/static/directory-layouts-ui.js?v=2026-12-24b"></script>
+<script src="/static/directory-layouts-ui.js?v=2026-12-24c"></script>
 <script src="/static/file-state.js?v=2026-12-10"></script>
 <script src="/static/data-scope-editor.js?v=2026-11-17b"></script>
 <script>
@@ -5207,8 +5207,8 @@ function App() {
   var _srvMgd    = useState(false), srvManaged = _srvMgd[0],    setSrvManaged = _srvMgd[1];
   var _demoMode  = useState(false), demoMode   = _demoMode[0],  setDemoMode   = _demoMode[1];
   var _ready     = useState(false), ready      = _ready[0],     setReady      = _ready[1];
-  // ?kind=runs#analytics-models (an old Explorer link, or a favourite) opens the Model runs tab.
-  var _navTarget = useState(function() { return catalogInitialNavTarget(window.location.search, window.location.hash); }), navTarget  = _navTarget[0], setNavTarget  = _navTarget[1];
+  // ?kind=runs#analytics-models (an old Explorer link, or a favourite) opens the Model runs tab; ?view=layouts#data-assets the layouts.
+  var _navTarget = useState(function() { return catalogInitialNavTarget(window.location.search, window.location.hash) || dlLayoutsNavTarget(window.location.search, window.location.hash); }), navTarget  = _navTarget[0], setNavTarget  = _navTarget[1];
   // Set when a ?guid= deep-link resolves to a type The Catalog doesn't own
   // (e.g. a Valid Value or Actor reached via search) — shows an honest
   // "not part of The Catalog" panel instead of silently defaulting into the
