@@ -31,13 +31,14 @@ One may already fit. There are three places to look:
 | **The Catalog**: **Data Assets**, **Directory Layouts**, **Layouts** | The layouts that come with pyegeria, and those that somebody has published to your Egeria. Each says whether it checks folders and which versions are published. Your own are listed once they are published |
 | **[Layout standards and formats](https://github.com/odpi/egeria-python/blob/main/docs/layout-standards-and-formats.md)**, on the web | The layouts that come with pyegeria, with a description of each. It doesn't list your own |
 
-Most of the layouts that come with pyegeria only *recognise* a folder: they say what it is. Four of them also *check* it: they
+Most of the layouts that come with pyegeria only *recognise* a folder: they say what it is. Five of them also *check* it: they
 say what is missing, misnamed or shouldn't be there.
 
 | Layout | For |
 |---|---|
 | `bids-dataset` | Brain imaging data kept in the BIDS standard: a folder for each subject and session |
 | `cae-sweep` | Many runs of one engineering simulation (OpenFOAM or CalculiX), with a folder for each design tried |
+| `ectd-submission` | The top-level folders and files of an eCTD drug submission. Checks names only |
 | `fea-sweep` | Many runs of one finite-element study (CalculiX and Gmsh), with a folder for each case |
 | `lakehouse-partitions` | Data tables split into folders such as `year=2026`, and Delta Lake or Apache Iceberg tables |
 
@@ -334,8 +335,8 @@ You may also see:
 
 - **Not checked: this layout doesn't start at this folder.** The layout may fit a folder further down. If so, Resource
   Explorer says which.
-- **recognised only.** The layout has no checks, so there is no score. Of the layouts that ship with pyegeria, four have
-  checks and can be published: BIDS datasets, CAE sweeps, FEA sweeps and lakehouse partitions.
+- **recognised only.** The layout has no checks, so there is no score. Of the layouts that ship with pyegeria, five have
+  checks and can be published: BIDS datasets, CAE sweeps, eCTD drug submissions, FEA sweeps and lakehouse partitions.
 
 ## Extend a layout
 
@@ -463,6 +464,9 @@ each folder's latest result. A check that Resource Explorer made is marked **Res
 - **Publish some layouts again after upgrading to pyegeria 6.3.17.** This applies to the BIDS and lakehouse layouts, to a layout
   of yours that extends one of them, and to one that uses the same token name at more than one folder level. See
   [what to do](https://github.com/odpi/egeria-python/blob/main/docs/release-notes/6.3.17.md#do-this-after-you-upgrade).
+- **Publish again after upgrading to pyegeria 6.3.19** if your layout requires a folder that has a pattern under
+  `path_grammar` but isn't in any `allowed_only` list. Earlier versions published that folder as a file, so Egeria reported
+  it as missing.
 - **S3 folders.** An S3 folder that was added to Egeria before 6.4 keeps its old entry, so lineage from another tool may add a
   second entry for the same folder.
 - **The file format may still change.** Keep `schema_version: 1` in your files, so that a later version can tell which form
