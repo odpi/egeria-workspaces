@@ -33,10 +33,14 @@ def test_canary_names_last_value_the_document_sets():
     doc = gen.render()
     rows = re.findall(r"^\| (\S+) \| (\S+) \|", doc, re.M)
     rows = [r for r in rows if r[0] != "Preferred"]
-    assert MANIFEST["canary"] == {"type": gen.CANARY_TYPE, "name": gen.canary_name()}
-    assert rows[-1][1] == MANIFEST["canary"]["name"]  # displayName Egeria stores
-    # unique across the document so no other value of ours can satisfy the canary
-    assert [r[1] for r in rows].count(MANIFEST["canary"]["name"]) == 1
+    assert MANIFEST["canary"] == {"type": gen.CANARY_TYPE, "property": "qualifiedName", "name": gen.canary_name()}
+    assert gen.canary_name() == f"Egeria:ValidMetadataValue::layoutStyle-({rows[-1][0]})"   # the last value, by its unique name
+
+
+def test_every_command_adds_only_what_is_missing():
+    commands = gen.render().split("## Setup Valid Metadata Value\n")[1:]
+    assert commands and all("### Only Add Missing\ntrue\n" in c for c in commands)
+    assert MANIFEST["needsOption"] == {"command": "Setup Valid Metadata Value", "option": "Only Add Missing"}
 
 
 def test_manifest_flags():

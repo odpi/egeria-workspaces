@@ -37,7 +37,7 @@ The full set of element-category browsers — most support search, filtering, cr
 | Tab | What it shows |
 |---|---|
 | **Glossary** | Same as above |
-| **Reference Data** | Valid value sets and definitions — the allowed values for property fields in your Egeria environment |
+| **Reference Data** | Valid value sets and definitions — the allowed values for property fields in your Egeria environment. Some people can [edit the lists](#editing-reference-data-lists) |
 | **Data Design** | Data Specs, Data Structures, Data Fields, and Data Grains, cross-referenced with glossary terms — a field's assigned glossary term(s) and data class(es) are called out distinctly (🧠 / 🏷️) rather than buried among other relationships |
 | **Collections** | Same as above |
 | **Solution Architect** | Solution blueprints and component hierarchies — actor assignments, wiring relationships, concrete implementations — plus a **Patterns** tab for the design-pattern library (general/specialized, consumed/consuming, and related pattern relationships, grouped by category) |
@@ -293,6 +293,40 @@ Report that still names the old spec should be repointed: update its Report Spec
 - [Local Dashboards](local-dashboards.md): how a placement shows a refusal.
 
 ---
+
+## Editing reference data lists
+
+A reference data list holds the values people may choose from, such as country codes. Everyone can view the lists under
+**Reference Data**. Administrators can also change them, and so can the people named in the Portal's `EGERIA_LIST_EDITORS` setting.
+Every change is saved in Egeria under your own name.
+
+| To | Do this |
+|---|---|
+| Make a list | Press **New list** on the left, give it a name and press **Create list** |
+| Add an entry | Open the list and press **Add entry**. Only the value is needed. It is added at the end, as a draft; in a list that was never put in order, by name |
+| Change an entry | Press **Edit** beside it |
+| Change the name, description or status of the list | Press **Edit list** |
+| Change the order | Press **Change order**, move entries with the arrows and press **Save order** |
+| Stop using an entry | Press **Edit**, choose the status **Deprecated** and say why |
+
+**The allowed values of a property** are edited in the same way, under **Valid Values**: choose the property and leave the values unselected.
+There are three differences:
+
+- A saved value can't be changed. Deprecate it and add another.
+- A value can be for one Egeria type, such as Project, or for every type.
+- A property from a content pack can get new values. The pack's own values stay view only, and the order can't be changed.
+
+**Statuses** are Draft, Proposed, Approved, Active and Deprecated. "No status" means that none was ever given.
+
+**There is no delete.** A deprecated entry stays in the list with your reason, so that people can still see what older data means.
+Egeria still accepts a deprecated value.
+
+**Lists that came from a content pack** can only be viewed. The page names the pack.
+
+**If somebody else changed the entry after you opened it,** your change isn't saved. Press **Cancel** to see theirs, then try again.
+
+**To let other people edit,** an operator sets `EGERIA_LIST_EDITORS` in the stack's `.env` file to their Egeria user IDs, separated by
+commas, and starts the Portal container again. It is empty by default, and gives no other administrator rights.
 
 ## Detail panel features
 

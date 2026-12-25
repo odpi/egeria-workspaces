@@ -149,7 +149,8 @@ admin bootstrap account. Full reference:
 No SQLite/Postgres user store — Egeria itself is the user store, via its SecurityOfficer API.
 Initial login is `bootstrap` / `secret` (forces a password change on first use); the portal
 admin creates further accounts through the Admin panel. `EGERIA_ADMIN_USERS` (comma-separated
-Egeria user IDs) controls who gets portal admin access. Full reference:
+Egeria user IDs) controls who gets portal admin access. `EGERIA_LIST_EDITORS` (the same form, empty by default)
+names people who may also edit reference data lists in the Portal, without any other admin rights. Full reference:
 [`compose-configs/egeria-freshstart/README.md`](../compose-configs/egeria-freshstart/README.md#portal-and-authentication).
 
 ---

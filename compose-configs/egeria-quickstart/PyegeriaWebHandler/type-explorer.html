@@ -615,7 +615,8 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
   <!-- Bump ?v= whenever egeria-shared-ui.js changes — see tech-catalog.html for why. -->
   <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
   <script>window.EGERIA_FOR_LINEAGE = true; window.EGERIA_FOR_LINEAGE_VISIBLE = false;  /* shown per-section by App */</script>
-  <script src="/static/egeria-shared-ui.js?v=2026-12-24-links-replies"></script>
+  <script src="/static/egeria-shared-ui.js?v=2026-12-24-value-status"></script>
+  <script src="/static/reference-data-editor.js?v=2026-12-24b"></script>
   <script src="/static/chart-render-guard.js?v=2026-12-02a"></script>
   <script src="/static/egeria-not-measured.js?v=2026-11-11a"></script>
   <script src="/static/egeria-table.js?v=2026-11-12a"></script>
@@ -4638,7 +4639,7 @@ function GlossaryView({ navGuid, onNavigateToDataDesign, onNavigateToElement }) 
 
 // ── Reference Data Explorer ───────────────────────────────────────────────────
 
-function ReferenceDataDetail({ item, onNavigateToElement }) {
+function ReferenceDataDetail({ item, onNavigateToElement, onChanged }) {
   var _rdPersonaId = React.useContext(PersonaContext);
   if (!item) return null;
 
@@ -4656,6 +4657,7 @@ function ReferenceDataDetail({ item, onNavigateToElement }) {
     ),
     React.createElement("code", { style: { fontSize: 11, color: 'var(--dim)', display: 'block', marginBottom: 16 } }, item.guid),
     item.description && React.createElement("div", { style: { fontSize: 13, marginBottom: 16 } }, renderMd(item.description)),
+    item.typeName === 'ReferenceDataSet' && React.createElement(ReferenceDataListEditor, { guid: item.guid, onChanged: onChanged }),
     React.createElement(MermaidSection, { guid: item.guid }),
     React.createElement("div", { style: { marginBottom: 8 } },
       React.createElement(GenericPropertiesTable, {
@@ -4673,10 +4675,17 @@ function ReferenceDataDetail({ item, onNavigateToElement }) {
 function RefDataTreeNode({ item, byGuid, depth, selected, onSelect, expanded, toggleExpanded, search, selection }) {
   const q = search.trim().toLowerCase();
   const children = useMemo(function() {
+    // The number on the link to this list, then the entry's own; without either, last.
+    function placeIn(it) {
+      const link = (it.parentSets || []).find(function(ps) { return ps.guid === item.guid; });
+      return link && link.ordinal != null ? link.ordinal : it.ordinal != null ? it.ordinal : Infinity;
+    }
     return Object.values(byGuid).filter(function(it) {
       return (it.parentSets || []).some(function(ps) { return ps.guid === item.guid; });
     }).sort(function(a, b) {
       if (a.isSet !== b.isSet) return a.isSet ? -1 : 1;
+      const na = placeIn(a), nb = placeIn(b);
+      if (na !== nb) return na < nb ? -1 : 1;
       return (a.displayName || '').toLowerCase().localeCompare((b.displayName || '').toLowerCase());
     });
   }, [byGuid, item.guid]);
@@ -4763,6 +4772,14 @@ function ReferenceDataView({ navGuid, onNavigateToElement }) {
       .catch(function(err) { setError(err.message); setLoadState('error'); });
   }, [attempt, inclTempl]);
 
+  // After a change: the tree is read again without losing the place. `open`: a list to select.
+  function reread(open) {
+    egeriaFetch('/api/reference-data?page_size=500' + (inclTempl ? '&include_templates=true' : ''), creds)
+      .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(data) { setItems(data.definitions || []); if (open) setSelected(open); })
+      .catch(function(err) { setError(err.message); setLoadState('error'); });
+  }
+
   const byGuid = useMemo(function() {
     const m = {};
     items.forEach(function(it) { m[it.guid] = it; });
@@ -4838,7 +4855,8 @@ function ReferenceDataView({ navGuid, onNavigateToElement }) {
         React.createElement("label", { style: { display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--dim)', cursor: 'pointer', userSelect: 'none' } },
           React.createElement("input", { type: "checkbox", checked: inclTempl, onChange: function(e) { setInclTempl(e.target.checked); }, style: { cursor: 'pointer', accentColor: 'var(--accent)' } }),
           "Include templates"
-        )
+        ),
+        React.createElement(ReferenceDataNewList, { onCreated: reread })
       ),
       React.createElement("div", { className: "tree-scroll" },
         rootNodes.map(function(root) {
@@ -4860,7 +4878,7 @@ function ReferenceDataView({ navGuid, onNavigateToElement }) {
     React.createElement(ResizeDivider, { onMouseDown: onDivDown }),
     React.createElement("div", { className: "main" },
       selectedItem
-        ? React.createElement(ReferenceDataDetail, { item: selectedItem, onNavigateToElement: onNavigateToElement })
+        ? React.createElement(ReferenceDataDetail, { item: selectedItem, onNavigateToElement: onNavigateToElement, onChanged: function() { reread(); } })
         : React.createElement("div", { className: "center" },
             React.createElement("span", { style: { color: 'var(--muted)' } }, items.length === 0 ? "No valid value definitions found" : "Select an item to view details")
           )
@@ -7374,7 +7392,7 @@ function ValidValueRow({ val, selected, onClick }) {
     onClick: onClick,
     style: { padding: '8px 12px', borderBottom: '1px solid var(--border)', cursor: 'pointer' }
   },
-    React.createElement("div", { style: { fontWeight: 600, fontSize: 13 } }, val.displayName || val.preferredValue || '?'),
+    React.createElement("div", { style: { fontWeight: 600, fontSize: 13 } }, val.displayName || val.preferredValue || '?', validValueMark(val)),
     val.description && React.createElement("div", { style: { fontSize: 11, color: 'var(--dim)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, val.description)
   );
 }
@@ -7554,6 +7572,7 @@ function ValidMetadataValuesTab({ navProp, navGuid, onNavigateToElement }) {
     setLoadState('loading');
     setError('');
     setValues([]);
+    setOrder([]);
     setSelectedGuid(null);  // clear stale detail selection from a prior property's values
     egeriaFetch('/api/valid-values/lookup?property_name=' + encodeURIComponent(p), creds)
       .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
@@ -7595,7 +7614,24 @@ function ValidMetadataValuesTab({ navProp, navGuid, onNavigateToElement }) {
     );
   }, [values, filterText]);
 
-  const groupedValues = useMemo(() => groupValuesByName(filteredValues), [filteredValues]);
+  // The order of the links to the property, once the editor has read it; until then, the values' own numbers (lookup).
+  const [order, setOrder] = useState([]);
+  const groupedValues = useMemo(() => {
+    const place = v => { const at = order.indexOf(v.guid); return at === -1 ? Infinity : at; };
+    const sorted = filteredValues.slice().sort((a, b) => place(a) === place(b) ? 0 : place(a) - place(b));
+    return groupValuesByName(sorted);
+  }, [filteredValues, order]);
+
+  // After a change: the values are read again without losing the place.
+  function reread() {
+    const prop = submittedProp;
+    egeriaFetch('/api/valid-values/lookup?property_name=' + encodeURIComponent(prop), creds)
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(data => { if (shownProp.current === prop) setValues(data.values || []); })
+      .catch(err => { if (shownProp.current === prop) { setError(err.message); setLoadState('error'); } });
+  }
+  const shownProp = React.useRef(submittedProp);
+  shownProp.current = submittedProp;
 
   return React.createElement("div", { className: "body" },
     // Column 1: property selector
@@ -7664,7 +7700,13 @@ function ValidMetadataValuesTab({ navProp, navGuid, onNavigateToElement }) {
     React.createElement(ResizeDivider, { onMouseDown: onMidDivDown }),
     // Column 3: full detail (relationships, classifications) for the selected value
     React.createElement("div", { className: "main" },
-      React.createElement(ValidValueDetailPane, { guid: selectedGuid, creds: creds, onNavigateToElement: onNavigateToElement })
+      selectedGuid && submittedProp && React.createElement("button", { type: "button", className: "btn-sm", style: { margin: '10px 0 0 24px' }, onClick: () => setSelectedGuid(null) },
+        "← All values of " + submittedProp),
+      !selectedGuid && submittedProp
+      ? React.createElement("div", { style: { padding: '20px 24px', overflowY: 'auto', height: '100%' } },
+          React.createElement("div", { style: { fontSize: 18, fontWeight: 700, marginBottom: 12 } }, submittedProp),
+          React.createElement(ReferenceDataListEditor, { property: submittedProp, onChanged: reread, onRead: entries => setOrder(entries.map(e => e.guid)) }))
+      : React.createElement(ValidValueDetailPane, { guid: selectedGuid, creds: creds, onNavigateToElement: onNavigateToElement })
     )
   );
 }
@@ -14626,7 +14668,7 @@ function GovernanceView({ navTypeName, navGuid, onNavigateToElement }) {
           .filter(function(v) { return v.preferredValue != null && v.preferredValue !== ''; })
           .map(function(v) {
             var pv = String(v.preferredValue);
-            var label = v.displayName || v.description || pv;
+            var label = (v.displayName || v.description || pv) + validValueMark(v);
             return { value: pv, label: 'Domain ' + pv + ' — ' + label };
           })
           .sort(function(a, b) { return Number(a.value) - Number(b.value); });
