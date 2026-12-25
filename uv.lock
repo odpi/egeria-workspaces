@@ -177,7 +177,7 @@ wheels = [
 
 [[package]]
 name = "altair"
-version = "6.3.0"
+version = "6.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jinja2" },
@@ -186,9 +186,9 @@ dependencies = [
     { name = "packaging" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e8/de/9731304fae332b5783fdc3ed18531dfaf4a3cc62a66aaaa74c047355b70f/altair-6.3.0.tar.gz", hash = "sha256:fa632121aca6d0fcb198a3d8a9f7d937fa5b7518ec947951cfffb44e736d97c8", size = 766362, upload-time = "2026-09-15T06:38:03.623Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ec/57/661dd944c56de6e081bf9887e690ba10db1a7349f3b288b5d4534d18fbac/altair-6.4.0.tar.gz", hash = "sha256:629a90e78fcac23dcbefb154ce9c98343b1906be59d7542e77b2c84b5dfceb36", size = 768973, upload-time = "2026-12-07T13:56:29.202Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ca/b9/10a8bb13a0462e0bc4e02c0b7b8237dc24ab590f5bb4be94bec5e8f1d532/altair-6.3.0-py3-none-any.whl", hash = "sha256:7defb6ca730676dfc99a299768e2769f51585fcb3dc960ea71aacc368929d65e", size = 797192, upload-time = "2026-09-15T06:38:01.791Z" },
+    { url = "https://files.pythonhosted.org/packages/41/88/8c22b0b1cf6a7eb099a97745d0cc2f0b46f336b12bba277ef57a81db44f6/altair-6.4.0-py3-none-any.whl", hash = "sha256:4a20a683b40e6c4ff4b23642552773bf453cb8229e21468853d906749e5e19f2", size = 799040, upload-time = "2026-12-07T13:56:27.624Z" },
 ]
 
 [[package]]
@@ -1177,7 +1177,7 @@ requires-dist = [
     { name = "nest-asyncio" },
     { name = "pandas", specifier = ">=2.2.3,<3" },
     { name = "pydantic" },
-    { name = "pyegeria", specifier = ">=6.3.15" },
+    { name = "pyegeria", specifier = ">=6.3.19" },
     { name = "pyjwt", specifier = ">=2.15.1" },
     { name = "pyspark", specifier = "==3.5.8" },
     { name = "python-multipart" },
@@ -3637,7 +3637,7 @@ sdist = { url = "https://files.pythonhosted.org/packages/a8/82/c339bf9513689755c
 
 [[package]]
 name = "pyegeria"
-version = "6.3.15"
+version = "6.3.19"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "altair" },
@@ -3649,6 +3649,7 @@ dependencies = [
     { name = "jsonschema" },
     { name = "jupyter" },
     { name = "jupyter-notebook-parser" },
+    { name = "jupyter-server" },
     { name = "loguru" },
     { name = "markers" },
     { name = "mcp" },
@@ -3675,9 +3676,9 @@ dependencies = [
     { name = "validators" },
     { name = "wcwidth" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/85/46/ebdbf56525aa738c6bba584ec68c78c8d740fb64f589b871e3ba98f5dc12/pyegeria-6.3.15.tar.gz", hash = "sha256:38735653e41e3790f3f9ae595bc769aaf1996eff973cc2674d93c8da54db339b", size = 3940331, upload-time = "2026-12-18T22:29:22.139Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/eb/b2/a517bc4a34ba77745908b3aabf9008a778100aa27abe941100cd0968eba2/pyegeria-6.3.19.tar.gz", hash = "sha256:6039d60584d477b28b162456e992cb8b1c98596763daefe097abb010844121d8", size = 4008084, upload-time = "2026-12-25T03:05:59.735Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e5/d7/8994b47af6763bdc92817f6cfcc4f93c141617f67dde5b3024c5c40084a3/pyegeria-6.3.15-py3-none-any.whl", hash = "sha256:3f68cc98116af11ebe95277659cafae58a26c2f61c11e688acb429dcdc456fd2", size = 4099831, upload-time = "2026-12-18T22:29:19.627Z" },
+    { url = "https://files.pythonhosted.org/packages/13/81/d0abb1ca81a21b05c30c5b93f3d3d0cb15c48de50ea453efd73d052fb3d1/pyegeria-6.3.19-py3-none-any.whl", hash = "sha256:9208b584e85ed8312a842a32c8920077136a4dcd84bf9751263a9bbf133d0093", size = 4140514, upload-time = "2026-12-25T03:05:57.427Z" },
 ]
 
 [[package]]
