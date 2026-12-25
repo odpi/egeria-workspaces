@@ -8,7 +8,7 @@ This release helps you see how your data is laid out, and makes the Portal stead
 * **You can run it on Kubernetes or OpenShift**, with Helm charts.
 * **Updates reach you.** The start scripts now rebuild what changed on every run, so a new checkout is what you get.
 
-This release goes with **Egeria 6.4** and needs **pyegeria 6.3.15 or later**. For the changes to the Egeria platform
+This release goes with **Egeria 6.4** and needs **pyegeria 6.3.19 or later**. For the changes to the Egeria platform
 itself, see the [Egeria release notes](https://egeria-project.org/release-notes/latest/). Please read the
 [upgrade notes](#upgrade-notes) before you upgrade.
 

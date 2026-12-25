@@ -14,7 +14,7 @@ little, and check it. An administrator helps once, to tell Resource Explorer whe
 your organisation's catalog. If you send it a layout (that is, *publish* the layout), it can check your folders itself, with
 its *folder survey*. Both use layouts through *pyegeria*, a library that comes with some layouts of its own.
 
-You need pyegeria 6.3.18 or later, and Egeria 6.4 to publish a layout. It works for folders on a file system, a mount or a
+You need pyegeria 6.3.19 or later, and Egeria 6.4 to publish a layout. It works for folders on a file system, a mount or a
 copy, and in an S3 object store. Databases have no folder layout, and code repositories, archives and open data portals can't
 yet be checked from their listings.
 
@@ -393,9 +393,8 @@ Choose `river-watch-lab` alone if you want both layouts: it includes the rules o
 What an extension can't do:
 
 - **Add rules inside a folder that the other layout describes, and have Egeria check them.** Resource Explorer checks such
-  rules, but Egeria can't. With a `required` rule there, publishing is refused. An `allowed_only` rule there is left out of
-  what is published, and no message says so: Egeria would still report a file that your rule allows. If you want to publish,
-  write one layout instead.
+  rules, but Egeria can't. Publishing a layout with a `required` or `allowed_only` rule there is refused, and the message
+  names the rule and the folder. If you want to publish, write one layout instead.
 - **Repeat a folder pattern the other layout has.** Unless your copy is also listed in a `dirs`, its rules can't be checked
   and you can't choose the layout. If you do list it, the layout can't be published. For a check in Resource
   Explorer only, use the other layout's own pattern id in your rule. To publish, write one layout.
