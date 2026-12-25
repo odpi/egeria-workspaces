@@ -591,7 +591,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
 <script>window.EGERIA_FOR_LINEAGE = true; window.EGERIA_FOR_LINEAGE_VISIBLE = false;  /* shown per-section by App */</script>
 <script src="/static/egeria-shared-ui.js?v=2026-12-24-links-replies"></script>
 <script src="/static/catalog-back.js?v=2026-12-10"></script>
-<script src="/static/directory-layouts-ui.js?v=2026-12-24b"></script>
+<script src="/static/directory-layouts-ui.js?v=2026-12-24c"></script>
 <script src="/static/file-state.js?v=2026-12-10"></script>
 <script>
 'use strict';
@@ -3989,7 +3989,8 @@ function App() {
   var _srvMgd    = useState(false), srvManaged = _srvMgd[0],    setSrvManaged = _srvMgd[1];
   var _demoMode  = useState(false), demoMode   = _demoMode[0],  setDemoMode   = _demoMode[1];
   var _ready     = useState(false), ready      = _ready[0],     setReady      = _ready[1];
-  var _navTarget = useState(null), navTarget  = _navTarget[0], setNavTarget  = _navTarget[1];
+  // ?view=layouts#data-assets opens the list of layouts.
+  var _navTarget = useState(function() { return dlLayoutsNavTarget(window.location.search, window.location.hash); }), navTarget  = _navTarget[0], setNavTarget  = _navTarget[1];
 
   // Deep-link: resolve ?guid= to the correct section+tab once creds are ready
   var _deepLinkGuid = useRef((function() {
