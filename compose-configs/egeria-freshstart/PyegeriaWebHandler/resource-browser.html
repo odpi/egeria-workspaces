@@ -1794,6 +1794,13 @@ function ListsTile({ creds }) {
             : el('div', { className: 'rb-absent' }, 'No Resource Explorer list has been published to Egeria yet.'))));
 }
 
+// Why one resource was not added, or '' when it was. A refused resource is not an HTTP error: the
+// answer is a 207, a success status, whose failed map names it and says why.
+function notAddedText(d, guid) {
+  var why = ((d && d.failed) || {})[guid];
+  return why ? 'Not added: ' + why : '';
+}
+
 // Add the current resource to one of my lists, or to a new one.
 function AddToList({ guid, creds }) {
   var d = useLists(creds);
@@ -1806,8 +1813,10 @@ function AddToList({ guid, creds }) {
   var inLists = d.memberOf[guid] || [];
   function add(listGuid) {
     setBusy(listGuid); setErr('');
+    var refused = '';
     return sendJson(API + '/lists/' + encodeURIComponent(listGuid) + '/members', creds, 'POST', { guids: [guid], rationale: why.trim() || null })
-      .then(function() { return refreshLists(creds); }).catch(function(x) { setErr(x.message); }).finally(function() { setBusy(''); });
+      .then(function(d) { refused = notAddedText(d, guid); setErr(refused); return refreshLists(creds); })
+      .catch(function(x) { setErr(refused || x.message); }).finally(function() { setBusy(''); });
   }
   function remove(listGuid) {
     setBusy(listGuid); setErr('');
