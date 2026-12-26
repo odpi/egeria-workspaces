@@ -175,6 +175,22 @@ jobs:
         (cd compose-configs/egeria-quickstart/PyegeriaWebHandler && pytest tests/test_first_demo_admin.py)
         (cd compose-configs/egeria-freshstart/PyegeriaWebHandler && pytest tests/test_first_demo_admin.py)
 
+    - name: Editing reference data lists and valid values, the routes in both stacks and the editor page
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_valid_value_editor.py
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_valid_value_editor.py
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_reference_data_editor_page.py
+
+    - name: Menus show the status of a valid value, and the report spec valid values add only what is missing
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_valid_value_status.py
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_bootstrap_needs_option.py
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/test_report_spec_valid_values.py
+
+    - name: Egeria 6.4 cards in the Explorer and The Catalog
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_e64_cards_js.py
+
     - name: Run Quickstart Handler tests
       run: |
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_fastapi_handler_health.py compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_mcp_server_basic.py
