@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the ODPi Egeria project.
-"""＋ Add to working set, on a resource's own page, says when Egeria refuses (resource-browser.html, under node).
+"""＋ Add to list, on a resource's own page, says when Egeria refuses (resource-browser.html, under node).
 
 A refusal of the one resource comes back as a 207, which the browser counts as a success. The page used to ignore it, so
 the box stayed unticked and nothing was said. The real AddToList runs here, with stand-ins for the page's helpers.
@@ -19,7 +19,8 @@ _REFUSED = "Not added: You don't have permission to do this."
 _HELPERS = r"""
 var API = '/api/resource-browser', slots = [], at = 0, sent = [], refreshed = 0;
 function useState(v) { var i = at++; if (!(i in slots)) slots[i] = v; return [slots[i], function(x) { slots[i] = x; }]; }
-function useLists() { return { canWrite: true, mine: [{ guid: 'L1', displayName: 'Mine' }], memberOf: {} }; }
+var lists = { canWrite: true, mine: [{ guid: 'L1', displayName: 'Mine' }], memberOf: {} };
+function useLists() { return lists; }
 function el(tag, props) { return { tag: tag, props: props || {}, kids: Array.prototype.slice.call(arguments, 2) }; }
 function refreshLists() { refreshed += 1; return REFRESH(); }
 function sendJson(url, creds, method, body) { sent.push([method, url, body]); return ANSWER(url); }
@@ -69,8 +70,9 @@ def test_a_refusal_is_said_for_a_new_working_set_too():
     assert got["said"] == _REFUSED
 
 
-def test_a_refusal_is_not_replaced_by_a_failed_refresh():
-    assert _run(_REFUSAL, refresh="function() { return Promise.reject(new Error('offline')); }")["said"] == _REFUSED
+def test_a_refusal_stays_when_the_lists_cannot_be_read_again():
+    # refreshLists never rejects: a failed read gives a record with `error`, and the control isn't drawn.
+    assert _run(_REFUSAL, refresh="function() { lists = { error: 'offline', mine: [], memberOf: {} }; return Promise.resolve(lists); }")["said"] == _REFUSED
 
 
 @pytest.mark.parametrize("failed", ["undefined", "null", "{}", "{ other: 'no' }"])

@@ -19,7 +19,8 @@ _REFUSED = "Not added: You don't have permission to do this."
 _HELPERS = r"""
 var API = '/api/resource-browser', slots = [], at = 0, sent = [], refreshed = 0;
 function useState(v) { var i = at++; if (!(i in slots)) slots[i] = v; return [slots[i], function(x) { slots[i] = x; }]; }
-function useLists() { return { canWrite: true, mine: [{ guid: 'L1', displayName: 'Mine' }], memberOf: {} }; }
+var lists = { canWrite: true, mine: [{ guid: 'L1', displayName: 'Mine' }], memberOf: {} };
+function useLists() { return lists; }
 function el(tag, props) { return { tag: tag, props: props || {}, kids: Array.prototype.slice.call(arguments, 2) }; }
 function refreshLists() { refreshed += 1; return REFRESH(); }
 function sendJson(url, creds, method, body) { sent.push([method, url, body]); return ANSWER(url); }
@@ -69,8 +70,9 @@ def test_a_refusal_is_said_for_a_new_working_set_too():
     assert got["said"] == _REFUSED
 
 
-def test_a_refusal_is_not_replaced_by_a_failed_refresh():
-    assert _run(_REFUSAL, refresh="function() { return Promise.reject(new Error('offline')); }")["said"] == _REFUSED
+def test_a_refusal_stays_when_the_lists_cannot_be_read_again():
+    # refreshLists never rejects: a failed read gives a record with `error`, and the control isn't drawn.
+    assert _run(_REFUSAL, refresh="function() { lists = { error: 'offline', mine: [], memberOf: {} }; return Promise.resolve(lists); }")["said"] == _REFUSED
 
 
 @pytest.mark.parametrize("failed", ["undefined", "null", "{}", "{ other: 'no' }"])
