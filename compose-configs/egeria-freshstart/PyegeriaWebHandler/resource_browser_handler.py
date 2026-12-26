@@ -65,7 +65,7 @@ from pydantic import BaseModel
 
 from egeria_auth import async_apply_token, lineage_key as _lineage_key, token_user as _token_user
 from result_cache import request_identity
-from egeria_error_mapping import raise_egeria_http_error
+from egeria_error_mapping import describe_bulk_item_error, raise_egeria_http_error
 
 router = APIRouter(tags=["resource-browser"])
 
@@ -2302,7 +2302,7 @@ async def add_members(guid: str, body: MembersBody):
         try:
             await cm._async_add_to_collection(guid, g, body=_membership_body((body.rationale or "").strip() or None))
         except Exception as exc:
-            failed[g] = str(exc)[:200]
+            failed[g] = describe_bulk_item_error(exc)       # words only; the exception is logged
             logger.warning(f"resource-browser: add {g} to list {guid} failed: {exc}")
     out = await get_list(guid)
     if failed:
@@ -2370,7 +2370,7 @@ async def copy_list(guid: str, body: CopyBody):
         try:
             await cm._async_add_to_collection(target, g, body=_membership_body(m["rationale"] or None, m["confidence"]))
         except Exception as exc:
-            failed[g] = str(exc)[:200]
+            failed[g] = describe_bulk_item_error(exc)       # words only; the exception is logged
             logger.warning(f"resource-browser: copy {g} into list {target} failed: {exc}")
     out = await get_list(target)
     data = json.loads(out.body)

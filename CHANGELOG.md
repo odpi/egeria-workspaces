@@ -76,6 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The READMEs describe what the start scripts do now**: which images are built, which are downloaded, how the Egeria build is chosen, and where the secrets come from.
 
 ### Fixed
+- **Adding a resource to a working set says when Egeria refuses** (**＋ Add to working set** in quickstart, **＋ Add to list** in freshstart). On a resource's own page in the Resource Locator, a refused add left the box unticked and said nothing. It now says "Not added" and why. Freshstart gives the reason in plain words, for a copy too.
 - **The start script keeps files it didn't put there**, quickstart. `quick-start-local` and `quick-start-multi-host` no longer remove other files from Egeria's secrets folder.
 - **Freshstart shows glossary terms on columns, and where a term is used.** The read asked for more than Egeria allows in one page, so it was refused and both looked empty. A failed read is now said.
 - **A new demo gets its first admin account.** The Portal didn't act on `ADMIN_BOOTSTRAP_EMAIL` and
