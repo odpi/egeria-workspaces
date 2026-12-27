@@ -191,6 +191,11 @@ jobs:
       run: |
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_e64_cards_js.py
 
+    - name: The Overview counts a server survey that could not open every database as completed (both stacks)
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_overview_survey_outcome.py
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_overview_survey_outcome.py
+
     - name: Run Quickstart Handler tests
       run: |
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_fastapi_handler_health.py compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_mcp_server_basic.py
