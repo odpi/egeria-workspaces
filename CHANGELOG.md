@@ -79,6 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **The Resource Locator says in plain words when Egeria refuses a change**, quickstart and freshstart: a description, or a proposed or withdrawn meaning. Egeria's own message is under **Details**.
 - **The Overview counts a server survey that couldn't open every database as completed**, quickstart and freshstart, and says how many there were. It used to count it as "unknown outcome", so its results were left out.
+- **Proposing a glossary term as a meaning works again in the Resource Locator**, quickstart and freshstart, for resources and for columns. The page sent a property that Egeria doesn't accept on that link, so Egeria refused every proposal.
 - **Adding a resource to a working set says when Egeria refuses** (**＋ Add to working set** in quickstart, **＋ Add to list** in freshstart). On a resource's own page in the Resource Locator, a refused add left the box unticked and said nothing. It now says "Not added" and why. Freshstart gives the reason in plain words, for a copy too.
 - **The start script keeps files it didn't put there**, quickstart. `quick-start-local` and `quick-start-multi-host` no longer remove other files from Egeria's secrets folder.
 - **Freshstart shows glossary terms on columns, and where a term is used.** The read asked for more than Egeria allows in one page, so it was refused and both looked empty. A failed read is now said.

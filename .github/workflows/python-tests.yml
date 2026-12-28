@@ -191,6 +191,10 @@ jobs:
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_bootstrap_needs_option.py
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/test_report_spec_valid_values.py
 
+    - name: Test the Resource Locator's page helpers
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_resource_browser.py
+
     - name: Egeria 6.4 cards in the Explorer and The Catalog
       run: |
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_e64_cards_js.py
