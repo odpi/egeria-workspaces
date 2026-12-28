@@ -115,6 +115,10 @@ jobs:
         pytest tests/test_catalog_back.py
         pytest tests/test_static_stamps.py
 
+    - name: Links from The Catalog to the Resource Locator, and plain words when Egeria refuses a change
+      run: |
+        pytest tests/test_locator_links_and_refusals.py
+
     - name: File-state badges (ContentRelevance) in The Catalog, on real element fixtures
       run: |
         pytest tests/test_file_state.py

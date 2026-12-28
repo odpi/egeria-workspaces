@@ -129,7 +129,7 @@ var React = { Fragment: 'f', createElement: function(t, p) { var kids = [].slice
   return typeof t === 'function' && !t.stub ? flat(t(p || {})) : flat(kids); }, useState: function(v) { return [OPEN && v === false ? true : v, function() {}]; },
   useContext: function() { return null; }, useMemo: function(f) { return f(); } };
 var ElementViewContext = null, stub = function() { return null; }; stub.stub = true;
-var FoldTriangle = stub, ElementViewButton = stub, ListControls = stub, useListControls = function() { return { query: QUERY }; },
+var FoldTriangle = stub, ElementViewButton = stub, LocatorLink = stub, ListControls = stub, useListControls = function() { return { query: QUERY }; },
   makeResizableCols = function() { return {}; }, resizableColgroup = stub, thSortable = stub,
   listMatches = function(q, v) { return !q || JSON.stringify(v).toLowerCase().indexOf(q.toLowerCase()) >= 0; };
 """
