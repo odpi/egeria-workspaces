@@ -727,11 +727,6 @@ EOF
   if [[ "$DEMO_MODE_FLAG" -eq 1 ]]; then
     COMPOSE_FILES+=(-f egeria-quickstart-demo.yaml)
   fi
-  # --lan / --demo on a host with IPv6: publish the browser-facing ports on
-  # IPv6 as well (see egeria_resolve_bind_ip6 in detect-engine.sh).
-  if [[ -n "${EGERIA_BIND_IP6:-}" ]]; then
-    COMPOSE_FILES+=(-f egeria-quickstart-ipv6.yaml)
-  fi
   # CERT_DIR pointing at the well-known Let's Encrypt output path (set above,
   # first run or subsequent) means this demo is using Let's Encrypt — keep
   # port 80 + the ACME webroot mounted every run, not just the first one,
