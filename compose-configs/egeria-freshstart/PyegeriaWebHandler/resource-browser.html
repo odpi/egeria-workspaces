@@ -113,8 +113,8 @@
     .rb-picks { margin-top: 6px; max-height: 220px; overflow-y: auto; }
     .rb-private { border-left: 3px solid var(--dim); padding-left: 8px; }
     .rb-part { display: flex; align-items: baseline; gap: 0; }
-    .rb-detail { font-size: 11px; color: var(--dim); text-decoration: none; white-space: nowrap; }
-    .rb-detail:hover { color: var(--accent); text-decoration: underline; }
+    .rb-detail { font-size: 11px; color: var(--accent); text-decoration: underline; white-space: nowrap; }
+    .rb-detail:hover { text-decoration: none; }
     .rb-list .t { color: var(--dim); font-family: ui-monospace, monospace; font-size: 10px; margin-left: 6px; }
 
     .rb-nav { display: flex; gap: 4px; align-items: center; padding: 8px 24px; border-bottom: 1px solid var(--border);
@@ -491,7 +491,7 @@ function fmtDate(iso) {
 function getJson(url, creds, opts) {
   return egeriaFetch(url, creds, opts).then(function(r) {
     return r.json().catch(function() { return {}; }).then(function(d) {
-      if (!r.ok) throw new Error((d && d.detail) || ('HTTP ' + r.status));
+      if (!r.ok) throw Object.assign(new Error((d && d.detail) || ('HTTP ' + r.status)), { status: r.status });
       return d;
     });
   });
@@ -559,19 +559,37 @@ function nextAction(res) {
     }, why: res.owner ? 'Ask the owner (' + res.owner + ') or other users in the comments.' : 'Ask in the comments.' };
 }
 
+// ── When Egeria refuses a change ────────────────────────────────────────────
+
+// "You don't have permission to <doing>." when Egeria refused this person's request, else ''.
+function refusedWords(e, doing) {
+  return e && (e.status === 403 || /OPEN-METADATA-SECURITY-403/.test(e.message || ''))
+    ? 'You don\u2019t have permission to ' + doing + '.' : '';
+}
+
+// Why a change failed: a refusal in plain words, with Egeria's own text under Details; any other error as it is.
+function ChangeError({ error, doing, style }) {
+  if (!error) return null;
+  var said = refusedWords(error, doing);
+  return el('div', { className: 'rb-err', style: style }, said || error.message,
+    said && error.message && el('details', { style: { marginTop: 2 } },
+      el('summary', { style: { cursor: 'pointer' } }, 'Details'),
+      el('div', { style: { overflowWrap: 'anywhere' } }, error.message)));
+}
+
 // ── Description (editable in place) ─────────────────────────────────────────
 
-function EditableText({ value, canWrite, placeholder, onSave, multiline }) {
+function EditableText({ value, canWrite, placeholder, onSave, multiline, what }) {
   var _e = useState(false), editing = _e[0], setEditing = _e[1];
   var _d = useState(value || ''), draft = _d[0], setDraft = _d[1];
   var _s = useState(false), saving = _s[0], setSaving = _s[1];
-  var _r = useState(''), err = _r[0], setErr = _r[1];
+  var _r = useState(null), err = _r[0], setErr = _r[1];
   useEffect(function() { setDraft(value || ''); }, [value]);
 
   function save() {
-    setSaving(true); setErr('');
+    setSaving(true); setErr(null);
     onSave(draft).then(function() { setEditing(false); })
-      .catch(function(e) { setErr(e.message); })
+      .catch(setErr)
       .finally(function() { setSaving(false); });
   }
   if (!editing) {
@@ -586,8 +604,8 @@ function EditableText({ value, canWrite, placeholder, onSave, multiline }) {
       onKeyDown: function(e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save(); if (e.key === 'Escape') setEditing(false); } }),
     el('div', { className: 'rb-row', style: { marginTop: 6 } },
       el('button', { className: 'rb-btn', disabled: saving, onClick: save }, saving ? 'Saving…' : 'Save'),
-      el('button', { className: 'rb-btn ghost', onClick: function() { setEditing(false); setDraft(value || ''); setErr(''); } }, 'Cancel'),
-      err && el('span', { className: 'rb-err' }, err)));
+      el('button', { className: 'rb-btn ghost', onClick: function() { setEditing(false); setDraft(value || ''); setErr(null); } }, 'Cancel')),
+    el(ChangeError, { error: err, doing: 'change ' + (what || 'this text'), style: { marginTop: 6 } }));
 }
 
 // ── Notes (NoteLog) beside the official description ─────────────────────────
@@ -708,16 +726,16 @@ var COLUMNS_FILTER_MIN = 10;
 function ColumnsCard({ res, stats, creds, onColumnSaved, meanings }) {
   var cols = res.columns || [];
   var _p = useState(null), picking = _p[0], setPicking = _p[1];
-  var _me = useState(''), mErr = _me[0], setMErr = _me[1];
+  var _me = useState(null), mErr = _me[0], setMErr = _me[1];
   // Filter box (over COLUMNS_FILTER_MIN columns) + sortable Name/Type/Description
   // headers; with no sort chosen the catalogue order is kept.
   var lc = useListControls(null, res.guid);
   var _cs = useState({ col: null, dir: 'asc' }), colSort = _cs[0], setColSort = _cs[1];
   var md = meanings && meanings.data;
   var colTerms = (md && md.columns) || {};
-  function runMeaning(p) {
-    setMErr('');
-    p.then(function() { setPicking(null); meanings.reload(); }).catch(function(e) { setMErr(e.message); });
+  function runMeaning(p, doing) {
+    setMErr(null);
+    p.then(function() { setPicking(null); meanings.reload(); }).catch(function(e) { setMErr({ error: e, doing: doing }); });
   }
   var statsByName = (stats && stats.columns) || {};
   var measured = stats && stats.state === 'measured';
@@ -761,14 +779,14 @@ function ColumnsCard({ res, stats, creds, onColumnSaved, meanings }) {
                 el('td', null,
                   !md ? el('span', { className: 'rb-absent' }, '…')
                   : el(MeaningChips, { terms: colTerms[c.guid] || [], me: md.me,
-                      onWithdraw: res.canWrite && function(t) { runMeaning(withdrawMeaning(c.guid, t, creds)); } }),
+                      onWithdraw: res.canWrite && function(t) { runMeaning(withdrawMeaning(c.guid, t, creds), 'withdraw this meaning'); } }),
                   res.canWrite && md && (picking === c.guid
                     ? el(TermPicker, { creds: creds, placeholder: 'Meaning of ' + c.name + '…', onCancel: function() { setPicking(null); },
-                        onPick: function(t) { runMeaning(assignMeaning(c.guid, t, creds)); } })
+                        onPick: function(t) { runMeaning(assignMeaning(c.guid, t, creds), 'propose a meaning for ' + c.name); } })
                     : el('button', { className: 'rb-link', style: { fontSize: 11 }, onClick: function() { setPicking(c.guid); } },
                         (colTerms[c.guid] || []).length ? '+' : '+ meaning'))),
                 el('td', null,
-                  el(EditableText, { value: c.description, canWrite: res.canWrite, placeholder: 'No description',
+                  el(EditableText, { value: c.description, canWrite: res.canWrite, placeholder: 'No description', what: 'this description',
                     onSave: function(text) {
                       return sendJson(API + '/resource/' + encodeURIComponent(c.guid) + '/description', creds, 'PUT', { description: text })
                         .then(function(d) { onColumnSaved(c.guid, d); });
@@ -784,7 +802,7 @@ function ColumnsCard({ res, stats, creds, onColumnSaved, meanings }) {
                       }),
                       el('div', { className: 'rb-note' }, 'measured ' + fmtDate(st.measuredAt)))));
             })))),
-    mErr && el('div', { className: 'rb-err', style: { marginTop: 6 } }, mErr),
+    mErr && el(ChangeError, { error: mErr.error, doing: mErr.doing, style: { marginTop: 6 } }),
     el('div', { className: 'rb-note', style: { marginTop: 8 } }, statsNote),
     stats && stats.capped && el('div', { className: 'rb-note' }, 'Not every survey record was read (page limit reached); some columns may show as not measured.'));
 }
@@ -956,11 +974,11 @@ function hasMeanings(res) {
 function MeaningCard({ res, meanings, creds }) {
   if (!hasMeanings(res)) return null;
   var _p = useState(false), picking = _p[0], setPicking = _p[1];
-  var _e = useState(''), err = _e[0], setErr = _e[1];
+  var _e = useState(null), err = _e[0], setErr = _e[1];
   var data = meanings.data;
-  function run(p) {
-    setErr('');
-    p.then(function() { setPicking(false); meanings.reload(); }).catch(function(e) { setErr(e.message); });
+  function run(p, doing) {
+    setErr(null);
+    p.then(function() { setPicking(false); meanings.reload(); }).catch(function(e) { setErr({ error: e, doing: doing }); });
   }
   var terms = (data && data.meanings) || [];
   return el(Card, { title: 'Meaning', source: 'glossary terms' },
@@ -968,11 +986,11 @@ function MeaningCard({ res, meanings, creds }) {
     data && data.error && el('div', { className: 'rb-err' }, 'Meanings could not be read: ' + data.error),
     data && !data.error && terms.length === 0 && el('div', { className: 'rb-absent' }, 'No glossary term says what this means yet.'),
     terms.length > 0 && el(MeaningChips, { terms: terms, me: data.me,
-      onWithdraw: res.canWrite && function(t) { run(withdrawMeaning(res.guid, t, creds)); } }),
-    err && el('div', { className: 'rb-err', style: { marginTop: 6 } }, err),
+      onWithdraw: res.canWrite && function(t) { run(withdrawMeaning(res.guid, t, creds), 'withdraw this meaning'); } }),
+    err && el(ChangeError, { error: err.error, doing: err.doing, style: { marginTop: 6 } }),
     res.canWrite && (picking
       ? el('div', { style: { marginTop: 8 } }, el(TermPicker, { creds: creds, onCancel: function() { setPicking(false); },
-          onPick: function(t) { run(assignMeaning(res.guid, t, creds)); } }))
+          onPick: function(t) { run(assignMeaning(res.guid, t, creds), 'propose a meaning here'); } }))
       : el('div', { style: { marginTop: 8 } }, el('button', { className: 'rb-btn ghost', onClick: function() { setPicking(true); } }, '+ Propose a meaning'))),
     el('div', { className: 'rb-note', style: { marginTop: 6 } },
       'A meaning you add is proposed; a steward validates it in Egeria Explorer. You can withdraw your own.'));
@@ -1263,7 +1281,7 @@ function ResourcePage({ guid, creds, personaId }) {
     el('div', { className: 'rb-grid' },
       el('div', null,
         el(Card, { title: 'Description', source: 'the official description' },
-          el(EditableText, { value: res.description, canWrite: res.canWrite, multiline: true,
+          el(EditableText, { value: res.description, canWrite: res.canWrite, multiline: true, what: 'this description',
             placeholder: 'No description yet.' + (res.canWrite ? ' Add one, or leave a note beside it.' : ''), onSave: saveDescription })),
         el(MeaningCard, { res: res, meanings: meanings, creds: creds }),
         el(StructureCard, { res: res, structure: structure }),

@@ -1240,6 +1240,7 @@ def _compute_summary(as_of_time, url, server, user_id, user_pwd) -> dict:
         "surveysCompleted":   survey["surveysCompleted"],
         "surveysFailed":      survey["surveysFailed"],
         "surveysUnknown":     survey["surveysUnknown"],
+        "surveysPartial":     survey.get("surveysPartial"),
         "assetsSurveyFailedOnly": survey["assetsSurveyFailedOnly"],
         "qualityAnnotatedAssets": survey["qualityAnnotatedAssets"],
         "annotationsByType":  survey["annotationsByType"],
@@ -1546,12 +1547,20 @@ def _relationship_rows(ce, relationship_type: str, as_of: Optional[str] = None):
         return None, None
 
 
+def _databases_not_surveyed(props: dict) -> bool:
+    """True for a server survey that completed but could not survey every database it found (OPEN-SURVEY-0011)."""
+    msg = props.get("completionMessage") or ""
+    return msg.startswith("OPEN-SURVEY-0011") or ("has completed its survey of" in msg and "could not be surveyed" in msg)
+
+
 def _survey_outcome(props: dict) -> str:
     """Classify one SurveyReport as 'completed', 'failed' or 'unknown' from its own properties.
 
     Two kinds of report exist on the platform and record the outcome differently:
       * engine-run surveys ("Survey Report for <asset guid>") carry a completionMessage whose id says
-        what happened: OMES-SURVEY-ACTION-0019 "has completed the analysis ..." or
+        what happened: OMES-SURVEY-ACTION-0019 "has completed the analysis ...",
+        OPEN-SURVEY-0011 "has completed its survey ... but 1 of the 4 databases found could not be
+        surveyed ..." (a server survey, Egeria 6.4: completed, see _databases_not_surveyed) or
         OMES-SURVEY-ACTION-0018 "... threw a ... exception". A failed survey still writes a report
         (and whatever findings it got to) before it throws, so a report existing proves nothing.
       * reports created by other tools ("Survey: <name>") carry error_count in additionalProperties:
@@ -1561,6 +1570,8 @@ def _survey_outcome(props: dict) -> str:
     msg = props.get("completionMessage") or ""
     if msg:
         if msg.startswith("OMES-SURVEY-ACTION-0019") or "has completed the analysis" in msg:
+            return "completed"
+        if _databases_not_surveyed(props):
             return "completed"
         if msg.startswith("OMES-SURVEY-ACTION-0018") or " threw " in msg:
             return "failed"
@@ -1648,10 +1659,11 @@ def _engine_action_health(url=None, server=None, user_id=None, user_pwd=None,
         return None
 
 
-def _survey_outcomes(mgr, as_of: Optional[str] = None, times: Optional[dict] = None):
+def _survey_outcomes(mgr, as_of: Optional[str] = None, times: Optional[dict] = None, partial: Optional[set] = None):
     """{SurveyReport guid: outcome} from one bounded find, or None if it failed (an unclassifiable
     report must not be assumed successful). If `times` is given it is filled with
-    {guid: createTime string} from the same page, for survey freshness."""
+    {guid: createTime string} from the same page, for survey freshness. If `partial` is given it gets the
+    guids of completed surveys that could not survey every database."""
     try:
         body = {"class": "FindRequestBody", "metadataElementTypeName": "SurveyReport",
                 "limitResultsByStatus": ["ACTIVE"], "graphQueryDepth": 0, "startFrom": 0,
@@ -1666,6 +1678,8 @@ def _survey_outcomes(mgr, as_of: Optional[str] = None, times: Optional[dict] = N
             if g:
                 props = ((e.get("elementProperties") or {}).get("propertiesAsStrings")) or {}
                 out[g] = _survey_outcome(props)
+                if partial is not None and _databases_not_surveyed(props):
+                    partial.add(g)
                 if times is not None:
                     times[g] = (e.get("versions") or {}).get("createTime") or ""
         return out
@@ -1692,6 +1706,7 @@ def _survey_coverage(mgr, ce, as_of: Optional[str] = None, asset_total: Optional
       surveyedStores       those that are DataStores
       neverSurveyedStores  DataStore total - surveyedStores
       surveysCompleted / surveysFailed / surveysUnknown   report counts by outcome
+      surveysPartial       the completed ones that could not survey every database
       assetsSurveyFailedOnly   subjects that have failed surveys and no completed one
       qualityAnnotatedAssets / annotationsByType / schemaAnalysedGuids   from completed surveys only
 
@@ -1703,7 +1718,7 @@ def _survey_coverage(mgr, ce, as_of: Optional[str] = None, asset_total: Optional
            "dataStoreTotal": None, "surveyedStores": None, "neverSurveyedStores": None,
            "surveyLinksCapped": None, "qualityAnnotatedAssets": None, "annotationsByType": None,
            "schemaAnalysedGuids": None, "surveysCompleted": None, "surveysFailed": None,
-           "surveysUnknown": None, "assetsSurveyFailedOnly": None, "latestSurveyTime": None,
+           "surveysUnknown": None, "surveysPartial": None, "assetsSurveyFailedOnly": None, "latestSurveyTime": None,
            "surveysCompleted7d": None, "dataStoresByKind": None}
     try:
         # the summary payload's population (`scope`, its countScope), passed explicitly; a lone figure, no ratio.
@@ -1713,12 +1728,14 @@ def _survey_coverage(mgr, ce, as_of: Optional[str] = None, asset_total: Optional
         logger.debug(f"overview survey coverage: SurveyReport count failed: {exc}")
 
     times: dict = {}
-    outcomes = _survey_outcomes(mgr, as_of, times)
+    partial: set = set()
+    outcomes = _survey_outcomes(mgr, as_of, times, partial)
     if outcomes is not None:
         vals = list(outcomes.values())
         out["surveysCompleted"] = vals.count("completed")
         out["surveysFailed"] = vals.count("failed")
         out["surveysUnknown"] = vals.count("unknown")
+        out["surveysPartial"] = len(partial)
         # Freshness of the COMPLETED surveys: newest one, and how many in the 7 days before now (or
         # before the as-of time). A report whose time cannot be parsed is left out, not guessed.
         import datetime as _dt

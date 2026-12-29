@@ -1411,6 +1411,7 @@ function SchemaRow({ row, tdStyle, tdDim, onNavigate }) {
           dataClasses.length > 0 && React.createElement('span', { title: 'Data classes: ' + dataClasses.map(function(c) { return c.displayName; }).join(', '), style: { fontSize: 10, color: '#fb923c', border: '1px solid #fb923c', borderRadius: 8, padding: '0 5px', whiteSpace: 'nowrap' } },
             '🏷️ ' + (dataClasses.length === 1 ? dataClasses[0].displayName : dataClasses.length)),
           terms.concat(dataClasses).some(function(x) { return linkState(x) === 'not_confirmed'; }) && React.createElement('span', { style: { fontSize: 10, color: '#fbbf24', whiteSpace: 'nowrap' } }, 'not confirmed'),
+          React.createElement(LocatorLink, { item: a, short: true }),
           view && a.guid && React.createElement(ElementViewButton, { guid: a.guid, displayName: a.displayName, style: { marginLeft: 'auto' } })
         )
       ),
@@ -1995,6 +1996,22 @@ function DataScopeSection({ guid, creds }) {
       'Resource last updated by ' + data.updatedBy + (data.updateTime ? ' · ' + new Date(data.updateTime).toLocaleString() : '')));
 }
 
+// ── The same item in the Resource Locator ─────────────────────────────────────
+// Its page there has the meaning, tags and notes. Folders, files, databases, tables and data sets.
+var LOCATOR_TYPES = ['FileFolder', 'DataFile', 'Database', 'RelationalTable', 'DataSet'];
+function locatorHref(item) {
+  var types = [item && item.typeName].concat((item && item.superTypeNames) || []);
+  return item && item.guid && LOCATOR_TYPES.some(function(t) { return types.indexOf(t) !== -1; })
+    ? '/resource-locator?guid=' + encodeURIComponent(item.guid) : '';
+}
+function LocatorLink({ item, short }) {
+  var href = locatorHref(item);
+  if (!href) return null;
+  return React.createElement('a', { href: href, target: '_blank', rel: 'noopener', title: 'Its meaning, tags and notes, in the Resource Locator',
+    onClick: function(e) { e.stopPropagation(); }, style: { fontSize: 11, color: 'var(--accent)', textDecoration: 'underline', whiteSpace: 'nowrap' } },
+    (short ? 'Resource Locator' : 'Meaning, tags and notes in the Resource Locator') + ' \u2197');
+}
+
 // ── Generic detail panel ──────────────────────────────────────────────────────
 function AssetDetail({ item, detailLoading, onNavigate, creds, sectionId }) {
   var _assetPersonaId = React.useContext(PersonaContext);
@@ -2038,6 +2055,7 @@ function AssetDetail({ item, detailLoading, onNavigate, creds, sectionId }) {
       React.createElement(CopyJsonButton, { data: item })
     ),
     item.typeName && React.createElement('div', { style: { display: 'inline-block', fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 10, background: 'rgba(96,165,250,0.12)', color: 'var(--accent)', marginBottom: 12 } }, item.typeName),
+    locatorHref(item) && React.createElement('div', { style: { marginBottom: 8 } }, React.createElement(LocatorLink, { item: item })),
     // Audit cross-links: skip for SurveyReports (no governance exceptions/certifications/licenses)
     item.typeName !== 'SurveyReport' && React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12, fontSize: 11, color: 'var(--dim)', flexWrap: 'wrap' } },
       React.createElement('span', null, '🛡️ Audit:'),

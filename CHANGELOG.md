@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The Catalog links to the Resource Locator**, quickstart and freshstart. The page of a folder, file, database or data set, and each table in a database schema, has a link to its page in the Resource Locator, with its meaning, tags and notes. The Resource Locator's links to The Catalog now look like links.
 - **Edit reference data lists in Egeria Explorer**, quickstart and freshstart. Create a list; add, change and order its entries; set a status; and deprecate an entry with the reason. For administrators and the people named in the new `EGERIA_LIST_EDITORS` setting, which is empty by default. Lists from a content pack can only be viewed. The allowed values of a property are edited in the same way, under Valid Values
 - **Menus show the status of a value**, quickstart and freshstart. The level menu for a classification no longer offers draft, proposed or deprecated levels, except one that is in use. Menus for searching keep every value and mark those
 - **The report spec valid values add only what is missing**, quickstart. Loading them again no longer replaces values that people changed. This needs a pyegeria with the option Only Add Missing; with an older one the Portal doesn't load them and says why
@@ -76,6 +77,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The READMEs describe what the start scripts do now**: which images are built, which are downloaded, how the Egeria build is chosen, and where the secrets come from.
 
 ### Fixed
+- **The Resource Locator says in plain words when Egeria refuses a change**, quickstart and freshstart: a description, or a proposed or withdrawn meaning. Egeria's own message is under **Details**.
+- **The Overview counts a server survey that couldn't open every database as completed**, quickstart and freshstart, and says how many there were. It used to count it as "unknown outcome", so its results were left out.
+- **Proposing a glossary term as a meaning works again in the Resource Locator**, quickstart and freshstart, for resources and for columns. The page sent a property that Egeria doesn't accept on that link, so Egeria refused every proposal.
 - **Adding a resource to a working set says when Egeria refuses** (**＋ Add to working set** in quickstart, **＋ Add to list** in freshstart). On a resource's own page in the Resource Locator, a refused add left the box unticked and said nothing. It now says "Not added" and why. Freshstart gives the reason in plain words, for a copy too.
 - **The start script keeps files it didn't put there**, quickstart. `quick-start-local` and `quick-start-multi-host` no longer remove other files from Egeria's secrets folder.
 - **Freshstart shows glossary terms on columns, and where a term is used.** The read asked for more than Egeria allows in one page, so it was refused and both looked empty. A failed read is now said.
