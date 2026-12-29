@@ -199,9 +199,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -222,6 +219,9 @@ DataField::Coco::Consolidated Safety Reports::Safety Report::Safety Report Ident
 DataStructure::Coco::Consolidated Safety Reports::Safety Report
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -249,9 +249,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -270,6 +267,9 @@ DataStructure::Coco::Consolidated Safety Reports::Safety Report
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -296,9 +296,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -320,6 +317,9 @@ DataStructure::Coco::Consolidated Safety Reports::Safety Report
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -346,9 +346,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -370,6 +367,9 @@ DataStructure::Coco::Consolidated Safety Reports::Safety Report
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -396,9 +396,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -420,6 +417,9 @@ DataStructure::Coco::Consolidated Safety Reports::Safety Report
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -446,9 +446,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -470,6 +467,9 @@ DataStructure::Coco::Consolidated Safety Reports::Safety Report
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -496,9 +496,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -520,6 +517,9 @@ DataStructure::Coco::Consolidated Safety Reports::Safety Report
 
 ### Position
 7
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -546,9 +546,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -570,6 +567,9 @@ DataStructure::Coco::Consolidated Safety Reports::Safety Report
 
 ### Position
 8
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -596,9 +596,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -617,6 +614,9 @@ DataStructure::Coco::Consolidated Safety Reports::Safety Report
 
 ### Position
 9
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -643,9 +643,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -667,6 +664,9 @@ DataStructure::Coco::Consolidated Safety Reports::Safety Report
 
 ### Position
 10
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -867,9 +867,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -890,6 +887,9 @@ DataField::Coco::Product Complaints::Complaint::Complaint Identifier
 DataStructure::Coco::Product Complaints::Complaint
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -917,9 +917,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -938,6 +935,9 @@ DataStructure::Coco::Product Complaints::Complaint
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -964,9 +964,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 100
 
@@ -988,6 +985,9 @@ DataStructure::Coco::Product Complaints::Complaint
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1014,9 +1014,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -1038,6 +1035,9 @@ DataStructure::Coco::Product Complaints::Complaint
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1064,9 +1064,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -1088,6 +1085,9 @@ DataStructure::Coco::Product Complaints::Complaint
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1114,9 +1114,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -1138,6 +1135,9 @@ DataStructure::Coco::Product Complaints::Complaint
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1164,9 +1164,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1185,6 +1182,9 @@ DataStructure::Coco::Product Complaints::Complaint
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1211,9 +1211,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -1235,6 +1232,9 @@ DataStructure::Coco::Product Complaints::Complaint
 
 ### Position
 8
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1299,9 +1299,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1322,6 +1319,9 @@ DataField::Coco::Product Complaints::Complaint Safety Assessment::Complaint Iden
 DataStructure::Coco::Product Complaints::Complaint Safety Assessment
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -1349,9 +1349,6 @@ boolean
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1370,6 +1367,9 @@ DataStructure::Coco::Product Complaints::Complaint Safety Assessment
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1396,9 +1396,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1420,6 +1417,9 @@ DataStructure::Coco::Product Complaints::Complaint Safety Assessment
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1446,9 +1446,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1467,6 +1464,9 @@ DataStructure::Coco::Product Complaints::Complaint Safety Assessment
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1493,9 +1493,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -1517,6 +1514,9 @@ DataStructure::Coco::Product Complaints::Complaint Safety Assessment
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1717,9 +1717,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1740,6 +1737,9 @@ DataField::Coco::Pharmacovigilance Cases::Safety Case::Safety Case Identifier
 DataStructure::Coco::Pharmacovigilance Cases::Safety Case
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -1767,9 +1767,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1791,6 +1788,9 @@ DataStructure::Coco::Pharmacovigilance Cases::Safety Case
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1817,9 +1817,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1838,6 +1835,9 @@ DataStructure::Coco::Pharmacovigilance Cases::Safety Case
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1864,9 +1864,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -1888,6 +1885,9 @@ DataStructure::Coco::Pharmacovigilance Cases::Safety Case
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1914,9 +1914,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -1938,6 +1935,9 @@ DataStructure::Coco::Pharmacovigilance Cases::Safety Case
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1964,9 +1964,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 20
 
@@ -1988,6 +1985,9 @@ DataStructure::Coco::Pharmacovigilance Cases::Safety Case
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -2014,9 +2014,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 20
 
@@ -2038,6 +2035,9 @@ DataStructure::Coco::Pharmacovigilance Cases::Safety Case
 
 ### Position
 7
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -2064,9 +2064,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 20
 
@@ -2088,6 +2085,9 @@ DataStructure::Coco::Pharmacovigilance Cases::Safety Case
 
 ### Position
 8
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -2114,9 +2114,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2135,6 +2132,9 @@ DataStructure::Coco::Pharmacovigilance Cases::Safety Case
 
 ### Position
 9
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2161,9 +2161,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -2185,6 +2182,9 @@ DataStructure::Coco::Pharmacovigilance Cases::Safety Case
 
 ### Position
 10
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2249,9 +2249,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -2272,6 +2269,9 @@ DataField::Coco::Pharmacovigilance Cases::Case Narrative::Safety Case Identifier
 DataStructure::Coco::Pharmacovigilance Cases::Case Narrative
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -2299,9 +2299,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2320,6 +2317,9 @@ DataStructure::Coco::Pharmacovigilance Cases::Case Narrative
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2346,9 +2346,6 @@ date
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -2367,6 +2364,9 @@ DataStructure::Coco::Pharmacovigilance Cases::Case Narrative
 
 ### Position
 3
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -2393,9 +2393,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 1
 
@@ -2417,6 +2414,9 @@ DataStructure::Coco::Pharmacovigilance Cases::Case Narrative
 
 ### Position
 4
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -2443,9 +2443,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -2464,6 +2461,9 @@ DataStructure::Coco::Pharmacovigilance Cases::Case Narrative
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -2528,9 +2528,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -2551,6 +2548,9 @@ DataField::Coco::Pharmacovigilance Cases::Case Follow-Up::Safety Case Identifier
 DataStructure::Coco::Pharmacovigilance Cases::Case Follow-Up
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -2578,9 +2578,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2599,6 +2596,9 @@ DataStructure::Coco::Pharmacovigilance Cases::Case Follow-Up
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -2625,9 +2625,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2646,6 +2643,9 @@ DataStructure::Coco::Pharmacovigilance Cases::Case Follow-Up
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2672,9 +2672,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2693,6 +2690,9 @@ DataStructure::Coco::Pharmacovigilance Cases::Case Follow-Up
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2893,9 +2893,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -2916,6 +2913,9 @@ DataField::Coco::Medical Assessments::Medical Assessment::Safety Case Identifier
 DataStructure::Coco::Medical Assessments::Medical Assessment
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -2943,9 +2943,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2964,6 +2961,9 @@ DataStructure::Coco::Medical Assessments::Medical Assessment
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -2990,9 +2990,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -3014,6 +3011,9 @@ DataStructure::Coco::Medical Assessments::Medical Assessment
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3040,9 +3040,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -3064,6 +3061,9 @@ DataStructure::Coco::Medical Assessments::Medical Assessment
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3090,9 +3090,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -3114,6 +3111,9 @@ DataStructure::Coco::Medical Assessments::Medical Assessment
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3140,9 +3140,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -3164,6 +3161,9 @@ DataStructure::Coco::Medical Assessments::Medical Assessment
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3190,9 +3190,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -3211,6 +3208,9 @@ DataStructure::Coco::Medical Assessments::Medical Assessment
 
 ### Position
 7
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -3275,9 +3275,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -3298,6 +3295,9 @@ DataField::Coco::Medical Assessments::Coded Term::Safety Case Identifier
 DataStructure::Coco::Medical Assessments::Coded Term
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -3325,9 +3325,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -3349,6 +3346,9 @@ DataStructure::Coco::Medical Assessments::Coded Term
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -3375,9 +3375,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 10
 
@@ -3399,6 +3396,9 @@ DataStructure::Coco::Medical Assessments::Coded Term
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3425,9 +3425,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3446,6 +3443,9 @@ DataStructure::Coco::Medical Assessments::Coded Term
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3472,9 +3472,6 @@ boolean
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3493,6 +3490,9 @@ DataStructure::Coco::Medical Assessments::Coded Term
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3693,9 +3693,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -3716,6 +3713,9 @@ DataField::Coco::Safety Signals::Safety Signal::Signal Identifier
 DataStructure::Coco::Safety Signals::Safety Signal
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -3743,9 +3743,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3764,6 +3761,9 @@ DataStructure::Coco::Safety Signals::Safety Signal
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3790,9 +3790,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -3814,6 +3811,9 @@ DataStructure::Coco::Safety Signals::Safety Signal
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3840,9 +3840,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -3864,6 +3861,9 @@ DataStructure::Coco::Safety Signals::Safety Signal
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3890,9 +3890,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3911,6 +3908,9 @@ DataStructure::Coco::Safety Signals::Safety Signal
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3937,9 +3937,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3958,6 +3955,9 @@ DataStructure::Coco::Safety Signals::Safety Signal
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3984,9 +3984,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -4008,6 +4005,9 @@ DataStructure::Coco::Safety Signals::Safety Signal
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4034,9 +4034,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 20
 
@@ -4058,6 +4055,9 @@ DataStructure::Coco::Safety Signals::Safety Signal
 
 ### Position
 8
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -4122,9 +4122,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -4145,6 +4142,9 @@ DataField::Coco::Safety Signals::Exposure Denominator::Product Code
 DataStructure::Coco::Safety Signals::Exposure Denominator
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -4172,9 +4172,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 10
 
@@ -4196,6 +4193,9 @@ DataStructure::Coco::Safety Signals::Exposure Denominator
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -4222,9 +4222,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -4243,6 +4240,9 @@ DataStructure::Coco::Safety Signals::Exposure Denominator
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4269,9 +4269,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -4290,6 +4287,9 @@ DataStructure::Coco::Safety Signals::Exposure Denominator
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4490,9 +4490,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -4513,6 +4510,9 @@ DataField::Coco::Regulatory Safety Submissions::Safety Submission::Submission Id
 DataStructure::Coco::Regulatory Safety Submissions::Safety Submission
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -4540,9 +4540,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -4564,6 +4561,9 @@ DataStructure::Coco::Regulatory Safety Submissions::Safety Submission
 
 ### Position
 2
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -4590,9 +4590,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -4614,6 +4611,9 @@ DataStructure::Coco::Regulatory Safety Submissions::Safety Submission
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4640,9 +4640,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 8
 
@@ -4664,6 +4661,9 @@ DataStructure::Coco::Regulatory Safety Submissions::Safety Submission
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4690,9 +4690,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -4714,6 +4711,9 @@ DataStructure::Coco::Regulatory Safety Submissions::Safety Submission
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4740,9 +4740,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -4764,6 +4761,9 @@ DataStructure::Coco::Regulatory Safety Submissions::Safety Submission
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4790,9 +4790,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -4811,6 +4808,9 @@ DataStructure::Coco::Regulatory Safety Submissions::Safety Submission
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4837,9 +4837,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -4858,6 +4855,9 @@ DataStructure::Coco::Regulatory Safety Submissions::Safety Submission
 
 ### Position
 8
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4884,9 +4884,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -4908,6 +4905,9 @@ DataStructure::Coco::Regulatory Safety Submissions::Safety Submission
 
 ### Position
 9
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4972,9 +4972,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 60
 
@@ -4995,6 +4992,9 @@ DataField::Coco::Regulatory Safety Submissions::Submission Acknowledgement::Subm
 DataStructure::Coco::Regulatory Safety Submissions::Submission Acknowledgement
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -5022,9 +5022,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -5046,6 +5043,9 @@ DataStructure::Coco::Regulatory Safety Submissions::Submission Acknowledgement
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -5072,9 +5072,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -5093,6 +5090,9 @@ DataStructure::Coco::Regulatory Safety Submissions::Submission Acknowledgement
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -5119,9 +5119,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -5143,6 +5140,9 @@ DataStructure::Coco::Regulatory Safety Submissions::Submission Acknowledgement
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -5343,9 +5343,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -5366,6 +5363,9 @@ DataField::Coco::Laboratory Test Results::Sample::Sample Identifier
 DataStructure::Coco::Laboratory Test Results::Sample
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -5393,9 +5393,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -5417,6 +5414,9 @@ DataStructure::Coco::Laboratory Test Results::Sample
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -5443,9 +5443,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -5467,6 +5464,9 @@ DataStructure::Coco::Laboratory Test Results::Sample
 
 ### Position
 3
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -5493,9 +5493,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -5517,6 +5514,9 @@ DataStructure::Coco::Laboratory Test Results::Sample
 
 ### Position
 4
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -5543,9 +5543,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -5564,6 +5561,9 @@ DataStructure::Coco::Laboratory Test Results::Sample
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -5590,9 +5590,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -5614,6 +5611,9 @@ DataStructure::Coco::Laboratory Test Results::Sample
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -5678,9 +5678,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -5701,6 +5698,9 @@ DataField::Coco::Laboratory Test Results::Test Result::Test Result Identifier
 DataStructure::Coco::Laboratory Test Results::Test Result
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -5728,9 +5728,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -5752,6 +5749,9 @@ DataStructure::Coco::Laboratory Test Results::Test Result
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -5778,9 +5778,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -5802,6 +5799,9 @@ DataStructure::Coco::Laboratory Test Results::Test Result
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -5828,9 +5828,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 60
 
@@ -5852,6 +5849,9 @@ DataStructure::Coco::Laboratory Test Results::Test Result
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -5878,9 +5878,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 20
 
@@ -5902,6 +5899,9 @@ DataStructure::Coco::Laboratory Test Results::Test Result
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -5928,9 +5928,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 60
 
@@ -5952,6 +5949,9 @@ DataStructure::Coco::Laboratory Test Results::Test Result
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -5978,9 +5978,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 60
 
@@ -6002,6 +5999,9 @@ DataStructure::Coco::Laboratory Test Results::Test Result
 
 ### Position
 7
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -6028,9 +6028,6 @@ boolean
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -6049,6 +6046,9 @@ DataStructure::Coco::Laboratory Test Results::Test Result
 
 ### Position
 8
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -6075,9 +6075,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -6096,6 +6093,9 @@ DataStructure::Coco::Laboratory Test Results::Test Result
 
 ### Position
 9
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -6122,9 +6122,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -6146,6 +6143,9 @@ DataStructure::Coco::Laboratory Test Results::Test Result
 
 ### Position
 10
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -6210,9 +6210,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -6233,6 +6230,9 @@ DataField::Coco::Laboratory Test Results::Certificate Of Analysis::Certificate I
 DataStructure::Coco::Laboratory Test Results::Certificate Of Analysis
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -6260,9 +6260,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -6284,6 +6281,9 @@ DataStructure::Coco::Laboratory Test Results::Certificate Of Analysis
 
 ### Position
 2
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -6310,9 +6310,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -6334,6 +6331,9 @@ DataStructure::Coco::Laboratory Test Results::Certificate Of Analysis
 
 ### Position
 3
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -6360,9 +6360,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -6381,6 +6378,9 @@ DataStructure::Coco::Laboratory Test Results::Certificate Of Analysis
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -6407,9 +6407,6 @@ boolean
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -6428,6 +6425,9 @@ DataStructure::Coco::Laboratory Test Results::Certificate Of Analysis
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -6454,9 +6454,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -6478,6 +6475,9 @@ DataStructure::Coco::Laboratory Test Results::Certificate Of Analysis
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -6678,9 +6678,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -6701,6 +6698,9 @@ DataField::Coco::Deviations And CAPAs::Deviation::Deviation Identifier
 DataStructure::Coco::Deviations And CAPAs::Deviation
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -6728,9 +6728,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -6749,6 +6746,9 @@ DataStructure::Coco::Deviations And CAPAs::Deviation
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -6775,9 +6775,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 100
 
@@ -6799,6 +6796,9 @@ DataStructure::Coco::Deviations And CAPAs::Deviation
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -6825,9 +6825,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -6849,6 +6846,9 @@ DataStructure::Coco::Deviations And CAPAs::Deviation
 
 ### Position
 4
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -6875,9 +6875,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 20
 
@@ -6899,6 +6896,9 @@ DataStructure::Coco::Deviations And CAPAs::Deviation
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -6925,9 +6925,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -6949,6 +6946,9 @@ DataStructure::Coco::Deviations And CAPAs::Deviation
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -6975,9 +6975,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -6996,6 +6993,9 @@ DataStructure::Coco::Deviations And CAPAs::Deviation
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -7022,9 +7022,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -7046,6 +7043,9 @@ DataStructure::Coco::Deviations And CAPAs::Deviation
 
 ### Position
 8
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -7072,9 +7072,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -7096,6 +7093,9 @@ DataStructure::Coco::Deviations And CAPAs::Deviation
 
 ### Position
 9
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -7160,9 +7160,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -7183,6 +7180,9 @@ DataField::Coco::Deviations And CAPAs::Investigation::Deviation Identifier
 DataStructure::Coco::Deviations And CAPAs::Investigation
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -7210,9 +7210,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -7234,6 +7231,9 @@ DataStructure::Coco::Deviations And CAPAs::Investigation
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -7260,9 +7260,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -7281,6 +7278,9 @@ DataStructure::Coco::Deviations And CAPAs::Investigation
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -7307,9 +7307,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -7328,6 +7325,9 @@ DataStructure::Coco::Deviations And CAPAs::Investigation
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -7354,9 +7354,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -7375,6 +7372,9 @@ DataStructure::Coco::Deviations And CAPAs::Investigation
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -7401,9 +7401,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -7425,6 +7422,9 @@ DataStructure::Coco::Deviations And CAPAs::Investigation
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -7489,9 +7489,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -7512,6 +7509,9 @@ DataField::Coco::Deviations And CAPAs::Corrective Action::Corrective Action Iden
 DataStructure::Coco::Deviations And CAPAs::Corrective Action
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -7539,9 +7539,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -7563,6 +7560,9 @@ DataStructure::Coco::Deviations And CAPAs::Corrective Action
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -7589,9 +7589,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -7613,6 +7610,9 @@ DataStructure::Coco::Deviations And CAPAs::Corrective Action
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -7639,9 +7639,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -7660,6 +7657,9 @@ DataStructure::Coco::Deviations And CAPAs::Corrective Action
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -7686,9 +7686,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -7710,6 +7707,9 @@ DataStructure::Coco::Deviations And CAPAs::Corrective Action
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -7736,9 +7736,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -7757,6 +7754,9 @@ DataStructure::Coco::Deviations And CAPAs::Corrective Action
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -7783,9 +7783,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -7807,6 +7804,9 @@ DataStructure::Coco::Deviations And CAPAs::Corrective Action
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -8007,9 +8007,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -8030,6 +8027,9 @@ DataField::Coco::Batch Certification Decisions::Certification Decision::Batch Id
 DataStructure::Coco::Batch Certification Decisions::Certification Decision
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -8057,9 +8057,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 8
 
@@ -8081,6 +8078,9 @@ DataStructure::Coco::Batch Certification Decisions::Certification Decision
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -8107,9 +8107,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -8131,6 +8128,9 @@ DataStructure::Coco::Batch Certification Decisions::Certification Decision
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -8157,9 +8157,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -8178,6 +8175,9 @@ DataStructure::Coco::Batch Certification Decisions::Certification Decision
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -8204,9 +8204,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -8228,6 +8225,9 @@ DataStructure::Coco::Batch Certification Decisions::Certification Decision
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -8254,9 +8254,6 @@ int
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -8275,6 +8272,9 @@ DataStructure::Coco::Batch Certification Decisions::Certification Decision
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -8301,9 +8301,6 @@ boolean
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -8322,6 +8319,9 @@ DataStructure::Coco::Batch Certification Decisions::Certification Decision
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -8348,9 +8348,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -8372,6 +8369,9 @@ DataStructure::Coco::Batch Certification Decisions::Certification Decision
 
 ### Position
 8
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -8398,9 +8398,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -8419,6 +8416,9 @@ DataStructure::Coco::Batch Certification Decisions::Certification Decision
 
 ### Position
 9
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -8445,9 +8445,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -8466,6 +8463,9 @@ DataStructure::Coco::Batch Certification Decisions::Certification Decision
 
 ### Position
 10
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -8666,9 +8666,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -8689,6 +8686,9 @@ DataField::Coco::Serialisation Alert Investigations::Alert Investigation::Alert 
 DataStructure::Coco::Serialisation Alert Investigations::Alert Investigation
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -8716,9 +8716,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -8740,6 +8737,9 @@ DataStructure::Coco::Serialisation Alert Investigations::Alert Investigation
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -8766,9 +8766,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -8790,6 +8787,9 @@ DataStructure::Coco::Serialisation Alert Investigations::Alert Investigation
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -8816,9 +8816,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -8837,6 +8834,9 @@ DataStructure::Coco::Serialisation Alert Investigations::Alert Investigation
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -8863,9 +8863,6 @@ date
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -8884,6 +8881,9 @@ DataStructure::Coco::Serialisation Alert Investigations::Alert Investigation
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -8910,9 +8910,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -8934,6 +8931,9 @@ DataStructure::Coco::Serialisation Alert Investigations::Alert Investigation
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -8960,9 +8960,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -8981,6 +8978,9 @@ DataStructure::Coco::Serialisation Alert Investigations::Alert Investigation
 
 ### Position
 7
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -9007,9 +9007,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -9031,6 +9028,9 @@ DataStructure::Coco::Serialisation Alert Investigations::Alert Investigation
 
 ### Position
 8
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -9095,9 +9095,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -9118,6 +9115,9 @@ DataField::Coco::Serialisation Alert Investigations::Alert Disposition::Alert Id
 DataStructure::Coco::Serialisation Alert Investigations::Alert Disposition
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -9145,9 +9145,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -9166,6 +9163,9 @@ DataStructure::Coco::Serialisation Alert Investigations::Alert Disposition
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -9192,9 +9192,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -9216,6 +9213,9 @@ DataStructure::Coco::Serialisation Alert Investigations::Alert Disposition
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -9242,9 +9242,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -9263,6 +9260,9 @@ DataStructure::Coco::Serialisation Alert Investigations::Alert Disposition
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -9289,9 +9289,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -9313,6 +9310,9 @@ DataStructure::Coco::Serialisation Alert Investigations::Alert Disposition
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -9513,9 +9513,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -9536,6 +9533,9 @@ DataField::Coco::Temperature Excursion Assessments::Excursion Assessment::Excurs
 DataStructure::Coco::Temperature Excursion Assessments::Excursion Assessment
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -9563,9 +9563,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -9587,6 +9584,9 @@ DataStructure::Coco::Temperature Excursion Assessments::Excursion Assessment
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -9613,9 +9613,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -9637,6 +9634,9 @@ DataStructure::Coco::Temperature Excursion Assessments::Excursion Assessment
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -9663,9 +9663,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -9687,6 +9684,9 @@ DataStructure::Coco::Temperature Excursion Assessments::Excursion Assessment
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -9713,9 +9713,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -9737,6 +9734,9 @@ DataStructure::Coco::Temperature Excursion Assessments::Excursion Assessment
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -9763,9 +9763,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -9784,6 +9781,9 @@ DataStructure::Coco::Temperature Excursion Assessments::Excursion Assessment
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -9810,9 +9810,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -9834,6 +9831,9 @@ DataStructure::Coco::Temperature Excursion Assessments::Excursion Assessment
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -9860,9 +9860,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -9884,6 +9881,9 @@ DataStructure::Coco::Temperature Excursion Assessments::Excursion Assessment
 
 ### Position
 8
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -9910,9 +9910,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -9931,6 +9928,9 @@ DataStructure::Coco::Temperature Excursion Assessments::Excursion Assessment
 
 ### Position
 9
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -10131,9 +10131,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -10154,6 +10151,9 @@ DataField::Coco::Market Authorisations::Market Authorisation::Authorisation Iden
 DataStructure::Coco::Market Authorisations::Market Authorisation
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -10181,9 +10181,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -10205,6 +10202,9 @@ DataStructure::Coco::Market Authorisations::Market Authorisation
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -10231,9 +10231,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 8
 
@@ -10255,6 +10252,9 @@ DataStructure::Coco::Market Authorisations::Market Authorisation
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -10281,9 +10281,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -10305,6 +10302,9 @@ DataStructure::Coco::Market Authorisations::Market Authorisation
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -10331,9 +10331,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -10352,6 +10349,9 @@ DataStructure::Coco::Market Authorisations::Market Authorisation
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -10378,9 +10378,6 @@ date
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -10399,6 +10396,9 @@ DataStructure::Coco::Market Authorisations::Market Authorisation
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -10425,9 +10425,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -10449,6 +10446,9 @@ DataStructure::Coco::Market Authorisations::Market Authorisation
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -10475,9 +10475,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -10499,6 +10496,9 @@ DataStructure::Coco::Market Authorisations::Market Authorisation
 
 ### Position
 8
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -10563,9 +10563,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -10586,6 +10583,9 @@ DataField::Coco::Market Authorisations::Authorisation Condition::Authorisation I
 DataStructure::Coco::Market Authorisations::Authorisation Condition
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -10613,9 +10613,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -10634,6 +10631,9 @@ DataStructure::Coco::Market Authorisations::Authorisation Condition
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -10660,9 +10660,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -10684,6 +10681,9 @@ DataStructure::Coco::Market Authorisations::Authorisation Condition
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -10710,9 +10710,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -10731,6 +10728,9 @@ DataStructure::Coco::Market Authorisations::Authorisation Condition
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -10757,9 +10757,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -10778,6 +10775,9 @@ DataStructure::Coco::Market Authorisations::Authorisation Condition
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -10978,9 +10978,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -11001,6 +10998,9 @@ DataField::Coco::Occupational Exposure Bands::Substance Exposure Band::Substance
 DataStructure::Coco::Occupational Exposure Bands::Substance Exposure Band
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -11028,9 +11028,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 200
 
@@ -11052,6 +11049,9 @@ DataStructure::Coco::Occupational Exposure Bands::Substance Exposure Band
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -11078,9 +11078,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 10
 
@@ -11102,6 +11099,9 @@ DataStructure::Coco::Occupational Exposure Bands::Substance Exposure Band
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -11128,9 +11128,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -11152,6 +11149,9 @@ DataStructure::Coco::Occupational Exposure Bands::Substance Exposure Band
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -11178,9 +11178,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -11199,6 +11196,9 @@ DataStructure::Coco::Occupational Exposure Bands::Substance Exposure Band
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -11225,9 +11225,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -11249,6 +11246,9 @@ DataStructure::Coco::Occupational Exposure Bands::Substance Exposure Band
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -11313,9 +11313,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 10
 
@@ -11336,6 +11333,9 @@ DataField::Coco::Occupational Exposure Bands::Band Containment Requirement::Band
 DataStructure::Coco::Occupational Exposure Bands::Band Containment Requirement
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -11363,9 +11363,6 @@ float
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -11384,6 +11381,9 @@ DataStructure::Coco::Occupational Exposure Bands::Band Containment Requirement
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -11410,9 +11410,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -11434,6 +11431,9 @@ DataStructure::Coco::Occupational Exposure Bands::Band Containment Requirement
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -11460,9 +11460,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -11481,6 +11478,9 @@ DataStructure::Coco::Occupational Exposure Bands::Band Containment Requirement
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -11681,9 +11681,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -11704,6 +11701,9 @@ DataField::Coco::Exposure Monitoring Results::Monitoring Campaign::Monitoring Ca
 DataStructure::Coco::Exposure Monitoring Results::Monitoring Campaign
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -11731,9 +11731,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -11755,6 +11752,9 @@ DataStructure::Coco::Exposure Monitoring Results::Monitoring Campaign
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -11781,9 +11781,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -11802,6 +11799,9 @@ DataStructure::Coco::Exposure Monitoring Results::Monitoring Campaign
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -11828,9 +11828,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -11849,6 +11846,9 @@ DataStructure::Coco::Exposure Monitoring Results::Monitoring Campaign
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -11875,9 +11875,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -11899,6 +11896,9 @@ DataStructure::Coco::Exposure Monitoring Results::Monitoring Campaign
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -11925,9 +11925,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -11946,6 +11943,9 @@ DataStructure::Coco::Exposure Monitoring Results::Monitoring Campaign
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -12010,9 +12010,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -12033,6 +12030,9 @@ DataField::Coco::Exposure Monitoring Results::Exposure Measurement::Exposure Rea
 DataStructure::Coco::Exposure Monitoring Results::Exposure Measurement
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -12060,9 +12060,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -12084,6 +12081,9 @@ DataStructure::Coco::Exposure Monitoring Results::Exposure Measurement
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -12110,9 +12110,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 10
 
@@ -12134,6 +12131,9 @@ DataStructure::Coco::Exposure Monitoring Results::Exposure Measurement
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -12160,9 +12160,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -12184,6 +12181,9 @@ DataStructure::Coco::Exposure Monitoring Results::Exposure Measurement
 
 ### Position
 4
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -12210,9 +12210,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 120
 
@@ -12234,6 +12231,9 @@ DataStructure::Coco::Exposure Monitoring Results::Exposure Measurement
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -12260,9 +12260,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -12281,6 +12278,9 @@ DataStructure::Coco::Exposure Monitoring Results::Exposure Measurement
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -12307,9 +12307,6 @@ float
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -12328,6 +12325,9 @@ DataStructure::Coco::Exposure Monitoring Results::Exposure Measurement
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -12354,9 +12354,6 @@ float
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -12375,6 +12372,9 @@ DataStructure::Coco::Exposure Monitoring Results::Exposure Measurement
 
 ### Position
 8
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -12401,9 +12401,6 @@ boolean
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -12422,6 +12419,9 @@ DataStructure::Coco::Exposure Monitoring Results::Exposure Measurement
 
 ### Position
 9
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -12622,9 +12622,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -12645,6 +12642,9 @@ DataField::Coco::Incidents And Near Misses::Incident::Incident Identifier
 DataStructure::Coco::Incidents And Near Misses::Incident
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -12672,9 +12672,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -12696,6 +12693,9 @@ DataStructure::Coco::Incidents And Near Misses::Incident
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -12722,9 +12722,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -12743,6 +12740,9 @@ DataStructure::Coco::Incidents And Near Misses::Incident
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -12769,9 +12769,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -12790,6 +12787,9 @@ DataStructure::Coco::Incidents And Near Misses::Incident
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -12816,9 +12816,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -12840,6 +12837,9 @@ DataStructure::Coco::Incidents And Near Misses::Incident
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -12866,9 +12866,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 120
 
@@ -12890,6 +12887,9 @@ DataStructure::Coco::Incidents And Near Misses::Incident
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -12916,9 +12916,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 20
 
@@ -12940,6 +12937,9 @@ DataStructure::Coco::Incidents And Near Misses::Incident
 
 ### Position
 7
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -12966,9 +12966,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -12990,6 +12987,9 @@ DataStructure::Coco::Incidents And Near Misses::Incident
 
 ### Position
 8
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -13016,9 +13016,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -13037,6 +13034,9 @@ DataStructure::Coco::Incidents And Near Misses::Incident
 
 ### Position
 9
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -13063,9 +13063,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -13087,6 +13084,9 @@ DataStructure::Coco::Incidents And Near Misses::Incident
 
 ### Position
 10
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -13151,9 +13151,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -13174,6 +13171,9 @@ DataField::Coco::Incidents And Near Misses::Incident Investigation Finding::Inci
 DataStructure::Coco::Incidents And Near Misses::Incident Investigation Finding
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -13201,9 +13201,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -13222,6 +13219,9 @@ DataStructure::Coco::Incidents And Near Misses::Incident Investigation Finding
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -13248,9 +13248,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -13269,6 +13266,9 @@ DataStructure::Coco::Incidents And Near Misses::Incident Investigation Finding
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -13295,9 +13295,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -13319,6 +13316,9 @@ DataStructure::Coco::Incidents And Near Misses::Incident Investigation Finding
 
 ### Position
 4
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -13345,9 +13345,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -13366,6 +13363,9 @@ DataStructure::Coco::Incidents And Near Misses::Incident Investigation Finding
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL

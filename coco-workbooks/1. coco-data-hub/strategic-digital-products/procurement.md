@@ -189,9 +189,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -212,6 +209,9 @@ DataField::Coco::Supplier Master Data::Supplier::Supplier Identifier
 DataStructure::Coco::Supplier Master Data::Supplier
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -239,9 +239,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 200
 
@@ -263,6 +260,9 @@ DataStructure::Coco::Supplier Master Data::Supplier
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -289,9 +289,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -313,6 +310,9 @@ DataStructure::Coco::Supplier Master Data::Supplier
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -339,9 +339,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 60
 
@@ -363,6 +360,9 @@ DataStructure::Coco::Supplier Master Data::Supplier
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -389,9 +389,6 @@ boolean
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -410,6 +407,9 @@ DataStructure::Coco::Supplier Master Data::Supplier
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -436,9 +436,6 @@ date
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -457,6 +454,9 @@ DataStructure::Coco::Supplier Master Data::Supplier
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -483,9 +483,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -507,6 +504,9 @@ DataStructure::Coco::Supplier Master Data::Supplier
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -571,9 +571,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -594,6 +591,9 @@ DataField::Coco::Supplier Master Data::Supplier Risk Status::Supplier Identifier
 DataStructure::Coco::Supplier Master Data::Supplier Risk Status
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -621,9 +621,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -645,6 +642,9 @@ DataStructure::Coco::Supplier Master Data::Supplier Risk Status
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -671,9 +671,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -692,6 +689,9 @@ DataStructure::Coco::Supplier Master Data::Supplier Risk Status
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -718,9 +718,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -742,6 +739,9 @@ DataStructure::Coco::Supplier Master Data::Supplier Risk Status
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -768,9 +768,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -792,6 +789,9 @@ DataStructure::Coco::Supplier Master Data::Supplier Risk Status
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -818,9 +818,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -842,6 +839,9 @@ DataStructure::Coco::Supplier Master Data::Supplier Risk Status
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -906,9 +906,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -929,6 +926,9 @@ DataField::Coco::Supplier Master Data::Supplier Payment Details::Supplier Identi
 DataStructure::Coco::Supplier Master Data::Supplier Payment Details
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -956,9 +956,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -980,6 +977,9 @@ DataStructure::Coco::Supplier Master Data::Supplier Payment Details
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1006,9 +1006,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 120
 
@@ -1030,6 +1027,9 @@ DataStructure::Coco::Supplier Master Data::Supplier Payment Details
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1056,9 +1056,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 60
 
@@ -1080,6 +1077,9 @@ DataStructure::Coco::Supplier Master Data::Supplier Payment Details
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1106,9 +1106,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1130,6 +1127,9 @@ DataStructure::Coco::Supplier Master Data::Supplier Payment Details
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1156,9 +1156,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1177,6 +1174,9 @@ DataStructure::Coco::Supplier Master Data::Supplier Payment Details
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1377,9 +1377,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1400,6 +1397,9 @@ DataField::Coco::Third Party Onboarding Cases::Onboarding Case::Onboarding Case 
 DataStructure::Coco::Third Party Onboarding Cases::Onboarding Case
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -1427,9 +1427,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 200
 
@@ -1451,6 +1448,9 @@ DataStructure::Coco::Third Party Onboarding Cases::Onboarding Case
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1477,9 +1477,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 60
 
@@ -1501,6 +1498,9 @@ DataStructure::Coco::Third Party Onboarding Cases::Onboarding Case
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1527,9 +1527,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -1548,6 +1545,9 @@ DataStructure::Coco::Third Party Onboarding Cases::Onboarding Case
 
 ### Position
 4
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1574,9 +1574,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1598,6 +1595,9 @@ DataStructure::Coco::Third Party Onboarding Cases::Onboarding Case
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1624,9 +1624,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1645,6 +1642,9 @@ DataStructure::Coco::Third Party Onboarding Cases::Onboarding Case
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1671,9 +1671,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -1695,6 +1692,9 @@ DataStructure::Coco::Third Party Onboarding Cases::Onboarding Case
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1721,9 +1721,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -1745,6 +1742,9 @@ DataStructure::Coco::Third Party Onboarding Cases::Onboarding Case
 
 ### Position
 8
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1809,9 +1809,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1832,6 +1829,9 @@ DataField::Coco::Third Party Onboarding Cases::Screening Request::Screening Iden
 DataStructure::Coco::Third Party Onboarding Cases::Screening Request
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -1859,9 +1859,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1883,6 +1880,9 @@ DataStructure::Coco::Third Party Onboarding Cases::Screening Request
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1909,9 +1909,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1930,6 +1927,9 @@ DataStructure::Coco::Third Party Onboarding Cases::Screening Request
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1956,9 +1956,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1980,6 +1977,9 @@ DataStructure::Coco::Third Party Onboarding Cases::Screening Request
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2006,9 +2006,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 20
 
@@ -2030,6 +2027,9 @@ DataStructure::Coco::Third Party Onboarding Cases::Screening Request
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -2230,9 +2230,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -2253,6 +2250,9 @@ DataField::Coco::Third Party Screening Results::Screening Result::Screening Iden
 DataStructure::Coco::Third Party Screening Results::Screening Result
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -2280,9 +2280,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 200
 
@@ -2304,6 +2301,9 @@ DataStructure::Coco::Third Party Screening Results::Screening Result
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2330,9 +2330,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2351,6 +2348,9 @@ DataStructure::Coco::Third Party Screening Results::Screening Result
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2377,9 +2377,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -2401,6 +2398,9 @@ DataStructure::Coco::Third Party Screening Results::Screening Result
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2427,9 +2427,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2448,6 +2445,9 @@ DataStructure::Coco::Third Party Screening Results::Screening Result
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2474,9 +2474,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 20
 
@@ -2498,6 +2495,9 @@ DataStructure::Coco::Third Party Screening Results::Screening Result
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -2562,9 +2562,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -2585,6 +2582,9 @@ DataField::Coco::Third Party Screening Results::Screening Match::Screening Ident
 DataStructure::Coco::Third Party Screening Results::Screening Match
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -2612,9 +2612,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 120
 
@@ -2636,6 +2633,9 @@ DataStructure::Coco::Third Party Screening Results::Screening Match
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -2662,9 +2662,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 200
 
@@ -2686,6 +2683,9 @@ DataStructure::Coco::Third Party Screening Results::Screening Match
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -2712,9 +2712,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -2736,6 +2733,9 @@ DataStructure::Coco::Third Party Screening Results::Screening Match
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2762,9 +2762,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -2783,6 +2780,9 @@ DataStructure::Coco::Third Party Screening Results::Screening Match
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -2983,9 +2983,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -3006,6 +3003,9 @@ DataField::Coco::Supplier Material Certificates::Certificate Of Analysis::Certif
 DataStructure::Coco::Supplier Material Certificates::Certificate Of Analysis
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -3033,9 +3033,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -3057,6 +3054,9 @@ DataStructure::Coco::Supplier Material Certificates::Certificate Of Analysis
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3083,9 +3083,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -3107,6 +3104,9 @@ DataStructure::Coco::Supplier Material Certificates::Certificate Of Analysis
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3133,9 +3133,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -3157,6 +3154,9 @@ DataStructure::Coco::Supplier Material Certificates::Certificate Of Analysis
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3183,9 +3183,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -3207,6 +3204,9 @@ DataStructure::Coco::Supplier Material Certificates::Certificate Of Analysis
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3233,9 +3233,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3254,6 +3251,9 @@ DataStructure::Coco::Supplier Material Certificates::Certificate Of Analysis
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3280,9 +3280,6 @@ boolean
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3301,6 +3298,9 @@ DataStructure::Coco::Supplier Material Certificates::Certificate Of Analysis
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3365,9 +3365,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -3388,6 +3385,9 @@ DataField::Coco::Supplier Material Certificates::Certificate Test Result::Certif
 DataStructure::Coco::Supplier Material Certificates::Certificate Test Result
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -3415,9 +3415,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -3439,6 +3436,9 @@ DataStructure::Coco::Supplier Material Certificates::Certificate Test Result
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -3465,9 +3465,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 60
 
@@ -3489,6 +3486,9 @@ DataStructure::Coco::Supplier Material Certificates::Certificate Test Result
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3515,9 +3515,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 20
 
@@ -3539,6 +3536,9 @@ DataStructure::Coco::Supplier Material Certificates::Certificate Test Result
 
 ### Position
 4
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -3565,9 +3565,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 60
 
@@ -3589,6 +3586,9 @@ DataStructure::Coco::Supplier Material Certificates::Certificate Test Result
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -3615,9 +3615,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 60
 
@@ -3639,6 +3636,9 @@ DataStructure::Coco::Supplier Material Certificates::Certificate Test Result
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -3839,9 +3839,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -3862,6 +3859,9 @@ DataField::Coco::Purchase Orders And Receipts::Purchase Order::Order Identifier
 DataStructure::Coco::Purchase Orders And Receipts::Purchase Order
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -3889,9 +3889,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -3913,6 +3910,9 @@ DataStructure::Coco::Purchase Orders And Receipts::Purchase Order
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3939,9 +3939,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3960,6 +3957,9 @@ DataStructure::Coco::Purchase Orders And Receipts::Purchase Order
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3986,9 +3986,6 @@ bigdecimal
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -4007,6 +4004,9 @@ DataStructure::Coco::Purchase Orders And Receipts::Purchase Order
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4033,9 +4033,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 3
 
@@ -4057,6 +4054,9 @@ DataStructure::Coco::Purchase Orders And Receipts::Purchase Order
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4083,9 +4083,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -4107,6 +4104,9 @@ DataStructure::Coco::Purchase Orders And Receipts::Purchase Order
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4133,9 +4133,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -4157,6 +4154,9 @@ DataStructure::Coco::Purchase Orders And Receipts::Purchase Order
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4221,9 +4221,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -4244,6 +4241,9 @@ DataField::Coco::Purchase Orders And Receipts::Goods Receipt Confirmation::Goods
 DataStructure::Coco::Purchase Orders And Receipts::Goods Receipt Confirmation
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -4271,9 +4271,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -4295,6 +4292,9 @@ DataStructure::Coco::Purchase Orders And Receipts::Goods Receipt Confirmation
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -4321,9 +4321,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -4342,6 +4339,9 @@ DataStructure::Coco::Purchase Orders And Receipts::Goods Receipt Confirmation
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -4368,9 +4368,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -4389,6 +4386,9 @@ DataStructure::Coco::Purchase Orders And Receipts::Goods Receipt Confirmation
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4415,9 +4415,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -4436,6 +4433,9 @@ DataStructure::Coco::Purchase Orders And Receipts::Goods Receipt Confirmation
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL

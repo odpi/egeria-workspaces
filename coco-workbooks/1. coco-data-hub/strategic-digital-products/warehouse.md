@@ -188,9 +188,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -211,6 +208,9 @@ DataField::Coco::Goods Receipts::Goods Receipt::Goods Receipt Identifier
 DataStructure::Coco::Goods Receipts::Goods Receipt
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -238,9 +238,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -262,6 +259,9 @@ DataStructure::Coco::Goods Receipts::Goods Receipt
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -288,9 +288,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -312,6 +309,9 @@ DataStructure::Coco::Goods Receipts::Goods Receipt
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -338,9 +338,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -362,6 +359,9 @@ DataStructure::Coco::Goods Receipts::Goods Receipt
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -388,9 +388,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -412,6 +409,9 @@ DataStructure::Coco::Goods Receipts::Goods Receipt
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -438,9 +438,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -459,6 +456,9 @@ DataStructure::Coco::Goods Receipts::Goods Receipt
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -485,9 +485,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -506,6 +503,9 @@ DataStructure::Coco::Goods Receipts::Goods Receipt
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -532,9 +532,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -556,6 +553,9 @@ DataStructure::Coco::Goods Receipts::Goods Receipt
 
 ### Position
 8
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -582,9 +582,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -606,6 +603,9 @@ DataStructure::Coco::Goods Receipts::Goods Receipt
 
 ### Position
 9
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -670,9 +670,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -693,6 +690,9 @@ DataField::Coco::Goods Receipts::Receipt Inspection::Goods Receipt Identifier
 DataStructure::Coco::Goods Receipts::Receipt Inspection
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -720,9 +720,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -741,6 +738,9 @@ DataStructure::Coco::Goods Receipts::Receipt Inspection
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -767,9 +767,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -791,6 +788,9 @@ DataStructure::Coco::Goods Receipts::Receipt Inspection
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -817,9 +817,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -841,6 +838,9 @@ DataStructure::Coco::Goods Receipts::Receipt Inspection
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -867,9 +867,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -888,6 +885,9 @@ DataStructure::Coco::Goods Receipts::Receipt Inspection
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1088,9 +1088,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1111,6 +1108,9 @@ DataField::Coco::Material Quarantine Dispositions::Quarantine Record::Lot Identi
 DataStructure::Coco::Material Quarantine Dispositions::Quarantine Record
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -1138,9 +1138,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -1162,6 +1159,9 @@ DataStructure::Coco::Material Quarantine Dispositions::Quarantine Record
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1188,9 +1188,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1212,6 +1209,9 @@ DataStructure::Coco::Material Quarantine Dispositions::Quarantine Record
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1238,9 +1238,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1259,6 +1256,9 @@ DataStructure::Coco::Material Quarantine Dispositions::Quarantine Record
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1285,9 +1285,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -1309,6 +1306,9 @@ DataStructure::Coco::Material Quarantine Dispositions::Quarantine Record
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1335,9 +1335,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1356,6 +1353,9 @@ DataStructure::Coco::Material Quarantine Dispositions::Quarantine Record
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1382,9 +1382,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -1406,6 +1403,9 @@ DataStructure::Coco::Material Quarantine Dispositions::Quarantine Record
 
 ### Position
 7
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1432,9 +1432,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -1456,6 +1453,9 @@ DataStructure::Coco::Material Quarantine Dispositions::Quarantine Record
 
 ### Position
 8
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1520,9 +1520,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1543,6 +1540,9 @@ DataField::Coco::Material Quarantine Dispositions::Release Disposition::Lot Iden
 DataStructure::Coco::Material Quarantine Dispositions::Release Disposition
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -1570,9 +1570,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1591,6 +1588,9 @@ DataStructure::Coco::Material Quarantine Dispositions::Release Disposition
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -1617,9 +1617,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -1641,6 +1638,9 @@ DataStructure::Coco::Material Quarantine Dispositions::Release Disposition
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1667,9 +1667,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1691,6 +1688,9 @@ DataStructure::Coco::Material Quarantine Dispositions::Release Disposition
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1717,9 +1717,6 @@ date
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -1738,6 +1735,9 @@ DataStructure::Coco::Material Quarantine Dispositions::Release Disposition
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1764,9 +1764,6 @@ int
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -1785,6 +1782,9 @@ DataStructure::Coco::Material Quarantine Dispositions::Release Disposition
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1985,9 +1985,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -2008,6 +2005,9 @@ DataField::Coco::Goods Inventory Stock::Stock Position::Product Code
 DataStructure::Coco::Goods Inventory Stock::Stock Position
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -2035,9 +2035,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -2059,6 +2056,9 @@ DataStructure::Coco::Goods Inventory Stock::Stock Position
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -2085,9 +2085,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -2109,6 +2106,9 @@ DataStructure::Coco::Goods Inventory Stock::Stock Position
 
 ### Position
 3
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -2135,9 +2135,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2156,6 +2153,9 @@ DataStructure::Coco::Goods Inventory Stock::Stock Position
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2182,9 +2182,6 @@ int
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -2203,6 +2200,9 @@ DataStructure::Coco::Goods Inventory Stock::Stock Position
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -2229,9 +2229,6 @@ int
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -2250,6 +2247,9 @@ DataStructure::Coco::Goods Inventory Stock::Stock Position
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -2276,9 +2276,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2297,6 +2294,9 @@ DataStructure::Coco::Goods Inventory Stock::Stock Position
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2361,9 +2361,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -2384,6 +2381,9 @@ DataField::Coco::Goods Inventory Stock::Stock Movement::Stock Movement Identifie
 DataStructure::Coco::Goods Inventory Stock::Stock Movement
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -2411,9 +2411,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -2435,6 +2432,9 @@ DataStructure::Coco::Goods Inventory Stock::Stock Movement
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2461,9 +2461,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -2485,6 +2482,9 @@ DataStructure::Coco::Goods Inventory Stock::Stock Movement
 
 ### Position
 3
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -2511,9 +2511,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -2535,6 +2532,9 @@ DataStructure::Coco::Goods Inventory Stock::Stock Movement
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2561,9 +2561,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2582,6 +2579,9 @@ DataStructure::Coco::Goods Inventory Stock::Stock Movement
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2608,9 +2608,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2629,6 +2626,9 @@ DataStructure::Coco::Goods Inventory Stock::Stock Movement
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2655,9 +2655,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -2679,6 +2676,9 @@ DataStructure::Coco::Goods Inventory Stock::Stock Movement
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2743,9 +2743,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -2766,6 +2763,9 @@ DataField::Coco::Goods Inventory Stock::Material Issue::Stock Movement Identifie
 DataStructure::Coco::Goods Inventory Stock::Material Issue
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -2793,9 +2793,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -2817,6 +2814,9 @@ DataStructure::Coco::Goods Inventory Stock::Material Issue
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2843,9 +2843,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -2867,6 +2864,9 @@ DataStructure::Coco::Goods Inventory Stock::Material Issue
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2893,9 +2893,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -2917,6 +2914,9 @@ DataStructure::Coco::Goods Inventory Stock::Material Issue
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2943,9 +2943,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2964,6 +2961,9 @@ DataStructure::Coco::Goods Inventory Stock::Material Issue
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2990,9 +2990,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -3014,6 +3011,9 @@ DataStructure::Coco::Goods Inventory Stock::Material Issue
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3214,9 +3214,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -3237,6 +3234,9 @@ DataField::Coco::Hazardous Material Holdings::Substance Holding::Substance Code
 DataStructure::Coco::Hazardous Material Holdings::Substance Holding
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -3264,9 +3264,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -3288,6 +3285,9 @@ DataStructure::Coco::Hazardous Material Holdings::Substance Holding
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -3314,9 +3314,6 @@ float
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3335,6 +3332,9 @@ DataStructure::Coco::Hazardous Material Holdings::Substance Holding
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3361,9 +3361,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -3385,6 +3382,9 @@ DataStructure::Coco::Hazardous Material Holdings::Substance Holding
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3411,9 +3411,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3432,6 +3429,9 @@ DataStructure::Coco::Hazardous Material Holdings::Substance Holding
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3458,9 +3458,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3479,6 +3476,9 @@ DataStructure::Coco::Hazardous Material Holdings::Substance Holding
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3543,9 +3543,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -3566,6 +3563,9 @@ DataField::Coco::Hazardous Material Holdings::Substance Hazard Data::Substance C
 DataStructure::Coco::Hazardous Material Holdings::Substance Hazard Data
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -3593,9 +3593,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 200
 
@@ -3617,6 +3614,9 @@ DataStructure::Coco::Hazardous Material Holdings::Substance Hazard Data
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3643,9 +3643,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -3667,6 +3664,9 @@ DataStructure::Coco::Hazardous Material Holdings::Substance Hazard Data
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3693,9 +3693,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3714,6 +3711,9 @@ DataStructure::Coco::Hazardous Material Holdings::Substance Hazard Data
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3740,9 +3740,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 10
 
@@ -3764,6 +3761,9 @@ DataStructure::Coco::Hazardous Material Holdings::Substance Hazard Data
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -3790,9 +3790,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 20
 
@@ -3814,6 +3811,9 @@ DataStructure::Coco::Hazardous Material Holdings::Substance Hazard Data
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL

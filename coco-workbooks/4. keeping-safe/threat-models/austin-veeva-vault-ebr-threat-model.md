@@ -1077,14 +1077,8 @@ CocoPharma::Decision::ThreatModel::AustinVeevaVaultEBR
 ### Is Own Anchor
 False
 
-### Authors
-- Simon Burr
-
 ### Version Identifier
 2.0
-
-### Content Status
-ACTIVE
 
 ___
 
@@ -1133,14 +1127,8 @@ CocoPharma::Decision::ThreatModel::AustinVeevaVaultEBR
 ### Is Own Anchor
 False
 
-### Authors
-- Simon Burr
-
 ### Version Identifier
 2.0
-
-### Content Status
-ACTIVE
 
 ___
 
@@ -1189,14 +1177,8 @@ CocoPharma::Decision::ThreatModel::AustinVeevaVaultEBR
 ### Is Own Anchor
 False
 
-### Authors
-- Simon Burr
-
 ### Version Identifier
 2.0
-
-### Content Status
-ACTIVE
 
 ___
 
@@ -1245,14 +1227,8 @@ CocoPharma::Decision::ThreatModel::AustinVeevaVaultEBR
 ### Is Own Anchor
 False
 
-### Authors
-- Simon Burr
-
 ### Version Identifier
 2.0
-
-### Content Status
-ACTIVE
 
 ___
 
@@ -1301,14 +1277,8 @@ CocoPharma::Decision::ThreatModel::AustinVeevaVaultEBR
 ### Is Own Anchor
 False
 
-### Authors
-- Simon Burr
-
 ### Version Identifier
 2.0
-
-### Content Status
-ACTIVE
 
 ___
 
@@ -1359,14 +1329,8 @@ CocoPharma::Decision::ThreatModel::AustinVeevaVaultEBR
 ### Is Own Anchor
 False
 
-### Authors
-- Simon Burr
-
 ### Version Identifier
 2.0
-
-### Content Status
-ACTIVE
 
 ___
 
@@ -1415,14 +1379,8 @@ CocoPharma::Decision::ThreatModel::AustinVeevaVaultEBR
 ### Is Own Anchor
 False
 
-### Authors
-- Simon Burr
-
 ### Version Identifier
 2.0
-
-### Content Status
-ACTIVE
 
 ___
 
@@ -1471,14 +1429,8 @@ CocoPharma::Decision::ThreatModel::AustinVeevaVaultEBR
 ### Is Own Anchor
 False
 
-### Authors
-- Simon Burr
-
 ### Version Identifier
 2.0
-
-### Content Status
-ACTIVE
 
 ___
 

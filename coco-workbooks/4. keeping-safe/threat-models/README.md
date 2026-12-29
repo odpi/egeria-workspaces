@@ -63,18 +63,22 @@ Two things to know when using them:
 * `Assessment Time` must be an ISO 8601 date and time with a time zone, such as `2026-11-16T00:00:00Z`; a date alone is refused.  The other times in these workbooks are written the same way.
 * `Assessment` is a multi-link.  `Link Assessment` writes an `Assessment GUID` into the processed document, and running that processed document again updates the same assessment.  Running the original `threat-model-system-assessments.md` a second time adds a second assessment of each system.
 
-One command is still missing, so **`missing-systems.md` will not load completely until it exists**:
+`missing-systems.md` uses three commands from other families:
 
-| Command | Open metadata type | Attributes used here |
+| Command | What it does here | Attributes used here |
 |---|---|---|
-| `Create Software Server` | `SoftwareServer`, with the `ZoneMembership` classification and a `KnownLocation` link to its location | Display Name, Qualified Name, Identifier, Resource Name, Description, Deployed Implementation Type, Category, Deployment Status, Additional Properties, Zone Membership, Is Own Anchor, Parent ID, Parent Relationship Type Name, Parent at End1 |
+| `Create Software Server Element` (Asset Maker; needs Egeria 6.4) | Creates a `SoftwareServer` from Egeria's Software Server template, with its software capability, endpoint and connection, and links it to `Data centre::AUS-DC` with `KnownLocation` as its parent relationship | Server Name, Qualified Name, Identifier, Resource Name, Description, Category, Network Address, Capability Name, Additional Properties, Parent ID, Parent Relationship Type Name, Parent at End1 |
+| `Classify Zone Membership` (Curation) | Puts the new server in the `business-systems` zone | Target Element, Zone Membership |
+| `Link Data Flow` (Lineage Linker) | Adds the `DataFlow` lineage links | Element One, Element Two, Label, Description, One Way, Integration Style, Protocol, Frequency, Data Exchanged |
 
-`missing-systems.md` creates systems in the way the inventory notebook does, with `create_asset`.  Dr.Egeria has no command that does this: `Create Element` needs a template, and there is no template for an unclassified software server; `Create Instance` makes a new element on every run.  Its `Link Data Flow` and `Add Member to Collection` commands exist today, but they need the systems to be there first.
+**It does not load completely with pyegeria 6.3.12.**  The command's advanced template offers every attribute used here.  In 6.3.12 the command sends the template's placeholders (Server Name, Resource Name, Description, Network Address and Capability Name here) and the parent relationship, so the `KnownLocation` link to the data centre is set.  It uses *Qualified Name* only to look for an existing server, and reports Identifier, Category and Additional Properties as not applied.  Until it sends those too:
 
-Two things in the existing Solution Architect commands also matter to these workbooks (as of pyegeria 6.3.7):
+* the servers are created with the qualified name `Software Server::{Server Name}`, not `SoftwareServer::{identifier}::{serial number}`.  The `Classify Zone Membership`, `Add Member to Collection` and `Link Data Flow` commands in this file still find them, because they run in the same load as the commands that create the servers, but a command in another file or a later run does not find that name;
+* the identifier, category and additional properties are not set.
+
+One thing in the existing Solution Architect commands also matters to these workbooks (as of pyegeria 6.3.12):
 
 * `Link Component to Actor` should put the `Label` into the relationship's `role` property.  It looks first at `Solution Role`, which is the attribute that names the actor, so the role holds the actor's qualified name.
-* `Link Solution Design` puts the `Label` into a `role` property; `SolutionDesign` is a labeled relationship, so it should be `label`.
 
 ### Replacing the earlier threat models
 

@@ -186,9 +186,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -209,6 +206,9 @@ DataField::Coco::Product Definitions::Product Code
 DataStructure::Coco::Product Definitions::Candidate Product Definition
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -236,9 +236,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -260,6 +257,9 @@ DataStructure::Coco::Product Definitions::Candidate Product Definition
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -286,9 +286,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 120
 
@@ -310,6 +307,9 @@ DataStructure::Coco::Product Definitions::Candidate Product Definition
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -336,9 +336,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -360,6 +357,9 @@ DataStructure::Coco::Product Definitions::Candidate Product Definition
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -386,9 +386,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 120
 
@@ -410,6 +407,9 @@ DataStructure::Coco::Product Definitions::Candidate Product Definition
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -436,9 +436,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -460,6 +457,9 @@ DataStructure::Coco::Product Definitions::Candidate Product Definition
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -486,9 +486,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -510,6 +507,9 @@ DataStructure::Coco::Product Definitions::Candidate Product Definition
 
 ### Position
 7
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -536,9 +536,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -557,6 +554,9 @@ DataStructure::Coco::Product Definitions::Candidate Product Definition
 
 ### Position
 8
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -621,9 +621,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -646,6 +643,9 @@ DataStructure::Coco::Product Definitions::Product Presentation
 ### Position
 1
 
+### Minimum Cardinality
+1
+
 ### Coverage Category
 IDENTIFIER
 
@@ -664,6 +664,9 @@ DataStructure::Coco::Product Definitions::Product Presentation
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -690,9 +693,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -711,6 +711,9 @@ DataStructure::Coco::Product Definitions::Product Presentation
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -737,9 +740,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -758,6 +758,9 @@ DataStructure::Coco::Product Definitions::Product Presentation
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -816,6 +819,9 @@ DataStructure::Coco::Product Definitions::Product Specification
 ### Position
 1
 
+### Minimum Cardinality
+1
+
 ### Coverage Category
 IDENTIFIER
 
@@ -841,9 +847,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -865,6 +868,9 @@ DataStructure::Coco::Product Definitions::Product Specification
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -891,9 +897,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 60
 
@@ -915,6 +918,9 @@ DataStructure::Coco::Product Definitions::Product Specification
 
 ### Position
 3
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -941,9 +947,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 60
 
@@ -965,6 +968,9 @@ DataStructure::Coco::Product Definitions::Product Specification
 
 ### Position
 4
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -991,9 +997,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 20
 
@@ -1015,6 +1018,9 @@ DataStructure::Coco::Product Definitions::Product Specification
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1215,9 +1221,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1238,6 +1241,9 @@ DataField::Coco::Hospital Certifications::Hospital Certification::Hospital Ident
 DataStructure::Coco::Hospital Certifications::Hospital Certification
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -1265,9 +1271,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1289,6 +1292,9 @@ DataStructure::Coco::Hospital Certifications::Hospital Certification
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -1315,9 +1321,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1336,6 +1339,9 @@ DataStructure::Coco::Hospital Certifications::Hospital Certification
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1362,9 +1368,6 @@ date
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -1383,6 +1386,9 @@ DataStructure::Coco::Hospital Certifications::Hospital Certification
 
 ### Position
 4
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1409,9 +1415,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -1433,6 +1436,9 @@ DataStructure::Coco::Hospital Certifications::Hospital Certification
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1459,9 +1465,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1483,6 +1486,9 @@ DataStructure::Coco::Hospital Certifications::Hospital Certification
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1547,9 +1553,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1570,6 +1573,9 @@ DataField::Coco::Hospital Certifications::Site Staff Training Evidence::Hospital
 DataStructure::Coco::Hospital Certifications::Site Staff Training Evidence
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -1597,9 +1603,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1621,6 +1624,9 @@ DataStructure::Coco::Hospital Certifications::Site Staff Training Evidence
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -1647,9 +1653,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1671,6 +1674,9 @@ DataStructure::Coco::Hospital Certifications::Site Staff Training Evidence
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -1697,9 +1703,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1721,6 +1724,9 @@ DataStructure::Coco::Hospital Certifications::Site Staff Training Evidence
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -1747,9 +1753,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1768,6 +1771,9 @@ DataStructure::Coco::Hospital Certifications::Site Staff Training Evidence
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1794,9 +1800,6 @@ date
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -1815,6 +1818,9 @@ DataStructure::Coco::Hospital Certifications::Site Staff Training Evidence
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL

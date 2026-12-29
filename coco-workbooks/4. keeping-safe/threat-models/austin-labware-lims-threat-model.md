@@ -1305,14 +1305,8 @@ CocoPharma::Decision::ThreatModel::AustinLabWareLIMS
 ### Is Own Anchor
 False
 
-### Authors
-- Simon Burr
-
 ### Version Identifier
 2.0
-
-### Content Status
-ACTIVE
 
 ___
 
@@ -1361,14 +1355,8 @@ CocoPharma::Decision::ThreatModel::AustinLabWareLIMS
 ### Is Own Anchor
 False
 
-### Authors
-- Simon Burr
-
 ### Version Identifier
 2.0
-
-### Content Status
-ACTIVE
 
 ___
 
@@ -1417,14 +1405,8 @@ CocoPharma::Decision::ThreatModel::AustinLabWareLIMS
 ### Is Own Anchor
 False
 
-### Authors
-- Simon Burr
-
 ### Version Identifier
 2.0
-
-### Content Status
-ACTIVE
 
 ___
 
@@ -1473,14 +1455,8 @@ CocoPharma::Decision::ThreatModel::AustinLabWareLIMS
 ### Is Own Anchor
 False
 
-### Authors
-- Simon Burr
-
 ### Version Identifier
 2.0
-
-### Content Status
-ACTIVE
 
 ___
 
@@ -1531,14 +1507,8 @@ CocoPharma::Decision::ThreatModel::AustinLabWareLIMS
 ### Is Own Anchor
 False
 
-### Authors
-- Simon Burr
-
 ### Version Identifier
 2.0
-
-### Content Status
-ACTIVE
 
 ___
 
@@ -1587,14 +1557,8 @@ CocoPharma::Decision::ThreatModel::AustinLabWareLIMS
 ### Is Own Anchor
 False
 
-### Authors
-- Simon Burr
-
 ### Version Identifier
 2.0
-
-### Content Status
-ACTIVE
 
 ___
 
@@ -1643,14 +1607,8 @@ CocoPharma::Decision::ThreatModel::AustinLabWareLIMS
 ### Is Own Anchor
 False
 
-### Authors
-- Simon Burr
-
 ### Version Identifier
 2.0
-
-### Content Status
-ACTIVE
 
 ___
 

@@ -187,9 +187,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -210,6 +207,9 @@ DataField::Coco::Treatment Orders::Treatment Order::Order Identifier
 DataStructure::Coco::Treatment Orders::Treatment Order
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -237,9 +237,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -258,6 +255,9 @@ DataStructure::Coco::Treatment Orders::Treatment Order
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -284,9 +284,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -308,6 +305,9 @@ DataStructure::Coco::Treatment Orders::Treatment Order
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -334,9 +334,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -358,6 +355,9 @@ DataStructure::Coco::Treatment Orders::Treatment Order
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -384,9 +384,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -408,6 +405,9 @@ DataStructure::Coco::Treatment Orders::Treatment Order
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -434,9 +434,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -458,6 +455,9 @@ DataStructure::Coco::Treatment Orders::Treatment Order
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -484,9 +484,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -505,6 +502,9 @@ DataStructure::Coco::Treatment Orders::Treatment Order
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -531,9 +531,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -555,6 +552,9 @@ DataStructure::Coco::Treatment Orders::Treatment Order
 
 ### Position
 8
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -619,9 +619,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -642,6 +639,9 @@ DataField::Coco::Treatment Orders::Sample Collection Request::Order Identifier
 DataStructure::Coco::Treatment Orders::Sample Collection Request
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -669,9 +669,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -693,6 +690,9 @@ DataStructure::Coco::Treatment Orders::Sample Collection Request
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -719,9 +719,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -740,6 +737,9 @@ DataStructure::Coco::Treatment Orders::Sample Collection Request
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -766,9 +766,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -787,6 +784,9 @@ DataStructure::Coco::Treatment Orders::Sample Collection Request
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -813,9 +813,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 60
 
@@ -837,6 +834,9 @@ DataStructure::Coco::Treatment Orders::Sample Collection Request
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1037,9 +1037,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1060,6 +1057,9 @@ DataField::Coco::Clinician Adverse Reaction Reports::Clinician Reaction Report::
 DataStructure::Coco::Clinician Adverse Reaction Reports::Clinician Reaction Report
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -1087,9 +1087,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1108,6 +1105,9 @@ DataStructure::Coco::Clinician Adverse Reaction Reports::Clinician Reaction Repo
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1134,9 +1134,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1158,6 +1155,9 @@ DataStructure::Coco::Clinician Adverse Reaction Reports::Clinician Reaction Repo
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1184,9 +1184,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1208,6 +1205,9 @@ DataStructure::Coco::Clinician Adverse Reaction Reports::Clinician Reaction Repo
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1234,9 +1234,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -1258,6 +1255,9 @@ DataStructure::Coco::Clinician Adverse Reaction Reports::Clinician Reaction Repo
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1284,9 +1284,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -1308,6 +1305,9 @@ DataStructure::Coco::Clinician Adverse Reaction Reports::Clinician Reaction Repo
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1334,9 +1334,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1355,6 +1352,9 @@ DataStructure::Coco::Clinician Adverse Reaction Reports::Clinician Reaction Repo
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1381,9 +1381,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 20
 
@@ -1405,6 +1402,9 @@ DataStructure::Coco::Clinician Adverse Reaction Reports::Clinician Reaction Repo
 
 ### Position
 8
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1605,9 +1605,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1628,6 +1625,9 @@ DataField::Coco::Patient Pseudonym Register::Patient Pseudonym Link::Patient Pse
 DataStructure::Coco::Patient Pseudonym Register::Patient Pseudonym Link
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -1655,9 +1655,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1679,6 +1676,9 @@ DataStructure::Coco::Patient Pseudonym Register::Patient Pseudonym Link
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1705,9 +1705,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1726,6 +1723,9 @@ DataStructure::Coco::Patient Pseudonym Register::Patient Pseudonym Link
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1752,9 +1752,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -1776,6 +1773,9 @@ DataStructure::Coco::Patient Pseudonym Register::Patient Pseudonym Link
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1802,9 +1802,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -1823,6 +1820,9 @@ DataStructure::Coco::Patient Pseudonym Register::Patient Pseudonym Link
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1887,9 +1887,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1910,6 +1907,9 @@ DataField::Coco::Patient Pseudonym Register::Administration Record::Batch Identi
 DataStructure::Coco::Patient Pseudonym Register::Administration Record
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -1937,9 +1937,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1961,6 +1958,9 @@ DataStructure::Coco::Patient Pseudonym Register::Administration Record
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1987,9 +1987,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2008,6 +2005,9 @@ DataStructure::Coco::Patient Pseudonym Register::Administration Record
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2034,9 +2034,6 @@ date
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -2055,6 +2052,9 @@ DataStructure::Coco::Patient Pseudonym Register::Administration Record
 
 ### Position
 4
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -2081,9 +2081,6 @@ boolean
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2102,6 +2099,9 @@ DataStructure::Coco::Patient Pseudonym Register::Administration Record
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL

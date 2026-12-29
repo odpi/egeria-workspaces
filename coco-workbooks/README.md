@@ -20,6 +20,7 @@ The purpose of these workbooks is to help you understand how to use Egeria and e
   - [4. Keeping Safe](4.%20keeping-safe/README.md) - looks at security and IT System Management scenarios such as supporting ISO/IEC 27001 and evaluating new security regulations.
   - [5. Sales Forecast Consolidation](5.%20sales-forecast-consolidation/walkthrough.md) - looks at how to consolidate sales forecasting data from multiple sources.
   - [6. Data Privacy](6.%20data-privacy/README.md) - looks at how to protect data privacy.
+  - [7. Layout Semantics](7.%20layout-semantics/README.md) - looks at how to extract layout information from directories and files.
   - [8. Manufacturing](8.%20manufacturing/README.md) - checks that a simulation campaign at the Bucharest site follows its directory layout.
 
 <br>

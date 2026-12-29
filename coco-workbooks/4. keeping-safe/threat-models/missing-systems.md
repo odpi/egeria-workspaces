@@ -1,10 +1,10 @@
 # Coco Pharmaceuticals - Systems Missing from the Systems Inventory
 
 > **Author:** Gary Geeke (IT Infrastructure Leader), from the threat models of Simon Burr (Chief Information Security Officer)
-> **Version:** 1.0
+> **Version:** 4.0
 > **Status:** ACTIVE
-> **Date:** 2026-12-03
-> **Description:** Catalogues five systems that Simon Burr's threat models depend on but the Austin systems inventory does not record, with the lineage links that connect them to the systems already there, and four lineage links that are missing between systems the inventory does record. Load as `garygeeke`, after the `1. coco-data-hub/extending-the-systems-inventory` notebook.
+> **Date:** 2026-12-07
+> **Description:** Catalogues five systems that Simon Burr's threat models depend on but the Austin systems inventory does not record, with the lineage links that connect them to the systems already there, and four lineage links that are missing between systems the inventory does record. Load as `garygeeke`, after the `1. coco-data-hub/extending-the-systems-inventory` notebook. Needs Egeria 6.4 and a pyegeria later than 6.3.12: see the [README](README.md).
 
 ---
 
@@ -14,11 +14,15 @@ A threat model has to follow every path into a system, so it finds the things an
 
 This workbook adds them to the inventory.  Nothing here has been verified on site: each entry says what is known, where it came from and what is to be confirmed.  I would rather have an entry that says "to be confirmed" than no entry, because an entry can be given an owner and a date.
 
-The systems are catalogued in the same way as the rest of the Austin inventory (see the `extending-the-systems-inventory` notebook and [naming-conventions.md](../../1.%20coco-data-hub/extending-the-systems-inventory/naming-conventions.md)):
+Each system is created with `Create Software Server Element`, which fills in Egeria's Software Server template, so that it is catalogued in the same way as the rest of the Austin inventory (see the `extending-the-systems-inventory` notebook and [naming-conventions.md](../../1.%20coco-data-hub/extending-the-systems-inventory/naming-conventions.md)):
 
-* each is a `SoftwareServer` in the `business-systems` zone, located at the Austin data centre, with the next free `AUS-SYS-{NNN}` identifier;
+* each is a `SoftwareServer` with the next free `AUS-SYS-{NNN}` identifier as its *Resource Name* and a qualified name of `SoftwareServer::{identifier}::{serial number}`;
+* each is linked to the Austin data centre by a `KnownLocation` relationship, which is set up as the parent relationship when the system is created;
+* `Classify Zone Membership` then puts it in the `business-systems` zone;
 * each is a member of the IT subsystem it belongs with;
 * each connection is a `DataFlow` lineage relationship whose label is the next free `INT-AUS-{NNN}` interaction identifier.
+
+The template also creates a software capability, an endpoint and a connection for each server.  The *Network Address* is required and is not known, so the endpoint says "To be confirmed".
 
 The serial number in each qualified name ends in `TBC` because the serial number is not known.  When it is, the qualified name should be left alone and the serial number recorded in the `Identifier`.
 
@@ -29,7 +33,7 @@ No lineage link names an information supply chain.  These systems are not yet me
 | Identifier | System | Subsystem | Found by the threat model of | Threat model component |
 |---|---|---|---|---|
 | AUS-SYS-046 | Bioreactor and Filling Line Process Controllers | SS-AUS-002 | [Rockwell FactoryTalk SCADA (Austin)](austin-factorytalk-scada-threat-model.md) | Process Controllers for the Bioreactors and Filling Lines |
-| AUS-SYS-047 | Vendor Remote Support Gateway | SS-AUS-011 | [Rockwell FactoryTalk SCADA (Austin)](austin-factorytalk-scada-threat-model.md) | Vendor Remote Support Gateway |
+| AUS-SYS-047 | Vendor Remote Support Gateway (Austin) | SS-AUS-011 | [Rockwell FactoryTalk SCADA (Austin)](austin-factorytalk-scada-threat-model.md) | Vendor Remote Support Gateway |
 | AUS-SYS-048 | Rockwell Automation Remote Support Service | SS-AUS-002 | [Rockwell FactoryTalk SCADA (Austin)](austin-factorytalk-scada-threat-model.md) | Equipment Vendor Support Environment |
 | AUS-SYS-049 | Qualified Person Workstations | SS-AUS-010 | [Veeva Vault EBR (Austin)](austin-veeva-vault-ebr-threat-model.md) | Qualified Person's Laptop and Browser |
 | AUS-SYS-050 | Veeva Vault Hosting and Support Service | SS-AUS-003 | [Veeva Vault EBR (Austin)](austin-veeva-vault-ebr-threat-model.md) | Veeva Hosting and Support Operations |
@@ -39,8 +43,8 @@ No lineage link names an information supply chain.  These systems are not yet me
 | Interaction | From | To | Direction | What flows |
 |---|---|---|---|---|
 | INT-AUS-076 | Rockwell FactoryTalk SCADA (AUS-SYS-023) | Bioreactor and Filling Line Process Controllers (AUS-SYS-046) | bidirectional | Setpoints and control commands to the controllers; measured process values and equipment status back |
-| INT-AUS-077 | Rockwell Automation Remote Support Service (AUS-SYS-048) | Vendor Remote Support Gateway (AUS-SYS-047) | one-way | Remote support sessions |
-| INT-AUS-078 | Vendor Remote Support Gateway (AUS-SYS-047) | Rockwell FactoryTalk SCADA (AUS-SYS-023) | one-way | Remote support sessions |
+| INT-AUS-077 | Rockwell Automation Remote Support Service (AUS-SYS-048) | Vendor Remote Support Gateway (Austin) (AUS-SYS-047) | one-way | Remote support sessions |
+| INT-AUS-078 | Vendor Remote Support Gateway (Austin) (AUS-SYS-047) | Rockwell FactoryTalk SCADA (AUS-SYS-023) | one-way | Remote support sessions |
 | INT-AUS-079 | Qualified Person Workstations (AUS-SYS-049) | Microsoft Entra ID (AUS-SYS-032) | one-way | Credentials and multi-factor responses |
 | INT-AUS-080 | Qualified Person Workstations (AUS-SYS-049) | Veeva Vault EBR (AUS-SYS-026) | bidirectional | Batch records, comments and signature requests |
 | INT-AUS-081 | Veeva Vault Hosting and Support Service (AUS-SYS-050) | Veeva Vault EBR (AUS-SYS-026) | bidirectional | Batch records and attachments; service availability |
@@ -59,7 +63,7 @@ Some threat model components have no inventory entry and do not need one, becaus
 
 ## Part 1: The missing systems
 
-Each system is created and then added to its IT subsystem.
+Each system is created and linked to the Austin data centre, put in the `business-systems` zone and then added to its IT subsystem.
 
 # AUS-SYS-046 Bioreactor and Filling Line Process Controllers
 
@@ -67,9 +71,9 @@ Every tampering and denial of service threat to the SCADA system ends at a contr
 
 ___
 
-## Create Software Server
+## Create Software Server Element
 
-### Display Name
+### Server Name
 Bioreactor and Filling Line Process Controllers
 
 ### Qualified Name
@@ -84,26 +88,20 @@ AUS-SYS-046
 ### Description
 The programmable controllers that run the bioreactors and filling lines on the Austin manufacturing floor.  They act on the setpoints and commands sent by the FactoryTalk SCADA system and return the measured process values.  Identified by the threat model of AUS-SYS-023: a setpoint changed on the path to a controller changes the product, and the inventory has no entry for the controllers, their firmware or who maintains them.  Make, model, firmware level and count are to be confirmed.
 
-### Deployed Implementation Type
-Unclassified Software Server
-
 ### Category
 Acquired Systems
 
-### Deployment Status
-ACTIVE
+### Network Address
+To be confirmed
+
+### Capability Name
+Process Control
 
 ### Additional Properties
 - operatingSystem: To be confirmed
 - latestPatchLevel: To be confirmed
 - latestPatchDate: To be confirmed
 - inventoryStatus: Identified by threat model, to be confirmed on site
-
-### Zone Membership
-- business-systems
-
-### Is Own Anchor
-True
 
 ### Parent ID
 Data centre::AUS-DC
@@ -113,6 +111,19 @@ KnownLocation
 
 ### Parent at End1
 False
+
+___
+
+---
+___
+
+## Classify Zone Membership
+
+### Target Element
+SoftwareServer::AUS-SYS-046::SN-PLC-AU-TBC
+
+### Zone Membership
+- business-systems
 
 ___
 
@@ -137,16 +148,16 @@ ___
 
 ---
 
-# AUS-SYS-047 Vendor Remote Support Gateway
+# AUS-SYS-047 Vendor Remote Support Gateway (Austin)
 
 It is a path from outside the company straight into the plant network that bypasses the corporate route.  It is the most likely way in for a compromised supplier, and it cannot be controlled until it is known.
 
 ___
 
-## Create Software Server
+## Create Software Server Element
 
-### Display Name
-Vendor Remote Support Gateway
+### Server Name
+Vendor Remote Support Gateway (Austin)
 
 ### Qualified Name
 SoftwareServer::AUS-SYS-047::SN-RSG-AU-TBC
@@ -160,26 +171,20 @@ AUS-SYS-047
 ### Description
 The route by which the equipment vendor reaches the Austin control systems for diagnosis and support.  Identified by the threat model of AUS-SYS-023.  The inventory does not record what it is - a VPN concentrator, a vendor-managed remote access tool or a modem - nor who approves a session, so this entry stands for whatever is found.  Product, location on the network and session controls are to be confirmed.
 
-### Deployed Implementation Type
-Unclassified Software Server
-
 ### Category
 Acquired Systems
 
-### Deployment Status
-ACTIVE
+### Network Address
+To be confirmed
+
+### Capability Name
+Remote Access
 
 ### Additional Properties
 - operatingSystem: To be confirmed
 - latestPatchLevel: To be confirmed
 - latestPatchDate: To be confirmed
 - inventoryStatus: Identified by threat model, to be confirmed on site
-
-### Zone Membership
-- business-systems
-
-### Is Own Anchor
-True
 
 ### Parent ID
 Data centre::AUS-DC
@@ -189,6 +194,19 @@ KnownLocation
 
 ### Parent at End1
 False
+
+___
+
+---
+___
+
+## Classify Zone Membership
+
+### Target Element
+SoftwareServer::AUS-SYS-047::SN-RSG-AU-TBC
+
+### Zone Membership
+- business-systems
 
 ___
 
@@ -219,9 +237,9 @@ The company trusts this environment every time a support session is opened.  The
 
 ___
 
-## Create Software Server
+## Create Software Server Element
 
-### Display Name
+### Server Name
 Rockwell Automation Remote Support Service
 
 ### Qualified Name
@@ -236,26 +254,20 @@ AUS-SYS-048
 ### Description
 The environment operated by the equipment vendor from which its field support engineers connect to the Austin control systems.  It is outside the company and outside its control.  Identified by the threat model of AUS-SYS-023.  It is recorded in the same way as the other supplier-operated services in the inventory, so that the supplier's access has an owner and a contract to refer to.  The contract terms, named engineers and the vendor's own access controls are to be confirmed.
 
-### Deployed Implementation Type
-Unclassified Software Server
-
 ### Category
 Acquired Systems
 
-### Deployment Status
-ACTIVE
+### Network Address
+To be confirmed
+
+### Capability Name
+Remote Support
 
 ### Additional Properties
 - operatingSystem: To be confirmed
 - latestPatchLevel: To be confirmed
 - latestPatchDate: To be confirmed
 - inventoryStatus: Identified by threat model, to be confirmed on site
-
-### Zone Membership
-- business-systems
-
-### Is Own Anchor
-True
 
 ### Parent ID
 Data centre::AUS-DC
@@ -265,6 +277,19 @@ KnownLocation
 
 ### Parent at End1
 False
+
+___
+
+---
+___
+
+## Classify Zone Membership
+
+### Target Element
+SoftwareServer::AUS-SYS-048::SN-RAS-AU-TBC
+
+### Zone Membership
+- business-systems
 
 ___
 
@@ -295,9 +320,9 @@ Batch release is certified from these devices.  The spoofing and repudiation thr
 
 ___
 
-## Create Software Server
+## Create Software Server Element
 
-### Display Name
+### Server Name
 Qualified Person Workstations
 
 ### Qualified Name
@@ -312,26 +337,20 @@ AUS-SYS-049
 ### Description
 The laptops and browsers from which the Qualified Persons sign in to Veeva Vault EBR, review batch records and certify release.  Identified by the threat model of AUS-SYS-026.  The inventory has no entry for end-user devices and does not record whether a Qualified Person must use a managed company device.  A session token taken from one of these browsers is as good as the person.  Device management, the conditional access policy that applies and the number of devices are to be confirmed.
 
-### Deployed Implementation Type
-Unclassified Software Server
-
 ### Category
 Acquired Systems
 
-### Deployment Status
-ACTIVE
+### Network Address
+To be confirmed
+
+### Capability Name
+End User Computing
 
 ### Additional Properties
 - operatingSystem: To be confirmed
 - latestPatchLevel: To be confirmed
 - latestPatchDate: To be confirmed
 - inventoryStatus: Identified by threat model, to be confirmed on site
-
-### Zone Membership
-- business-systems
-
-### Is Own Anchor
-True
 
 ### Parent ID
 Data centre::AUS-DC
@@ -341,6 +360,19 @@ KnownLocation
 
 ### Parent at End1
 False
+
+___
+
+---
+___
+
+## Classify Zone Membership
+
+### Target Element
+SoftwareServer::AUS-SYS-049::SN-QPW-AU-TBC
+
+### Zone Membership
+- business-systems
 
 ___
 
@@ -371,9 +403,9 @@ The confidentiality and availability of the batch record rest on a supplier oper
 
 ___
 
-## Create Software Server
+## Create Software Server Element
 
-### Display Name
+### Server Name
 Veeva Vault Hosting and Support Service
 
 ### Qualified Name
@@ -388,26 +420,20 @@ AUS-SYS-050
 ### Description
 The hosting platform and support operation that the supplier runs behind Veeva Vault EBR.  The supplier's staff and tooling can reach the batch record store and control the availability of the service.  Identified by the threat model of AUS-SYS-026.  The inventory records Vault EBR as a system but not the supplier operation it depends on.  The hosting region, the supplier's access procedures and the assurance reports held are to be confirmed.
 
-### Deployed Implementation Type
-Unclassified Software Server
-
 ### Category
 Acquired Systems
 
-### Deployment Status
-ACTIVE
+### Network Address
+To be confirmed
+
+### Capability Name
+Application Hosting
 
 ### Additional Properties
 - operatingSystem: To be confirmed
 - latestPatchLevel: To be confirmed
 - latestPatchDate: To be confirmed
 - inventoryStatus: Identified by threat model, to be confirmed on site
-
-### Zone Membership
-- business-systems
-
-### Is Own Anchor
-True
 
 ### Parent ID
 Data centre::AUS-DC
@@ -417,6 +443,19 @@ KnownLocation
 
 ### Parent at End1
 False
+
+___
+
+---
+___
+
+## Classify Zone Membership
+
+### Target Element
+SoftwareServer::AUS-SYS-050::SN-VHS-AU-TBC
+
+### Zone Membership
+- business-systems
 
 ___
 

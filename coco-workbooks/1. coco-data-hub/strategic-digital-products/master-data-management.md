@@ -187,9 +187,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -210,6 +207,9 @@ DataField::Coco::Product Master Data::Product Definition::Product Code
 DataStructure::Coco::Product Master Data::Product Definition
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -237,9 +237,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 120
 
@@ -261,6 +258,9 @@ DataStructure::Coco::Product Master Data::Product Definition
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -287,9 +287,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -308,6 +305,9 @@ DataStructure::Coco::Product Master Data::Product Definition
 
 ### Position
 3
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -334,9 +334,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -358,6 +355,9 @@ DataStructure::Coco::Product Master Data::Product Definition
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -384,9 +384,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 120
 
@@ -408,6 +405,9 @@ DataStructure::Coco::Product Master Data::Product Definition
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -434,9 +434,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -458,6 +455,9 @@ DataStructure::Coco::Product Master Data::Product Definition
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -484,9 +484,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -508,6 +505,9 @@ DataStructure::Coco::Product Master Data::Product Definition
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -534,9 +534,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -558,6 +555,9 @@ DataStructure::Coco::Product Master Data::Product Definition
 
 ### Position
 8
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -622,9 +622,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -645,6 +642,9 @@ DataField::Coco::Product Master Data::Pack Configuration::Pack Code
 DataStructure::Coco::Product Master Data::Pack Configuration
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -672,9 +672,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -696,6 +693,9 @@ DataStructure::Coco::Product Master Data::Pack Configuration
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -722,9 +722,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -743,6 +740,9 @@ DataStructure::Coco::Product Master Data::Pack Configuration
 
 ### Position
 3
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -769,9 +769,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -790,6 +787,9 @@ DataStructure::Coco::Product Master Data::Pack Configuration
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -816,9 +816,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 8
 
@@ -840,6 +837,9 @@ DataStructure::Coco::Product Master Data::Pack Configuration
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -866,9 +866,6 @@ boolean
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -887,6 +884,9 @@ DataStructure::Coco::Product Master Data::Pack Configuration
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -951,9 +951,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -974,6 +971,9 @@ DataField::Coco::Product Master Data::Handling Requirement::Product Code
 DataStructure::Coco::Product Master Data::Handling Requirement
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -1001,9 +1001,6 @@ float
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1022,6 +1019,9 @@ DataStructure::Coco::Product Master Data::Handling Requirement
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1048,9 +1048,6 @@ float
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1069,6 +1066,9 @@ DataStructure::Coco::Product Master Data::Handling Requirement
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1095,9 +1095,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 20
 
@@ -1119,6 +1116,9 @@ DataStructure::Coco::Product Master Data::Handling Requirement
 
 ### Position
 4
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1145,9 +1145,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -1166,6 +1163,9 @@ DataStructure::Coco::Product Master Data::Handling Requirement
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1192,9 +1192,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1213,6 +1210,9 @@ DataStructure::Coco::Product Master Data::Handling Requirement
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1277,9 +1277,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -1300,6 +1297,9 @@ DataField::Coco::Product Master Data::Authorised Market Assignment::Product Code
 DataStructure::Coco::Product Master Data::Authorised Market Assignment
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -1327,9 +1327,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 8
 
@@ -1351,6 +1348,9 @@ DataStructure::Coco::Product Master Data::Authorised Market Assignment
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -1377,9 +1377,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1401,6 +1398,9 @@ DataStructure::Coco::Product Master Data::Authorised Market Assignment
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1427,9 +1427,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1448,6 +1445,9 @@ DataStructure::Coco::Product Master Data::Authorised Market Assignment
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1474,9 +1474,6 @@ date
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -1495,6 +1492,9 @@ DataStructure::Coco::Product Master Data::Authorised Market Assignment
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1695,9 +1695,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1718,6 +1715,9 @@ DataField::Coco::Product Change Notifications::Product Change::Product Change Id
 DataStructure::Coco::Product Change Notifications::Product Change
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -1745,9 +1745,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -1769,6 +1766,9 @@ DataStructure::Coco::Product Change Notifications::Product Change
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1795,9 +1795,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1816,6 +1813,9 @@ DataStructure::Coco::Product Change Notifications::Product Change
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1842,9 +1842,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1863,6 +1860,9 @@ DataStructure::Coco::Product Change Notifications::Product Change
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1889,9 +1889,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1910,6 +1907,9 @@ DataStructure::Coco::Product Change Notifications::Product Change
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1974,9 +1974,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1997,6 +1994,9 @@ DataField::Coco::Product Change Notifications::Distribution Receipt::Product Cha
 DataStructure::Coco::Product Change Notifications::Distribution Receipt
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -2024,9 +2024,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 60
 
@@ -2048,6 +2045,9 @@ DataStructure::Coco::Product Change Notifications::Distribution Receipt
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -2074,9 +2074,6 @@ boolean
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2095,6 +2092,9 @@ DataStructure::Coco::Product Change Notifications::Distribution Receipt
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2121,9 +2121,6 @@ date
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -2142,6 +2139,9 @@ DataStructure::Coco::Product Change Notifications::Distribution Receipt
 
 ### Position
 4
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -2342,9 +2342,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -2365,6 +2362,9 @@ DataField::Coco::Open Metadata Catalogue Holdings::Catalogued Asset::Asset Ident
 DataStructure::Coco::Open Metadata Catalogue Holdings::Catalogued Asset
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -2392,9 +2392,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 120
 
@@ -2416,6 +2413,9 @@ DataStructure::Coco::Open Metadata Catalogue Holdings::Catalogued Asset
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2442,9 +2442,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 60
 
@@ -2466,6 +2463,9 @@ DataStructure::Coco::Open Metadata Catalogue Holdings::Catalogued Asset
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2492,9 +2492,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 60
 
@@ -2516,6 +2513,9 @@ DataStructure::Coco::Open Metadata Catalogue Holdings::Catalogued Asset
 
 ### Position
 4
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -2542,9 +2542,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 40
 
@@ -2566,6 +2563,9 @@ DataStructure::Coco::Open Metadata Catalogue Holdings::Catalogued Asset
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -2592,9 +2592,6 @@ boolean
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2613,6 +2610,9 @@ DataStructure::Coco::Open Metadata Catalogue Holdings::Catalogued Asset
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2639,9 +2639,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 20
 
@@ -2663,6 +2660,9 @@ DataStructure::Coco::Open Metadata Catalogue Holdings::Catalogued Asset
 
 ### Position
 7
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
