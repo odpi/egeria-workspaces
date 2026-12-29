@@ -3844,7 +3844,7 @@ Winchester Manufacturing Control System subscribes to Personalised Manufacturing
 
 ___
 
-## Process Parameter Time Series
+## The Process Parameter Time Series product
 
 6 subscriber(s): Veeva Vault EBR (Austin, ongoing update subscription), Siemens Opcenter MES (Bucharest, ongoing update subscription), OpenText ECM (Bucharest, weekly refresh subscription), Edmonton Manufacturing Control System (Coco core, ongoing update subscription), Austin Manufacturing Control System (Coco core, ongoing update subscription), Winchester Manufacturing Control System (Coco core, ongoing update subscription).
 

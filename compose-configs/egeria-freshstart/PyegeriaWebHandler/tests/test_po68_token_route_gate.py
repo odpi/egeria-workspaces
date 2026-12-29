@@ -111,7 +111,7 @@ def client(app):
 def _session_cookie(user_id, egeria_token=None, key=SIGNING_KEY):
     """A Portal session (demo_token) as /api/auth/login sets it; freshstart's carries the user's Egeria
     token. Signed with the test key, so it is valid unless `key` says otherwise."""
-    from jose import jwt
+    import jwt
     claims = {"sub": user_id, "role": "user", "display_name": user_id,
               "exp": datetime.utcnow() + timedelta(hours=1)}
     if egeria_token is not None:

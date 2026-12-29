@@ -205,15 +205,23 @@ services:
       # ── Auth (Egeria-backed, no SQLite) ──────────────────────────────────────
       DEMO_MODE: "false"
       FEEDBACK_DB_PATH: "/app/demo-data/feedback.db"
+      # The Portal's own database login (favorites, feedback, demo accounts), used in every mode. No published default:
+      # shared-infra/gen-env.sh generates it, and fresh-start-local sets the login's password to match.
+      DEMO_DB_PASSWORD: "${DEMO_DB_PASSWORD:?DEMO_DB_PASSWORD is not set: run ./fresh-start-local, which generates one and sets the database login to match}"
       # No published default (RK-24b): gen-env.sh generates JWT_SECRET into .env on the first run and keeps it.
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET is not set: run ./fresh-start-local, which generates one into compose-configs/egeria-freshstart/.env}"
       SITE_URL: "${SITE_URL:-https://localhost:7843}"
       # Comma-separated Egeria user IDs that receive portal admin role.
       # Add your own admin userId here after first login.
       EGERIA_ADMIN_USERS: "bootstrap"
+      # Who may edit reference data lists besides administrators: Egeria user IDs, comma-separated.
+      EGERIA_LIST_EDITORS: "${EGERIA_LIST_EDITORS:-}"
       # Service account used to obtain fresh Egeria tokens for SecurityOfficer calls.
-      # Password must be set in .env as EGERIA_ADMIN_CALLER_PASSWORD (never here).
+      # Password must be set in .env as EGERIA_ADMIN_CALLER_PASSWORD (never here). The Admin pages
+      # (demo_config.EGERIA_ADMIN_CALLER_PASSWORD) read it under this name, so pass it through as well as
+      # EGERIA_USER_PASSWORD above; without this line, Admin refuses every user change.
       EGERIA_ADMIN_CALLER_ID: "bootstrap"
+      EGERIA_ADMIN_CALLER_PASSWORD: "${EGERIA_ADMIN_CALLER_PASSWORD:?set EGERIA_ADMIN_CALLER_PASSWORD in compose-configs/egeria-freshstart/.env - see the freshstart README, Required .env settings}"
       # Optional: override org name if not read from application.properties.
       EGERIA_ORG_NAME: "${EGERIA_ORG_NAME:-My Organisation}"
       EGERIA_USER_SECRETS_PATH: "/secrets/user-directory.omsecrets"

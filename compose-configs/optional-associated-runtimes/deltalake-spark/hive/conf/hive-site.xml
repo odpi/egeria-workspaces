@@ -23,15 +23,15 @@
   </property>
   <property>
     <name>fs.s3a.endpoint</name>
-    <value>http://minio:9000</value>
+    <value>http://dl-minio:9000</value>
   </property>
   <property>
     <name>fs.s3a.access.key</name>
-    <value>minioadmin</value>
+    <value>${env.MINIO_ROOT_USER}</value>
   </property>
   <property>
     <name>fs.s3a.secret.key</name>
-    <value>minioadmin123</value>
+    <value>${env.MINIO_ROOT_PASSWORD}</value>
   </property>
   <property>
     <name>fs.s3a.path.style.access</name>

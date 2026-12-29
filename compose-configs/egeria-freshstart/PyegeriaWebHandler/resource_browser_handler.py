@@ -65,7 +65,7 @@ from pydantic import BaseModel
 
 from egeria_auth import async_apply_token, lineage_key as _lineage_key, token_user as _token_user
 from result_cache import request_identity
-from egeria_error_mapping import raise_egeria_http_error
+from egeria_error_mapping import describe_bulk_item_error, raise_egeria_http_error
 
 router = APIRouter(tags=["resource-browser"])
 
@@ -1117,19 +1117,26 @@ class MeaningBody(BaseModel):
     description: Optional[str] = None
 
 
+def _meaning_body(description: Optional[str]) -> dict:
+    """The request that proposes a term as a meaning.
+
+    Only properties Egeria's SemanticAssignmentProperties has: it refuses the whole request
+    (OPEN-METADATA-400-028) for any other. That is why there is no createdBy (Egeria records who
+    made the link itself, and the page reads it from there), and why it is termAssignmentStatus,
+    not "status" as pyegeria's docstring sample has it."""
+    props = {"class": "SemanticAssignmentProperties", "termAssignmentStatus": "PROPOSED"}
+    if description and description.strip():
+        props["description"] = description.strip()
+    return {"class": "NewRelationshipRequestBody", "properties": props}
+
+
 @router.post("/api/resource-browser/resource/{guid}/meanings",
              summary="Propose a glossary term as the meaning of a resource or column")
 async def add_meaning(guid: str, body: MeaningBody):
-    user = _require_signed_in()
+    _require_signed_in()
     try:
         client = await _explorer_async()
-        # termAssignmentStatus, not "status" as pyegeria's docstring sample has it: Egeria
-        # silently drops a property it does not know.
-        props = {"class": "SemanticAssignmentProperties", "termAssignmentStatus": "PROPOSED", "createdBy": user}
-        if body.description and body.description.strip():
-            props["description"] = body.description.strip()
-        await client._async_setup_semantic_assignment(
-            body.termGuid, guid, {"class": "NewRelationshipRequestBody", "properties": props})
+        await client._async_setup_semantic_assignment(body.termGuid, guid, _meaning_body(body.description))
         return JSONResponse(await _read_meanings(client, guid, with_columns=False))
     except HTTPException:
         raise
@@ -2302,7 +2309,7 @@ async def add_members(guid: str, body: MembersBody):
         try:
             await cm._async_add_to_collection(guid, g, body=_membership_body((body.rationale or "").strip() or None))
         except Exception as exc:
-            failed[g] = str(exc)[:200]
+            failed[g] = describe_bulk_item_error(exc)       # words only; the exception is logged
             logger.warning(f"resource-browser: add {g} to list {guid} failed: {exc}")
     out = await get_list(guid)
     if failed:
@@ -2370,7 +2377,7 @@ async def copy_list(guid: str, body: CopyBody):
         try:
             await cm._async_add_to_collection(target, g, body=_membership_body(m["rationale"] or None, m["confidence"]))
         except Exception as exc:
-            failed[g] = str(exc)[:200]
+            failed[g] = describe_bulk_item_error(exc)       # words only; the exception is logged
             logger.warning(f"resource-browser: copy {g} into list {target} failed: {exc}")
     out = await get_list(target)
     data = json.loads(out.body)

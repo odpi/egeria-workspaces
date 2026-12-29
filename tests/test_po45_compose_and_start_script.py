@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -37,7 +38,8 @@ def _config(cwd: Path, compose: str, env_extra: dict, tmp_path: Path):
     env_file.write_text("")
     env = {k: v for k, v in os.environ.items()
            if k not in ("QUICKSTART_PERSONA_PASSWORD", "EGERIA_ADMIN_CALLER_PASSWORD")}
-    env.update({"HOST_FQDN": "po45.test"}, **env_extra)
+    # JWT_SECRET became required (RK-24b) after this test was written; a placeholder lets config render.
+    env.update({"HOST_FQDN": "po45.test", "JWT_SECRET": "po45-test-placeholder", "DEMO_DB_PASSWORD": "placeholder"}, **env_extra)
     return subprocess.run(["docker", "compose", "--env-file", str(env_file), "-f", compose, "config", "--format", "json"],
                           cwd=cwd, env=env, capture_output=True, text=True, timeout=120)
 
@@ -57,6 +59,10 @@ def test_compose_config_needs_the_password_and_carries_only_the_key(tmp_path, cw
         envmap = cfg["services"][svc]["environment"]
         assert "EGERIA_USER_PASSWORD" in envmap                    # the key, checked without printing a value
         assert envmap["EGERIA_USER_PASSWORD"] == SENTINEL         # it is the variable, not a built-in
+    if var == "EGERIA_ADMIN_CALLER_PASSWORD":
+        # Admin (demo_config.EGERIA_ADMIN_CALLER_PASSWORD) reads this key; without it every user change is refused.
+        envmap = cfg["services"]["freshstart-pyegeria-web"]["environment"]
+        assert envmap.get("EGERIA_ADMIN_CALLER_PASSWORD") == SENTINEL
 
 
 # ── persona-password.sh: the quickstart start-script logic ─────────────────────────────────────────────
@@ -122,7 +128,12 @@ def test_freshstart_gen_env_carries_the_value_over_and_never_makes_one_up():
     src = (FS / "gen-env.sh").read_text()
     assert 'EGERIA_ADMIN_CALLER_PASSWORD_VAL="${EGERIA_ADMIN_CALLER_PASSWORD:-}"' in src
     assert "grep -E '^EGERIA_ADMIN_CALLER_PASSWORD=' .env" in src
-    assert "secret" not in src.lower().replace("secrets", "")                            # no built-in value
+    # No built-in value: the password is only ever read from the environment (empty when unset) or from .env. "secret" in
+    # a name (JWT_SECRET) or in the list of published values the script refuses is not a password.
+    sources = re.findall(r"^\s*EGERIA_ADMIN_CALLER_PASSWORD(?:_VAL)?=(.*)$", src, re.M)
+    allowed = ('"${EGERIA_ADMIN_CALLER_PASSWORD:-}"', "\"$(grep -E '^EGERIA_ADMIN_CALLER_PASSWORD=' .env ")
+    assert sources and all(s.startswith(allowed) for s in sources), sources
+    assert not re.search(r"""(?:=|:-|["'])secret(?:["'}\s]|$)""", src, re.M)
     assert "chmod 600 .env" in src
     echoes = [l for l in src.splitlines() if l.strip().startswith("echo")]
     assert not any("PASSWORD_VAL" in l for l in echoes)

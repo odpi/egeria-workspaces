@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright Contributors to the Egeria project.
+# The layout of the research store in notebook 08, written by hand. It names the folders each team may have and stops there.
+# A folder with nothing listed beneath it is accepted whatever it holds: what is inside each study is judged by that study's own layout.
+
+simulation/
+simulation/{sweep:sweep-[a-z]}/ [multiple]
+imaging/
+imaging/{study:study-[0-9]+}/ [multiple]

@@ -328,8 +328,9 @@ Run `helm test` before you expose the Portal. The canary does not test PO-83.
 The chart refuses an Ingress:
 
 - without `networkPolicy.enabled` (see above);
-- on quickstart with `demoMode: false`, because that Portal has no login gate. Use freshstart or `demoMode: true`,
-  or, in the demo posture only, set `allowUngatedPortal: true` (NOTES then prints a warning).
+- on quickstart with `demoMode: false`, because that Portal has no login gate. Use freshstart
+  ([`demoMode` doesn't work in 6.4](configuration.md#demomode)), or, in the demo posture only, set
+  `allowUngatedPortal: true` (NOTES then prints a warning).
 
 Set `portal.siteUrl` to the external URL so links in e-mails are right.
 

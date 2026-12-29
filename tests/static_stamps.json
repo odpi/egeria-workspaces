@@ -33,6 +33,66 @@
     {
      "stamp": "2026-12-10",
      "sha256": "fcb38a94ec7efc9db8768c86d8add45687d166e6f9775322ef9d521752e7a6fd"
+    },
+    {
+     "stamp": "2026-12-15",
+     "sha256": "19440e9f9b5764c5d1f962d9f9f10b0387f8bc75004ee94cac36c92a333e850f"
+    },
+    {
+     "stamp": "2026-12-16",
+     "sha256": "87a31940267e5e7a727e89b137a4cc0585b5a64799281f1f9ba932dd100e38ef"
+    },
+    {
+     "stamp": "2026-12-16b",
+     "sha256": "8842c57d7c6045c59a0103f89b3249d71c4d4acd3c56e90b98e6090369bdc048"
+    },
+    {
+     "stamp": "2026-12-16c",
+     "sha256": "cf9b8e60d9a022072cb64e8530a9563eb0348a4d8a48b0546eb98bebb2b8631c"
+    },
+    {
+     "stamp": "2026-12-19a",
+     "sha256": "25a52c222246dff7f260c6ce1652b38f681d82250a1f654265f34766c18eec8c"
+    },
+    {
+     "stamp": "2026-12-20a",
+     "sha256": "e2a57e90e690eda1244291252602792be58e6eebe76bc8fd93314fdc5776ecf3"
+    },
+    {
+     "stamp": "2026-12-21a",
+     "sha256": "c93a870f4412aa6035bde505463398406ff2b3c9fa9fe6b429a9d4c693e3e77a"
+    },
+    {
+     "stamp": "2026-12-21b",
+     "sha256": "e73e4024b2ea4801c867f8d1e513f6473430484e79c94477dcf6547047f08110"
+    },
+    {
+     "stamp": "2026-12-22a",
+     "sha256": "658dadbc29e463d082fedc657f4d6c13c2ad2cf622f3f33a07d8ef30b2e934ea"
+    },
+    {
+     "stamp": "2026-12-23a",
+     "sha256": "8144409205da13a7efcd81d72edf9b702c2c1ed0bef171cf0d89c030499d6d94"
+    },
+    {
+     "stamp": "2026-12-23b",
+     "sha256": "08404b966f488d73c97f285f38859bbe48142efb87665baae12685897f56107b"
+    },
+    {
+     "stamp": "2026-12-23c",
+     "sha256": "12e24ac878dde861b2c0a3f0a15ec72c06a758865112236c93cb6612b699adb4"
+    },
+    {
+     "stamp": "2026-12-24a",
+     "sha256": "424e0d2f0d616dce2885ac881c1353511ad76a61d21ce596cbf7fde52459e544"
+    },
+    {
+     "stamp": "2026-12-24b",
+     "sha256": "e51143014433b04947f1d80c9fde6f5619269d78090703c3f94ae1e68f67c877"
+    },
+    {
+     "stamp": "2026-12-24c",
+     "sha256": "0db576149001224018ac6283c63440e5af132d9bc376b711b68f20769edbcb48"
     }
    ]
   },
@@ -49,6 +109,26 @@
     {
      "stamp": "2026-12-10",
      "sha256": "642f5c13f75b7552950ebd9460e192aebcdb6376fc63c1535acf551175ebdc01"
+    }
+   ]
+  },
+  {
+   "script": "reference-data-editor.js",
+   "trees": [
+    "egeria-quickstart",
+    "egeria-freshstart"
+   ],
+   "pages": [
+    "type-explorer.html"
+   ],
+   "history": [
+    {
+     "stamp": "2026-12-24a",
+     "sha256": "46a1c5b027d6910cd752554d455553d064c31d59fe0a1ab8c98026d70440bd88"
+    },
+    {
+     "stamp": "2026-12-24b",
+     "sha256": "09c33ee0044eb04ca2b36ebdeeb0c6c6ba611a3bce9039c5125fccd4a1ef8fad"
     }
    ]
   }

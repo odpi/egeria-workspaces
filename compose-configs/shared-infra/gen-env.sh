@@ -129,6 +129,23 @@ if [[ -z "$PROVISIONER_PASSWORD_VAL" ]]; then
   echo "[shared-infra/gen-env.sh] Generated PROVISIONER_PASSWORD for the provisioner role (in .env)." >&2
 fi
 
+# demo_user's password: the Postgres user the Portal keeps its own data with (demo accounts, favorites, feedback), in both
+# stacks. Same rules as PROVISIONER_PASSWORD: the environment, then the existing .env, then a new random value, on an
+# existing install too. set-demo-db-password.sh sets the role's password from it just before the Portal is recreated,
+# and each stack's gen-env.sh copies it into that stack's .env for compose. Never a built-in default.
+DEMO_DB_PASSWORD_VAL="${DEMO_DB_PASSWORD:-}"
+if [[ -z "$DEMO_DB_PASSWORD_VAL" ]]; then
+  DEMO_DB_PASSWORD_VAL="$(read_existing_env DEMO_DB_PASSWORD)"
+fi
+if [[ -z "$DEMO_DB_PASSWORD_VAL" ]]; then
+  DEMO_DB_PASSWORD_VAL="$(openssl rand -hex 24 2>/dev/null || python3 -c 'import secrets; print(secrets.token_hex(24))')"
+  echo "[shared-infra/gen-env.sh] Generated DEMO_DB_PASSWORD for the demo_user role (in .env)." >&2
+fi
+if [[ ! "$DEMO_DB_PASSWORD_VAL" =~ ^[A-Za-z0-9]+$ ]]; then
+  echo "[shared-infra/gen-env.sh] STOP: DEMO_DB_PASSWORD may hold letters and digits only (it is written into .env files as it is)." >&2
+  exit 1
+fi
+
 TMP_ENV=".env.tmp"
 cat > "$TMP_ENV" <<EOF
 HOST_FQDN=${HOST_FQDN}
@@ -144,9 +161,10 @@ RESEND_FROM='${RESEND_FROM_VAL}'
 ALERT_EMAIL_TO='${ALERT_EMAIL_TO_VAL}'
 PGVECTOR_PASSWORD='${PGVECTOR_PASSWORD_VAL}'
 PROVISIONER_PASSWORD='${PROVISIONER_PASSWORD_VAL}'
+DEMO_DB_PASSWORD='${DEMO_DB_PASSWORD_VAL}'
 EOF
 mv -f "$TMP_ENV" .env
-# This file can now hold a Resend API key and the egeria_advisor and provisioner passwords, so it must not be world-readable.
+# This file can now hold a Resend API key and the egeria_advisor, provisioner and demo_user passwords, so it must not be world-readable.
 # The temp file above is created under the caller's umask (typically 0664), so
 # the mode has to be set explicitly after the move — same reasoning as
 # quick-start-local's `chmod 600` on .env.demo.

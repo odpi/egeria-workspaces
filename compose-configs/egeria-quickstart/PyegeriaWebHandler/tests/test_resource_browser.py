@@ -36,7 +36,8 @@ _NEEDED = {"_type_names", "_display_name", "_related", "_classifications", "_dat
            "_is_group", "_shared_with", "_groups_of",
            # structure
            "_related_recs", "_is_schema_attribute", "_is_schema_element", "_container_of", "_part_record",
-           "_group_label", "_attribute_noun", "_merge_reads", "_is_term", "_meanings_of"}
+           "_group_label", "_attribute_noun", "_merge_reads", "_is_term", "_meanings_of",
+           "_meaning_body"}
 # Helpers only the quickstart copy has yet (the freshstart copy is stale; see BACKLOG
 # "Mirror egeria-freshstart"): loaded when present, so _row can call them.
 _OPTIONAL = {"_has_scope", "_classifications_read", "_usage", "_usage_number"}
@@ -476,6 +477,35 @@ def test_meanings_are_terms_by_semantic_assignment(rb):
     other_rel = _part_item("t2", "GlossaryTerm", rel="RelatedTerm")
     out = rb["_meanings_of"]({"elementHeader": {}, "meanings": [t, not_term], "relatedTerms": [other_rel]})
     assert [(m["guid"], m["status"], m["assignedBy"]) for m in out] == [("t1", "PROPOSED", "erinoverview")]
+
+
+# What Egeria's SemanticAssignmentProperties accepts (with LabeledRelationshipProperties, which it extends).
+_SEMANTIC_ASSIGNMENT_PROPERTIES = {
+    "class", "typeName", "label", "description", "expression", "termAssignmentStatus", "confidence",
+    "steward", "stewardTypeName", "stewardPropertyName", "source", "notes"}
+
+
+@pytest.mark.parametrize("description", [None, "  ", " why it fits "])
+def test_a_proposed_meaning_sends_only_what_egeria_accepts(rb, description):
+    # Egeria refuses the whole request (400-028) for a property it does not know, such as createdBy.
+    body = rb["_meaning_body"](description)
+    assert body["class"] == "NewRelationshipRequestBody"
+    props = body["properties"]
+    assert set(props) <= _SEMANTIC_ASSIGNMENT_PROPERTIES
+    assert (props["class"], props["termAssignmentStatus"]) == ("SemanticAssignmentProperties", "PROPOSED")
+    assert props.get("description") == ("why it fits" if description and description.strip() else None)
+
+
+@pytest.mark.parametrize("env", sorted(_HANDLERS))
+def test_proposing_a_meaning_uses_that_body(env):
+    path = _HANDLERS[env]
+    if not path.exists():
+        pytest.skip(f"{path} not present in this checkout")
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    add = next(n for n in tree.body if isinstance(n, ast.AsyncFunctionDef) and n.name == "add_meaning")
+    call = next(n for n in ast.walk(add) if isinstance(n, ast.Call)
+                and getattr(n.func, "attr", "") == "_async_setup_semantic_assignment")
+    assert ast.unparse(call.args[2]) == "_meaning_body(body.description)"
 
 
 # ── TR-89: a repository is a SourceControlLibrary (and older ones a plain Asset) ──

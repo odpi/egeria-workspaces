@@ -1,0 +1,653 @@
+{
+ "layouts": [
+  {
+   "guid": "store-layout",
+   "qualifiedName": "DirectorySchemaType::store::1",
+   "displayName": "Store layout"
+  },
+  {
+   "guid": "campaign-layout-2",
+   "qualifiedName": "DirectorySchemaType::campaign::2",
+   "displayName": "Campaign layout 2"
+  }
+ ],
+ "related": {
+  "campaign-layout-2 ImplementedBy 2": [
+   {
+    "elementHeader": {
+     "guid": "campaign-rule-2",
+     "type": {
+      "typeName": "LayoutStandardRule",
+      "superTypeNames": [
+       "GovernanceRule",
+       "GovernanceControl",
+       "GovernanceDefinition",
+       "AuthoredReferenceable",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     }
+    },
+    "properties": {
+     "displayName": "Campaign layout 2 (advisory)",
+     "qualifiedName": "LayoutStandardRule::campaign::2",
+     "enforcementMode": "advisory"
+    }
+   }
+  ],
+  "campaign-layout-2 Schema 2": [],
+  "campaign-rule-2 GovernedBy 0": [
+   {
+    "elementHeader": {
+     "guid": "campaign-b",
+     "type": {
+      "typeName": "FileFolder",
+      "superTypeNames": [
+       "DataStore",
+       "DataAsset",
+       "Asset",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     }
+    },
+    "properties": {
+     "displayName": "Campaign B",
+     "qualifiedName": "FileFolder::/data/shared-store/campaigns/b",
+     "pathName": "/data/shared-store/campaigns/b",
+     "resourceName": "/data/shared-store/campaigns/b"
+    }
+   },
+   {
+    "elementHeader": {
+     "guid": "campaign-a",
+     "type": {
+      "typeName": "FileFolder",
+      "superTypeNames": [
+       "DataStore",
+       "DataAsset",
+       "Asset",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     }
+    },
+    "properties": {
+     "displayName": "Campaign A",
+     "qualifiedName": "FileFolder::/data/shared-store/campaigns/a",
+     "pathName": "/data/shared-store/campaigns/a",
+     "resourceName": "/data/shared-store/campaigns/a"
+    }
+   }
+  ],
+  "campaign-rule-2 ImplementedBy 1": [
+   {
+    "elementHeader": {
+     "guid": "campaign-layout-2",
+     "type": {
+      "typeName": "DirectorySchemaType",
+      "superTypeNames": [
+       "RootSchemaType",
+       "ComplexSchemaType",
+       "SchemaType",
+       "SchemaElement",
+       "AuthoredReferenceable",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     }
+    },
+    "properties": {
+     "displayName": "Campaign layout 2",
+     "qualifiedName": "DirectorySchemaType::campaign::2"
+    }
+   }
+  ],
+  "campaign-b FolderHierarchy 2": [
+   {
+    "elementHeader": {
+     "guid": "campaigns",
+     "type": {
+      "typeName": "FileFolder",
+      "superTypeNames": [
+       "DataStore",
+       "DataAsset",
+       "Asset",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     }
+    },
+    "properties": {
+     "displayName": "Campaigns",
+     "qualifiedName": "FileFolder::/data/shared-store/campaigns",
+     "pathName": "/data/shared-store/campaigns",
+     "resourceName": "/data/shared-store/campaigns"
+    }
+   }
+  ],
+  "campaign-a FolderHierarchy 2": [
+   {
+    "elementHeader": {
+     "guid": "campaigns",
+     "type": {
+      "typeName": "FileFolder",
+      "superTypeNames": [
+       "DataStore",
+       "DataAsset",
+       "Asset",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     }
+    },
+    "properties": {
+     "displayName": "Campaigns",
+     "qualifiedName": "FileFolder::/data/shared-store/campaigns",
+     "pathName": "/data/shared-store/campaigns",
+     "resourceName": "/data/shared-store/campaigns"
+    }
+   }
+  ],
+  "campaigns FolderHierarchy 2": [
+   {
+    "elementHeader": {
+     "guid": "store",
+     "type": {
+      "typeName": "FileFolder",
+      "superTypeNames": [
+       "DataStore",
+       "DataAsset",
+       "Asset",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     }
+    },
+    "properties": {
+     "displayName": "Shared store",
+     "qualifiedName": "FileFolder::/data/shared-store",
+     "pathName": "/data/shared-store",
+     "resourceName": "/data/shared-store"
+    }
+   }
+  ],
+  "store FolderHierarchy 2": [],
+  "store-layout ImplementedBy 2": [
+   {
+    "elementHeader": {
+     "guid": "store-rule",
+     "type": {
+      "typeName": "LayoutStandardRule",
+      "superTypeNames": [
+       "GovernanceRule",
+       "GovernanceControl",
+       "GovernanceDefinition",
+       "AuthoredReferenceable",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     }
+    },
+    "properties": {
+     "displayName": "Store layout (advisory)",
+     "qualifiedName": "LayoutStandardRule::store::1",
+     "enforcementMode": "advisory"
+    }
+   }
+  ],
+  "store-layout Schema 2": [],
+  "store-rule ImplementedBy 1": [
+   {
+    "elementHeader": {
+     "guid": "store-layout",
+     "type": {
+      "typeName": "DirectorySchemaType",
+      "superTypeNames": [
+       "RootSchemaType",
+       "ComplexSchemaType",
+       "SchemaType",
+       "SchemaElement",
+       "AuthoredReferenceable",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     }
+    },
+    "properties": {
+     "displayName": "Store layout",
+     "qualifiedName": "DirectorySchemaType::store::1"
+    }
+   }
+  ],
+  "store-rule GovernedBy 0": [
+   {
+    "elementHeader": {
+     "guid": "store",
+     "type": {
+      "typeName": "FileFolder",
+      "superTypeNames": [
+       "DataStore",
+       "DataAsset",
+       "Asset",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     }
+    },
+    "properties": {
+     "displayName": "Shared store",
+     "qualifiedName": "FileFolder::/data/shared-store",
+     "pathName": "/data/shared-store",
+     "resourceName": "/data/shared-store"
+    }
+   }
+  ],
+  "campaign-a Schema 1": [],
+  "campaign-b Schema 1": [],
+  "campaign-a GovernedBy 0": [
+   {
+    "elementHeader": {
+     "guid": "campaign-rule-2",
+     "type": {
+      "typeName": "LayoutStandardRule",
+      "superTypeNames": [
+       "GovernanceRule",
+       "GovernanceControl",
+       "GovernanceDefinition",
+       "AuthoredReferenceable",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     }
+    },
+    "properties": {
+     "displayName": "Campaign layout 2 (advisory)",
+     "qualifiedName": "LayoutStandardRule::campaign::2",
+     "enforcementMode": "advisory"
+    }
+   }
+  ],
+  "campaign-b GovernedBy 0": [
+   {
+    "elementHeader": {
+     "guid": "campaign-rule-2",
+     "type": {
+      "typeName": "LayoutStandardRule",
+      "superTypeNames": [
+       "GovernanceRule",
+       "GovernanceControl",
+       "GovernanceDefinition",
+       "AuthoredReferenceable",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     }
+    },
+    "properties": {
+     "displayName": "Campaign layout 2 (advisory)",
+     "qualifiedName": "LayoutStandardRule::campaign::2",
+     "enforcementMode": "advisory"
+    }
+   }
+  ],
+  "result-a-earlier ReportedAnnotation 0": [
+   {
+    "elementHeader": {
+     "guid": "survey-of-a-earlier",
+     "type": {
+      "typeName": "SurveyReport",
+      "superTypeNames": [
+       "Report",
+       "DataSet",
+       "DataAsset",
+       "Asset",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     },
+     "anchor": {
+      "classificationProperties": {
+       "anchorGUID": "campaign-a"
+      }
+     }
+    },
+    "properties": {
+     "displayName": "Survey report",
+     "qualifiedName": "SurveyReport::survey-of-a-earlier",
+     "startTime": "2026-11-05T22:59:13+00:00",
+     "completionTime": "2026-11-05T22:59:15+00:00",
+     "description": "Survey report for campaign-a by the folder-survey-service survey action service"
+    }
+   }
+  ],
+  "result-b-earlier ReportedAnnotation 0": [
+   {
+    "elementHeader": {
+     "guid": "survey-of-b-earlier",
+     "type": {
+      "typeName": "SurveyReport",
+      "superTypeNames": [
+       "Report",
+       "DataSet",
+       "DataAsset",
+       "Asset",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     },
+     "anchor": {
+      "classificationProperties": {
+       "anchorGUID": "campaign-b"
+      }
+     }
+    },
+    "properties": {
+     "displayName": "Survey report",
+     "qualifiedName": "SurveyReport::survey-of-b-earlier",
+     "startTime": "2026-11-05T23:00:37+00:00",
+     "completionTime": "2026-11-05T23:00:39+00:00",
+     "description": "Survey report for campaign-b by the folder-survey-service survey action service"
+    }
+   }
+  ],
+  "result-a ReportedAnnotation 0": [
+   {
+    "elementHeader": {
+     "guid": "survey-of-store",
+     "type": {
+      "typeName": "SurveyReport",
+      "superTypeNames": [
+       "Report",
+       "DataSet",
+       "DataAsset",
+       "Asset",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     },
+     "anchor": {
+      "classificationProperties": {
+       "anchorGUID": "store"
+      }
+     }
+    },
+    "properties": {
+     "displayName": "Survey report",
+     "qualifiedName": "SurveyReport::survey-of-store",
+     "startTime": "2026-11-06T19:31:44+00:00",
+     "completionTime": "2026-11-06T19:31:51+00:00",
+     "description": "Survey report for store by the folder-survey-service survey action service"
+    }
+   },
+   {
+    "elementHeader": {
+     "guid": "survey-of-a",
+     "type": {
+      "typeName": "SurveyReport",
+      "superTypeNames": [
+       "Report",
+       "DataSet",
+       "DataAsset",
+       "Asset",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     },
+     "anchor": {
+      "classificationProperties": {
+       "anchorGUID": "campaign-a"
+      }
+     }
+    },
+    "properties": {
+     "displayName": "Survey report",
+     "qualifiedName": "SurveyReport::survey-of-a",
+     "startTime": "2026-11-06T18:32:29+00:00",
+     "completionTime": "2026-11-06T18:32:31+00:00",
+     "description": "Survey report for campaign-a by the folder-survey-service survey action service"
+    }
+   }
+  ],
+  "result-b ReportedAnnotation 0": [
+   {
+    "elementHeader": {
+     "guid": "survey-of-store",
+     "type": {
+      "typeName": "SurveyReport",
+      "superTypeNames": [
+       "Report",
+       "DataSet",
+       "DataAsset",
+       "Asset",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     },
+     "anchor": {
+      "classificationProperties": {
+       "anchorGUID": "store"
+      }
+     }
+    },
+    "properties": {
+     "displayName": "Survey report",
+     "qualifiedName": "SurveyReport::survey-of-store",
+     "startTime": "2026-11-06T19:31:44+00:00",
+     "completionTime": "2026-11-06T19:31:51+00:00",
+     "description": "Survey report for store by the folder-survey-service survey action service"
+    }
+   },
+   {
+    "elementHeader": {
+     "guid": "survey-of-b",
+     "type": {
+      "typeName": "SurveyReport",
+      "superTypeNames": [
+       "Report",
+       "DataSet",
+       "DataAsset",
+       "Asset",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     },
+     "anchor": {
+      "classificationProperties": {
+       "anchorGUID": "campaign-b"
+      }
+     }
+    },
+    "properties": {
+     "displayName": "Survey report",
+     "qualifiedName": "SurveyReport::survey-of-b",
+     "startTime": "2026-11-06T18:33:51+00:00",
+     "completionTime": "2026-11-06T18:33:54+00:00",
+     "description": "Survey report for campaign-b by the folder-survey-service survey action service"
+    }
+   }
+  ],
+  "store Schema 1": [],
+  "store GovernedBy 0": [
+   {
+    "elementHeader": {
+     "guid": "store-rule",
+     "type": {
+      "typeName": "LayoutStandardRule",
+      "superTypeNames": [
+       "GovernanceRule",
+       "GovernanceControl",
+       "GovernanceDefinition",
+       "AuthoredReferenceable",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     }
+    },
+    "properties": {
+     "displayName": "Store layout (advisory)",
+     "qualifiedName": "LayoutStandardRule::store::1",
+     "enforcementMode": "advisory"
+    }
+   }
+  ],
+  "result-store ReportedAnnotation 0": [
+   {
+    "elementHeader": {
+     "guid": "survey-of-store",
+     "type": {
+      "typeName": "SurveyReport",
+      "superTypeNames": [
+       "Report",
+       "DataSet",
+       "DataAsset",
+       "Asset",
+       "Referenceable",
+       "OpenMetadataRoot"
+      ]
+     },
+     "anchor": {
+      "classificationProperties": {
+       "anchorGUID": "store"
+      }
+     }
+    },
+    "properties": {
+     "displayName": "Survey report",
+     "qualifiedName": "SurveyReport::survey-of-store",
+     "startTime": "2026-11-06T19:31:44+00:00",
+     "completionTime": "2026-11-06T19:31:51+00:00",
+     "description": "Survey report for store by the folder-survey-service survey action service"
+    }
+   }
+  ]
+ },
+ "elements": {
+  "campaign-a": {
+   "elementHeader": {
+    "guid": "campaign-a",
+    "type": {
+     "typeName": "FileFolder",
+     "superTypeNames": [
+      "DataStore",
+      "DataAsset",
+      "Asset",
+      "Referenceable",
+      "OpenMetadataRoot"
+     ]
+    }
+   },
+   "properties": {
+    "displayName": "Campaign A",
+    "qualifiedName": "FileFolder::/data/shared-store/campaigns/a",
+    "pathName": "/data/shared-store/campaigns/a",
+    "resourceName": "/data/shared-store/campaigns/a"
+   }
+  },
+  "campaign-b": {
+   "elementHeader": {
+    "guid": "campaign-b",
+    "type": {
+     "typeName": "FileFolder",
+     "superTypeNames": [
+      "DataStore",
+      "DataAsset",
+      "Asset",
+      "Referenceable",
+      "OpenMetadataRoot"
+     ]
+    }
+   },
+   "properties": {
+    "displayName": "Campaign B",
+    "qualifiedName": "FileFolder::/data/shared-store/campaigns/b",
+    "pathName": "/data/shared-store/campaigns/b",
+    "resourceName": "/data/shared-store/campaigns/b"
+   }
+  },
+  "store": {
+   "elementHeader": {
+    "guid": "store",
+    "type": {
+     "typeName": "FileFolder",
+     "superTypeNames": [
+      "DataStore",
+      "DataAsset",
+      "Asset",
+      "Referenceable",
+      "OpenMetadataRoot"
+     ]
+    }
+   },
+   "properties": {
+    "displayName": "Shared store",
+    "qualifiedName": "FileFolder::/data/shared-store",
+    "pathName": "/data/shared-store",
+    "resourceName": "/data/shared-store"
+   }
+  }
+ },
+ "conformance": {
+  "campaign-a": [
+   {
+    "guid": "result-a",
+    "typeName": "DirectoryStructureAnnotation",
+    "properties": {
+     "annotationType": "Directory Layout Conformance",
+     "conformanceScore": 97,
+     "expression": "case-{n:[0-9]+}/",
+     "jsonProperties": "{\"enforcementMode\": \"advisory\", \"checkedCount\": 117, \"violationCount\": 3, \"layoutStandard\": \"DirectorySchemaType::campaign::2\", \"rule\": \"LayoutStandardRule::campaign::2\", \"violations\": [{\"violationType\": \"UNEXPECTED_DIRECTORY\", \"offendingPath\": \"run-1/unexpected-1\", \"expectedPattern\": \"case-{n:[0-9]+}/\"}, {\"violationType\": \"UNEXPECTED_FILE\", \"offendingPath\": \"run-1/unexpected-2\", \"expectedPattern\": \"results.csv\"}, {\"violationType\": \"UNEXPECTED_DIRECTORY\", \"offendingPath\": \"run-1/unexpected-3\", \"expectedPattern\": \"case-{n:[0-9]+}/\"}]}"
+    }
+   },
+   {
+    "guid": "result-a-earlier",
+    "typeName": "DirectoryStructureAnnotation",
+    "properties": {
+     "annotationType": "Directory Layout Conformance",
+     "conformanceScore": 97,
+     "expression": "case-{n:[0-9]+}/",
+     "jsonProperties": "{\"enforcementMode\": \"advisory\", \"checkedCount\": 117, \"violationCount\": 3, \"layoutStandard\": \"DirectorySchemaType::campaign::1\", \"rule\": \"LayoutStandardRule::campaign::1\", \"violations\": [{\"violationType\": \"UNEXPECTED_DIRECTORY\", \"offendingPath\": \"run-1/unexpected-1\", \"expectedPattern\": \"case-{n:[0-9]+}/\"}, {\"violationType\": \"UNEXPECTED_FILE\", \"offendingPath\": \"run-1/unexpected-2\", \"expectedPattern\": \"results.csv\"}, {\"violationType\": \"UNEXPECTED_DIRECTORY\", \"offendingPath\": \"run-1/unexpected-3\", \"expectedPattern\": \"case-{n:[0-9]+}/\"}]}"
+    }
+   }
+  ],
+  "campaign-b": [
+   {
+    "guid": "result-b",
+    "typeName": "DirectoryStructureAnnotation",
+    "properties": {
+     "annotationType": "Directory Layout Conformance",
+     "conformanceScore": 100,
+     "expression": "case-{n:[0-9]+}/",
+     "jsonProperties": "{\"enforcementMode\": \"advisory\", \"checkedCount\": 49, \"violationCount\": 0, \"layoutStandard\": \"DirectorySchemaType::campaign::2\", \"rule\": \"LayoutStandardRule::campaign::2\", \"violations\": []}"
+    }
+   },
+   {
+    "guid": "result-b-earlier",
+    "typeName": "DirectoryStructureAnnotation",
+    "properties": {
+     "annotationType": "Directory Layout Conformance",
+     "conformanceScore": 50,
+     "expression": "case-{n:[0-9]+}/",
+     "jsonProperties": "{\"enforcementMode\": \"advisory\", \"checkedCount\": 8, \"violationCount\": 4, \"layoutStandard\": \"DirectorySchemaType::campaign::1\", \"rule\": \"LayoutStandardRule::campaign::1\", \"violations\": [{\"violationType\": \"UNEXPECTED_DIRECTORY\", \"offendingPath\": \"run-1/unexpected-1\", \"expectedPattern\": \"case-{n:[0-9]+}/\"}, {\"violationType\": \"UNEXPECTED_DIRECTORY\", \"offendingPath\": \"run-1/unexpected-2\", \"expectedPattern\": \"case-{n:[0-9]+}/\"}, {\"violationType\": \"UNEXPECTED_DIRECTORY\", \"offendingPath\": \"run-1/unexpected-3\", \"expectedPattern\": \"case-{n:[0-9]+}/\"}, {\"violationType\": \"UNEXPECTED_DIRECTORY\", \"offendingPath\": \"run-1/unexpected-4\", \"expectedPattern\": \"case-{n:[0-9]+}/\"}]}"
+    }
+   }
+  ],
+  "store": [
+   {
+    "guid": "result-store",
+    "typeName": "DirectoryStructureAnnotation",
+    "properties": {
+     "annotationType": "Directory Layout Conformance",
+     "conformanceScore": 100,
+     "expression": "case-{n:[0-9]+}/",
+     "jsonProperties": "{\"enforcementMode\": \"advisory\", \"checkedCount\": 18, \"violationCount\": 0, \"layoutStandard\": \"DirectorySchemaType::store::1\", \"rule\": \"LayoutStandardRule::store::1\", \"violations\": []}"
+    }
+   }
+  ]
+ },
+ "violations": {
+  "campaign-a": [],
+  "campaign-b": [],
+  "store": []
+ }
+}

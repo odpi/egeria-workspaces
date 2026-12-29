@@ -1,66 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the Egeria project
 #
-# Optional runtime: Trellis (Resource Explorer + Egeria Advisor), demo profile.
+# Optional runtime: Trellis (Resource Explorer and Egeria Advisor) in containers, beside the QuickStart.
 #
-# This follows the same shape as the sibling optional runtimes in this
-# directory (ollama/, prefect/): an overlay on top of egeria-workspaces-fs's
-# shared-infra network, brought up alongside it with `docker compose -f ...`.
-# See ../../shared-infra/shared-infra.yaml for the Postgres/Kroki service
-# names and port conventions referenced below, and
-# docs/runtime-architecture-plan.md (trellis repo) for the design this
-# implements: §1 "Process topology: profiles" (dev vs demo), §2 "Process
-# roles", §5 "LLM backend, model tiers".
+# It joins the network of the QuickStart's shared infrastructure, which must be running first. README.md in this folder
+# has the settings and the start command for each kind of machine. Never pass shared-infra.yaml in the same command.
 #
-# ── dev profile (NOT this file) ─────────────────────────────────────────────
-# On a dev box (Dev 1 / Dev 2 in the plan), the Trellis apps do NOT run from
-# this compose file at all. They run natively via `uv run` (`make re-web`,
-# `make ea-web` in the trellis repo), with reload, against the SAME
-# shared-infra + egeria-quickstart containers this optional runtime also
-# targets. The only thing dev mode borrows from this file is the assumption
-# that shared-infra's Postgres is reachable at localhost:5442 and Kroki at
-# localhost:6002 (both already published on the host — see shared-infra.yaml's
-# own comments on why: host processes not on egeria_network need a published
-# port). Dev mode runs ONE process with the worker role embedded in the web
-# process (`--embed-worker`, per the plan's §1/§2) so `make dev` stays one
-# command; it never runs the separate `trellis-re-worker` service below.
-#
-# ── demo profile (this file) ────────────────────────────────────────────────
-# Everything containerized: web role at a small number of uvicorn workers,
-# worker role as its own one-replica service, Ollama in a container (see the
-# docker-compose.ollama-*.yaml overlays in this directory for the GPU
-# variants). Bring up with:
-#
-#   docker compose \
-#     -f ../../shared-infra/shared-infra.yaml \
-#     -f ../ollama/docker-compose.yaml \
-#     [-f docker-compose.ollama-rocm.yaml | -f docker-compose.ollama-nvidia.yaml] \
-#     -f docker-compose.yaml up -d
-#
-# See README.md in this directory for the full per-box bring-up, model pull,
-# and Portal-wiring steps.
-#
-# ── Status (2026-09-04, end of day) ─────────────────────────────────────────
-#   Everything this file references now exists in the trellis repo on branch
-#   re/docs-consolidation-part-2:
-#   - images: `make images` in trellis builds trellis/resource-explorer:local
-#     and trellis/egeria-advisor:local (docker/Dockerfile.*, docs/packaging.md);
-#     CI publishes multi-arch images to ghcr.io/dwolfson/trellis-* on main.
-#   - the image ENTRYPOINT dispatches on the first argument to a process role
-#     (RE: web | worker | cli | tui | a2a; EA: web | cli | plans) and reads
-#     HOST, PORT, WORKERS and EMBED_WORKER — so `command:` below is the role
-#     name, never the raw CLI.
-#   - `resource-explorer worker` exists (worker.py; advisory-lock leader
-#     election per loop), and `web` takes --embed-worker/--workers.
-#   - Both apps read a model tier (EA: ADVISOR_MODEL_TIER, RE: EXPLORER_MODEL_TIER;
-#     one TRELLIS_MODEL_TIER in .env feeds both; dev | demo-gpu | demo-cpu), which sets the
-#     per-slot models, num_ctx and the RAG context budget app-side.
-#   Not yet: the A2A role has no auth and is not exposed here; the run queue
-#   (plan step 2b) is pending, so a long survey still runs in the process
-#   that received it.
+# - The images' first argument is the process role: web or worker for Resource Explorer, web for Egeria Advisor.
+# - TRELLIS_MODEL_TIER in .env feeds both apps, and sets the context size and how much text each question may use.
+# - A Trellis developer runs the apps from a checkout instead, against the same shared Postgres (localhost:5442) and
+#   Kroki (localhost:6002).
 services:
   trellis-re-web:
-    image: trellis/resource-explorer:local
+    image: "${TRELLIS_RE_IMAGE:-trellis/resource-explorer:local}"
     volumes:
       - trellis-re-data:/app/data
     container_name: trellis-re-web
@@ -96,9 +48,9 @@ services:
       PGVECTOR_PORT: "5442"
       PGVECTOR_DBNAME: egeria_advisor
       PGVECTOR_USER: egeria_advisor
-      PGVECTOR_PASSWORD: "${PGVECTOR_PASSWORD:?set PGVECTOR_PASSWORD (TR-12)}"
+      PGVECTOR_PASSWORD: "${PGVECTOR_PASSWORD:?set PGVECTOR_PASSWORD in .env}"
       PGVECTOR_SCHEMA: resource_explorer
-      # No REGISTRY_/FEEDBACK_/METRICS_DATABASE_URL: RE builds all three from PGVECTOR_* (trellis TR-12), and
+      # No REGISTRY_/FEEDBACK_/METRICS_DATABASE_URL: RE builds all three from PGVECTOR_*, and
       # there is no default password: compose refuses to start without PGVECTOR_PASSWORD in the env/.env.
 
       # ── Kroki — container-to-container URL (egeria-shared-kroki:8000, the
@@ -159,7 +111,7 @@ services:
     # the slim images have no wget, so do not override it here.
 
   trellis-re-worker:
-    image: trellis/resource-explorer:local
+    image: "${TRELLIS_RE_IMAGE:-trellis/resource-explorer:local}"
     # The image HEALTHCHECK curls the web port; the worker role serves no HTTP,
     # so that check would mark a healthy worker unhealthy. Liveness for the
     # worker is its advisory-lock ownership (see `make ps` / pg_locks).
@@ -188,9 +140,9 @@ services:
       PGVECTOR_PORT: "5442"
       PGVECTOR_DBNAME: egeria_advisor
       PGVECTOR_USER: egeria_advisor
-      PGVECTOR_PASSWORD: "${PGVECTOR_PASSWORD:?set PGVECTOR_PASSWORD (TR-12)}"
+      PGVECTOR_PASSWORD: "${PGVECTOR_PASSWORD:?set PGVECTOR_PASSWORD in .env}"
       PGVECTOR_SCHEMA: resource_explorer
-      # No REGISTRY_/FEEDBACK_/METRICS_DATABASE_URL: RE builds all three from PGVECTOR_* (trellis TR-12), and
+      # No REGISTRY_/FEEDBACK_/METRICS_DATABASE_URL: RE builds all three from PGVECTOR_*, and
       # there is no default password: compose refuses to start without PGVECTOR_PASSWORD in the env/.env.
       KROKI_URL: http://egeria-shared-kroki:8000
       EGERIA_PLATFORM_URL: https://host.docker.internal:9443
@@ -215,7 +167,7 @@ services:
       - "host.docker.internal:${HOST_GATEWAY_IP:-host-gateway}"
 
   trellis-ea-web:
-    image: trellis/egeria-advisor:local
+    image: "${TRELLIS_EA_IMAGE:-trellis/egeria-advisor:local}"
     volumes:
       - trellis-ea-data:/app/data
     container_name: trellis-ea-web
@@ -231,17 +183,14 @@ services:
       # another (each derives a per-hostname secret when unset).
       TRELLIS_JWT_SECRET: "${TRELLIS_JWT_SECRET:?set TRELLIS_JWT_SECRET in .env (openssl rand -hex 32)}"
       ADVISOR_DATA_PATH: /app/data
-      # ── Model tier (target state — see header note; inert today, EA has
-      # no tier concept yet). Included as a forward-compat placeholder;
-      # the model actually loaded today is OLLAMA_MODEL/OLLAMA_CODE_MODEL
-      # and advisor.yaml's per-slot models. ────────────────────────────────
+      # Sets the context size and how much text each question may use. The models are named below.
       ADVISOR_MODEL_TIER: "${TRELLIS_MODEL_TIER:-demo-cpu}"
 
       PGVECTOR_HOST: egeria-shared-postgres
       PGVECTOR_PORT: "5442"
       PGVECTOR_DBNAME: egeria_advisor
       PGVECTOR_USER: egeria_advisor
-      PGVECTOR_PASSWORD: "${PGVECTOR_PASSWORD:?set PGVECTOR_PASSWORD (TR-12)}"
+      PGVECTOR_PASSWORD: "${PGVECTOR_PASSWORD:?set PGVECTOR_PASSWORD in .env}"
 
       KROKI_URL: http://egeria-shared-kroki:8000
 

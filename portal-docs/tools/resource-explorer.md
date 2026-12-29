@@ -50,9 +50,9 @@ There are two addresses:
 | Setting | Used by | Default |
 |---|---|---|
 | `EGERIA_RESOURCE_EXPLORER_URL` | the browser (the portal tile and the SSO handoff) | `http://localhost:8810/` |
-| `RESOURCE_EXPLORER_API_URL` | the Portal server (the Curation Coverage tile) | `http://host.docker.internal:8813` |
+| `RESOURCE_EXPLORER_API_URL` | the Portal server (the Curation Coverage tile) | `http://host.docker.internal:8810` |
 
-RE currently runs on **8813**. It will move to **8810**; when it does, change `RESOURCE_EXPLORER_API_URL` to match.
+If Resource Explorer runs somewhere else, set both in `compose-configs/egeria-quickstart/.env` (`.env.demo` in demo mode).
 
 ---
 

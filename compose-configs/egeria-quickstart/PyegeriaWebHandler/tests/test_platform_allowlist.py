@@ -90,7 +90,7 @@ def test_empty_url_is_the_default():
 
 
 def test_allow_listed_is_allowed():
-    assert resolve_platform("https://EGERIA.home.test:9443/") == "https://EGERIA.home.test:9443/"
+    assert resolve_platform("https://EGERIA.home.test:9443/") == "https://EGERIA.home.test:9443"
 
 
 def test_extra_allowlist_env(monkeypatch):
@@ -396,3 +396,34 @@ def test_percent_encoded_url_key_is_still_gated(app_client, no_outbound):
     r = app_client.get(f"/api/local-dashboards?%75rl={FOREIGN}")
     assert r.status_code == 400
     assert no_outbound == []
+
+
+@pytest.mark.parametrize("extra", ["?", "?x=1", "/some/path?x=", "#", "/some/path#x", "/a\tb", "/a\nb", "/a b", "/\x00"])
+def test_a_platform_url_is_a_base_address_only(monkeypatch, extra):
+    """The Portal appends Egeria's paths to this URL, so nothing in it may swallow them."""
+    monkeypatch.setenv("EGERIA_PLATFORM_URL", "https://egeria-main:9443")
+    import egeria_auth
+    for kwargs in ({}, {"has_caller_password": True}):
+        with pytest.raises(egeria_auth.PlatformRefused) as e:
+            egeria_auth.resolve_platform("https://egeria-main:9443" + extra, **kwargs)
+        assert e.value.status_code == 400
+
+
+@pytest.mark.parametrize("url", ["https://egeria-main:9443", "https://egeria-main:9443/", "https://egeria-main:9443/egeria"])
+def test_a_platform_url_may_carry_a_proxy_prefix(monkeypatch, url):
+    monkeypatch.setenv("EGERIA_PLATFORM_URL", "https://egeria-main:9443")
+    import egeria_auth
+    assert egeria_auth.resolve_platform(url) == url.rstrip("/")
+
+
+def test_a_trailing_slash_is_dropped_from_query_and_body(monkeypatch):
+    """Egeria's paths are appended to this URL, and Egeria refuses the double slash."""
+    import egeria_auth
+    same = b"q=a%20b&url=https%3A%2F%2Fegeria.home.test%3A9443&x="
+    assert egeria_auth._query_with_base_address(same) == same and egeria_auth._query_with_base_address(b"") == b""
+    assert egeria_auth._query_with_base_address(b"q=a%2Fb/&url=https://h/&x=") == b"q=a%2Fb%2F&url=https%3A%2F%2Fh&x="
+
+    class Body(egeria_auth.PlatformBody):
+        url: str = ""
+    monkeypatch.setenv("EGERIA_PLATFORM_URL", "https://egeria-main:9443")
+    assert Body(url="https://egeria-main:9443/").url == "https://egeria-main:9443" and Body().url == ""

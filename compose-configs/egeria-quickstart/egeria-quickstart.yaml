@@ -338,8 +338,16 @@ services:
       EGERIA_KROKI_URL: "http://egeria-shared-kroki:8000"
       # ── Demo mode — set DEMO_MODE=true to enable public access with auth ──────
       DEMO_MODE: "false"
+      # Without Portal sign-in nobody is an administrator, except the Egeria user ids named here (comma-separated).
+      # An administrator can delete anyone's comment.
+      EGERIA_ADMIN_USERS: "${EGERIA_ADMIN_USERS:-}"
+      # Who may edit reference data lists besides administrators: Egeria user IDs, comma-separated.
+      EGERIA_LIST_EDITORS: "${EGERIA_LIST_EDITORS:-}"
       DEMO_DB_PATH: "/app/demo-data/demo.db"
       FEEDBACK_DB_PATH: "/app/demo-data/feedback.db"
+      # The Portal's own database login (favorites, feedback, demo accounts), used in every mode. No published default:
+      # shared-infra/gen-env.sh generates it, and quick-start-local sets the login's password to match.
+      DEMO_DB_PASSWORD: "${DEMO_DB_PASSWORD:?DEMO_DB_PASSWORD is not set: run ./quick-start-local, which generates one and sets the database login to match}"
       # No published default (PO-46b): quick-start-local's gen-env.sh generates JWT_SECRET into .env and keeps it.
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET is not set: run ./quick-start-local, which generates one into compose-configs/egeria-quickstart/.env}"
       SITE_URL: "${SITE_URL:-https://localhost:8843}"
@@ -368,6 +376,8 @@ services:
       EGERIA_ADVISOR_SSO_SECRET: "${EGERIA_ADVISOR_SSO_SECRET:-}"
       # Resource Explorer — same trellis family/SSO secret as Advisor above.
       EGERIA_RESOURCE_EXPLORER_URL: "${EGERIA_RESOURCE_EXPLORER_URL:-http://localhost:8810/}"
+      # Where the Portal itself calls Resource Explorer (the Curation Coverage tile); the one above is for browsers.
+      RESOURCE_EXPLORER_API_URL: "${RESOURCE_EXPLORER_API_URL:-http://host.docker.internal:8810}"
     extra_hosts:
       - "${HOST_FQDN}:${HOST_GATEWAY_IP:-host-gateway}"
       - "host.docker.internal:${HOST_GATEWAY_IP:-host-gateway}"

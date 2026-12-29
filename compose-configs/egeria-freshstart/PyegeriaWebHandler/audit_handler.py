@@ -398,6 +398,11 @@ class _UserStatusBody(BaseModel):
     status: str
 
 
+def _portal_accounts() -> set[str]:
+    """The accounts the Portal itself signs in to Egeria with."""
+    return {os.environ.get("EGERIA_USER", "erinoverview"), os.environ.get("EGERIA_ADMIN_CALLER_ID", "bootstrap")}
+
+
 @router.post("/api/audit/users/status", summary="Change a user's account status (admin only)")
 def set_user_status(request: Request, body: _UserStatusBody):
     # Privileged mutation — admin only. Reuse the demo/freshstart admin gate.
@@ -407,15 +412,22 @@ def set_user_status(request: Request, body: _UserStatusBody):
         _is_admin = None
     if _is_admin is not None and not _is_admin(request):
         raise HTTPException(status_code=403, detail="Changing an account status requires an administrator.")
+    if body.status != "AVAILABLE" and body.user_id in _portal_accounts():
+        raise HTTPException(status_code=409, detail=f"{body.user_id!r} is the account the Portal uses to work with "
+                                                    "Egeria, so it can only be set to AVAILABLE here.")
     try:
         so = _security_officer()
         # get-modify-put: fetch the account, set the new status, write it back.
         acc = so.get_user_account(body.platform_name, body.user_id, body.platform_guid)
         if not isinstance(acc, dict):
             raise HTTPException(status_code=404, detail=f"User {body.user_id!r} not found")
+        # What is saved is the account Egeria returned, so it must be the one asked for.
+        if acc.get("userId") != body.user_id:
+            raise HTTPException(status_code=404, detail=f"User {body.user_id!r} not found")
         acc = dict(acc)
         acc["userAccountStatus"] = body.status
-        so.set_user_account(body.platform_name, acc, body.platform_guid)
+        so.set_user_account(body.platform_name, {"class": "UserAccountRequestBody", "userAccount": acc},
+                            body.platform_guid)
     except HTTPException:
         raise
     except Exception as exc:

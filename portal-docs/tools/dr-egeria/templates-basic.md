@@ -411,6 +411,24 @@ Customer Record Schema
 Customer ID
 ```
 
+### Publish a folder layout to Egeria
+```markdown
+## Publish Layout Specification
+### Layout Profile
+bids-dataset
+```
+
+Running it again updates the published copy instead of making a second one.
+
+### View a published folder layout
+```markdown
+## View Layout Specification
+### Layout Profile
+bids-dataset
+```
+
+Both need Egeria 6.4.
+
 
 ---
 

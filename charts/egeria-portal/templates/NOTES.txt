@@ -22,8 +22,8 @@ Portal's service user. Demo only; never on a network you do not control.
 {{- end }}
 {{- if .Values.demoMode }}
 
-demoMode needs a Portal image with the TR-134 change (it reads DEMO_DB_PATH; an older image defaults to Postgres and
-will not start or will lose its accounts). The demo database is SQLite at /app/demo-data/demo.db on the Portal volume.
+WARNING: demoMode doesn't work in 6.4. The Portal in this release can't use the SQLite database that the chart sets, so people
+can't register or sign in. For a Portal with a login, use environment=freshstart.
 {{- end }}
 {{- if and .Values.ingress.enabled (eq .Values.environment "freshstart") }}
 

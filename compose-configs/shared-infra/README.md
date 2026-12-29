@@ -92,6 +92,37 @@ Its password is `PROVISIONER_PASSWORD` from `shared-infra/.env`. **There is no d
   host also runs the other stack, re-run its start script straight after (see above). Writing to the shared Postgres
   affects other users, so tell them first.
 
+### The Portal's database login
+`demo_user` is the Postgres user the Portal keeps its own data with: demo accounts, favorites and feedback, in the
+`coco_pharma` database. The quickstart and the freshstart share it. Its password is `DEMO_DB_PASSWORD` from
+`shared-infra/.env`. **There is no default password.**
+- `gen-env.sh` generates a random `DEMO_DB_PASSWORD` into `.env` (mode 600) when neither the environment nor `.env` has
+  one, on an existing install too, and keeps it on later runs. Use letters and digits only if you choose your own.
+- Each start script sets the login's password from it (`set-demo-db-password.sh`) just before it recreates the Portal,
+  which is given the same value. If that fails, the script stops and the Portal is not recreated.
+- **When you update this repository, run the start script straight after the pull.** The Portal runs its code from the
+  checkout and reloads it, so between the two it can't use its database, and says so.
+- **If one host runs both stacks, run both start scripts** after the password changes, which includes the first start
+  after this change. Until then the other Portal's new database connections fail; the script you ran says so.
+- To rotate it, put a new value in `.env`, or delete the line to have one generated, and run the start script again.
+- If the Portal's value and the login's don't match, the Portal still runs. Its log has one line naming
+  `DEMO_DB_PASSWORD`, and sign-in to the demo says it isn't available right now. Run the start script to fix it.
+
+**Going back to an earlier version.** An earlier version doesn't set this password. So check that version out, set the
+password to the one it uses (given in its `PyegeriaWebHandler/demo-mode.md`) with the command below, then run its start
+script, which recreates the Portal. The value is read from your environment, not the command line:
+
+```bash
+read -rsp 'Password for demo_user: ' DEMO_DB_PASSWORD && export DEMO_DB_PASSWORD
+docker exec -i -e DEMO_DB_PASSWORD egeria-shared-postgres psql -p 5442 -U postgres -q -v ON_ERROR_STOP=1 <<'SQL'
+\getenv demo_password DEMO_DB_PASSWORD
+SET log_statement = 'none';
+SET pg_stat_statements.track_utility = off;
+ALTER ROLE demo_user WITH PASSWORD :'demo_password';
+SQL
+unset DEMO_DB_PASSWORD
+```
+
 ### Egeria operational data store (egeria_ods)
 
 The `egeria_ods` database receives Egeria's open metadata digital products - one table per product - so that the
@@ -137,10 +168,10 @@ Both root startup scripts (`quick-start-*` and `fresh-start-*`) call `ensure-sha
 3. starts OpenLineage proxy, Kafka, PostgreSQL, and Kroki when they are missing or stopped,
 4. waits until all services are ready.
 
-`ensure-shared-infra.sh` now also refreshes images during startup:
+On each run, `ensure-shared-infra.sh`:
 
-- it rebuilds the local proxy image with `docker compose build --pull`, and
-- it starts services with `docker compose up -d --pull always` so Docker checks for newer remote images before using cached ones.
+- rebuilds the local proxy image with `docker compose build --pull`, and
+- downloads the other images only if they are not on this machine yet.
 
 To bypass the local build cache for the proxy build, set `NO_CACHE=1` before running the script.
 
@@ -243,7 +274,7 @@ You can also manage the shared stack directly from this directory:
 ./ensure-shared-infra.sh
 NO_CACHE=1 ./ensure-shared-infra.sh
 docker compose -p egeria-shared-infra -f shared-infra.yaml build --pull proxy
-docker compose -p egeria-shared-infra -f shared-infra.yaml up -d --pull always proxy kafka postgres kroki kroki-mermaid
+docker compose -p egeria-shared-infra -f shared-infra.yaml up -d proxy kafka postgres kroki kroki-mermaid
 docker compose -p egeria-shared-infra -f shared-infra.yaml ps
 docker compose -p egeria-shared-infra -f shared-infra.yaml down
 ```

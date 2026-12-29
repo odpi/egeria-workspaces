@@ -41,3 +41,21 @@ def test_no_coco_intro_block():
 
 def test_no_my_egeria_tile():
     assert "/my-egeria/" not in PAGE
+
+
+def test_server_managed_sign_in_shows_the_user_and_log_out_not_personas():
+    """Freshstart signs people in with their own Egeria accounts. The home page used to hide Log out and offer
+    quickstart's personas whenever it wasn't in demo mode, which is always the case on freshstart."""
+    boot = PAGE[PAGE.index("if (!me.demo_mode) {"):PAGE.index("if (!me.authenticated) { window.location.href")]
+    assert "var serverManaged = !!me.server_managed_auth;" in boot
+    assert "if (!serverManaged) document.getElementById('logout-btn').style.display = 'none';" in boot
+    # the persona fetch comes after the server-managed return, so freshstart never offers personas
+    assert boot.index("if (serverManaged) { showSignedInUser(me); return; }") < boot.index("fetch('/api/demo/personas')")
+    fn = PAGE[PAGE.index("function showSignedInUser(me) {"):PAGE.index("// ── Persona UI")]
+    for el in ("persona-btn", "persona-cta", "persona-bio"):
+        assert f"getElementById('{el}').style.display = 'none'" in fn
+    assert "me.display_name || me.id" in fn
+
+
+def test_log_out_button_is_in_the_header():
+    assert 'id="logout-btn" onclick="doLogout()"' in PAGE

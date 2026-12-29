@@ -733,7 +733,7 @@
 
 <!-- Shared portal helpers: egeriaFetch (adds creds + auto 401-refresh), crossAppNavigate -->
 <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
-<script src="/static/egeria-shared-ui.js?v=2026-12-09-pele"></script>
+<script src="/static/egeria-shared-ui.js?v=2026-12-24-value-status"></script>
 <script src="/static/chart-render-guard.js?v=2026-12-02a"></script>
 <!-- Vega-Lite chart rendering (NEXT-10 P1) — same CDN trio pyegeria's own
      vega_to_html() assumes. Backend sends ready Vega-Lite specs; renderVega()
@@ -2129,6 +2129,7 @@ const dn=document.getElementById('donut'); if(dn){ dn.style.cursor='pointer'; dn
         var fp = [];
         fp.push(st.surveysFailed === 0 ? 'No failed surveys' : st.surveysFailed.toLocaleString() + ' failed survey report' + (st.surveysFailed === 1 ? '' : 's')
                 + (st.assetsSurveyFailedOnly ? ' · ' + st.assetsSurveyFailedOnly.toLocaleString() + ' asset' + (st.assetsSurveyFailedOnly === 1 ? ' has' : 's have') + ' only failed surveys' : ''));
+        if (st.surveysPartial) fp.push(st.surveysPartial.toLocaleString() + ' completed survey' + (st.surveysPartial === 1 ? '' : 's') + ' could not open every database');
         if (st.surveysUnknown) fp.push(st.surveysUnknown.toLocaleString() + ' with unknown outcome');
         fdesc.textContent = fp.join(' · ');
       }
@@ -2286,7 +2287,7 @@ const dn=document.getElementById('donut'); if(dn){ dn.style.cursor='pointer'; dn
     store.qualityAnnotatedAssets = d.qualityAnnotatedAssets; store.annotationsByType = d.annotationsByType;
     store.assetsWithSchema = d.assetsWithSchema; store.schemaAnalysedAssets = d.schemaAnalysedAssets;
     store.surveysCompleted = d.surveysCompleted; store.surveysFailed = d.surveysFailed;
-    store.surveysUnknown = d.surveysUnknown; store.assetsSurveyFailedOnly = d.assetsSurveyFailedOnly;
+    store.surveysUnknown = d.surveysUnknown; store.surveysPartial = d.surveysPartial; store.assetsSurveyFailedOnly = d.assetsSurveyFailedOnly;
     store.latestSurveyTime = d.latestSurveyTime; store.surveysCompleted7d = d.surveysCompleted7d;
     store.engineActionHealth = d.engineActionHealth;
     // render only after every value above is stored (this used to run before the survey values were set)

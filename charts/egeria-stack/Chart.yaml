@@ -3,7 +3,7 @@ name: egeria-stack
 description: "Egeria platform and Portal as one release (umbrella chart), with Resource Explorer as an option (re.enabled). Egeria Advisor comes in a later phase."
 type: application
 version: 0.1.0
-appVersion: "6.3"
+appVersion: "6.4"
 dependencies:
   - name: egeria-platform
     version: 0.1.0

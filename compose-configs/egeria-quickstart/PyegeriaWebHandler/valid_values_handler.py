@@ -176,12 +176,13 @@ def get_valid_value_properties(
     return JSONResponse({"properties": sorted(names), "total": len(names)})
 
 
-def _fallback_lookup(property_name: str, url=None, server=None, user_id=None, user_pwd=None) -> list:
+def _fallback_lookup(property_name: str, url=None, server=None, user_id=None, user_pwd=None) -> Optional[list]:
     """
     Fall back to find_metadata_elements when the primary REST lookup returns nothing.
     This handles properties whose valid values are registered against specific Egeria
     types (e.g. annotationType → ResourceProfileAnnotation) rather than globally.
-    Returns a list of flat dicts matching the format the REST API normally produces.
+    Returns a list of flat dicts matching the format the REST API normally produces, with each value's
+    contentStatus, which the REST API leaves out. None when it couldn't be read: that is not "no values".
     """
     expert = _get_expert(url, server, user_id, user_pwd)
     find_body = {
@@ -209,7 +210,7 @@ def _fallback_lookup(property_name: str, url=None, server=None, user_id=None, us
         raw = expert.find_metadata_elements(find_body)
     except Exception as exc:
         logger.warning(f"fallback find_metadata_elements failed for {property_name}: {exc}")
-        return []
+        return None
 
     if not isinstance(raw, list):
         return []
@@ -238,10 +239,23 @@ def _fallback_lookup(property_name: str, url=None, server=None, user_id=None, us
             "isCaseSensitive": is_case,
             "ordinal":         ordinal,
             "propertyName":    property_name,
+            "contentStatus":   props.get("contentStatus") or "",
             "guid":            el.get("elementGUID", ""),
         })
     logger.info(f"fallback lookup for {property_name!r}: {len(results)} values via find_metadata_elements")
     return results
+
+
+def _same_value(value: dict, found: list) -> Optional[dict]:
+    """The value among `found` (all of the same property) that `value` is: by GUID when both carry one, else by the value.
+    The same value can be registered for several types; the one for every type is then meant, as `value` was read without a type."""
+    if value.get("guid"):
+        same = [f for f in found if f.get("guid") == value["guid"]]
+        if same:
+            return same[0]
+    same = [f for f in found if f.get("preferredValue") == value.get("preferredValue") and not (value.get("guid") and f.get("guid"))]
+    for_all = [f for f in same if "ValidMetadataValue::" in f.get("qualifiedName", "")]
+    return (for_all or same or [None])[0]
 
 
 @router.get("/api/valid-values/lookup", summary="Look up valid values for an Egeria property name")
@@ -282,13 +296,15 @@ def lookup_valid_values(
     # subtype-only values, this merge also backfills those fields onto matching primary
     # entries (matched by preferredValue) so the 3rd-column detail pane (which fetches
     # by guid) has something to select for every value, not just fallback-only ones.
+    statuses_read = False
     if not type_name:
         fallback = _fallback_lookup(property_name, url, server, user_id, user_pwd)
-        fallback_by_value = {v.get("preferredValue"): v for v in fallback}
+        statuses_read = fallback is not None
+        fallback = fallback or []
         for v in raw:
-            match = fallback_by_value.get(v.get("preferredValue"))
+            match = _same_value(v, fallback)
             if match:
-                for key in ("guid", "qualifiedName", "scope", "usage"):
+                for key in ("guid", "qualifiedName", "scope", "usage", "contentStatus"):
                     if not v.get(key) and match.get(key):
                         v[key] = match[key]
         seen = {v.get("preferredValue") for v in raw}
@@ -299,6 +315,8 @@ def lookup_valid_values(
         "type_name":     type_name,
         "values":        raw,
         "total":         len(raw),
+        # False: a value without a contentStatus may still have one; the menus then offer every value and say so.
+        "statusesRead":  statuses_read,
     })
 
 

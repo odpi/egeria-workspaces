@@ -73,7 +73,8 @@ def _serialize_vv_def(element: dict) -> dict:
         g   = reh.get("guid", "")
         n   = rep.get("displayName", "") or rep.get("name", "")
         if g:
-            parent_sets.append({"guid": g, "displayName": n})
+            on_link = rel.get("relationshipProperties") or {}
+            parent_sets.append({"guid": g, "displayName": n, "ordinal": on_link.get("ordinal")})
 
     return {
         "guid":           header.get("guid", ""),
@@ -89,6 +90,7 @@ def _serialize_vv_def(element: dict) -> dict:
         "usage":          props.get("usage", "") or "",
         "scope":          props.get("scope", "") or "",
         "status":         header.get("status", "") or "",
+        "ordinal":        props.get("ordinal"),
         "isDeprecated":   props.get("isDeprecated", False),
         "isCaseSensitive":props.get("isCaseSensitive", False),
         "mermaidGraph":   element.get("mermaidGraph", "") or props.get("mermaidGraph", "") or "",

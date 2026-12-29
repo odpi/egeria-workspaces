@@ -422,14 +422,36 @@ _command_names: Optional[set] = None
 _command_count_cache: dict[str, tuple[int, int]] = {}   # path -> (mtime_ns, count)
 
 
+def _commands_module():
+    """pyegeria's command specs, loaded. Its command_list isn't empty before that, so the specs tell whether they are."""
+    from md_processing.md_processing_utils import md_processing_constants as mpc
+    if not mpc.COMMAND_DEFINITIONS.get("Command Specifications"):
+        mpc.load_commands()
+    return mpc
+
+
+def _blocked(manifest: dict) -> Optional[str]:
+    """Why this batch must not run, or None. A manifest's `needsOption` ({"command", "option"}) names an option its files rely
+    on. An older pyegeria ignores an option it doesn't know: "Only Add Missing" would then replace what people changed."""
+    needs = manifest.get("needsOption")
+    if not needs:
+        return None
+    try:
+        command, option = needs["command"], needs["option"]
+        spec = _commands_module().get_command_spec(command) or {}
+        if any(a.get("name") == option for a in spec.get("Attributes") or []):
+            return None
+        return f"not run: the installed pyegeria doesn't have the option {option} on {command}. Update pyegeria first."
+    except Exception as exc:  # noqa: BLE001 - not knowing is no reason to run it
+        logger.warning(f"bootstrap_batches: couldn't check needsOption {needs!r}: {exc}")
+        return "not run: couldn't check whether the installed pyegeria has the option it needs."
+
+
 def _known_commands() -> set:
     global _command_names
     if _command_names is None:
         try:
-            from md_processing.md_processing_utils import md_processing_constants as mpc
-            if not mpc.command_list:
-                mpc.load_commands()
-            _command_names = {c.lower() for c in mpc.command_list}
+            _command_names = {c.lower() for c in _commands_module().command_list}
         except Exception as exc:  # noqa: BLE001
             logger.debug(f"bootstrap_batches: pyegeria command list unavailable, using verb regex: {exc}")
             _command_names = set()
@@ -829,6 +851,7 @@ def _apply_order(items: list[dict], order: list[str], key: str) -> list[dict]:
 
 def _batch_dict(batch_id: str, folder: Path, manifest: dict, files: list[str], warnings: list,
                 userids: Optional[dict] = None) -> dict:
+    blocked = _blocked(manifest)
     return {
         "id":             batch_id,
         "displayName":    manifest.get("displayName") or batch_id,
@@ -844,7 +867,8 @@ def _batch_dict(batch_id: str, folder: Path, manifest: dict, files: list[str], w
         # a signed-in user). bootstrap_monitor_handler reports each as done / pending / not
         # checked in /api/bootstrap/status; nothing runs them automatically.
         "manualSteps":    [st for st in (manifest.get("manualSteps") or []) if isinstance(st, dict)],
-        "warnings":       warnings,
+        "blocked":        blocked,
+        "warnings":       warnings + ([_warn("error", blocked)] if blocked else []),
         "userids":        userids or {},
     }
 
@@ -1094,6 +1118,9 @@ async def run_batch(batch: dict, timeout_seconds: int = _BATCH_TIMEOUT,
     run_all_enabled: a file that already ran earlier in the pass -- because
     two batches reach the same file, see discover_batches -- is skipped
     rather than run twice. Successful runs are noted in the run ledger."""
+    if batch.get("blocked"):
+        logger.warning(f"bootstrap batches: {batch['id']!r} {batch['blocked']}")
+        return [{"file": "*", "status": "failed", "message": batch["blocked"]}]
     results = []
     folder = Path(batch["path"])
     if seen is None:

@@ -3,7 +3,7 @@
 
 # 7. Layout semantics
 
-Workbooks that show what the layout recognizer in pyegeria, [`pyegeria.layout`](https://github.com/odpi/egeria-python/blob/main/docs/layout-recognition.md) (pinned to pyegeria 6.3.11) can say about a folder tree, by names
+Workbooks that show what the layout recognizer in pyegeria, [`pyegeria.layout`](https://github.com/odpi/egeria-python/blob/main/docs/layout-recognition.md) (in pyegeria 6.3.15 or later) can say about a folder tree, by names
 (and a few named manifest fields) only.
 
 Which layout profiles ship with pyegeria, which notebook here covers each, and what Egeria can validate of each, is
@@ -14,8 +14,8 @@ a page generated from the profiles themselves.
   survey? Generate a synthetic BIDS-shaped tree, check it against the `bids-dataset` profile, inject deviations, survey again (95% conformant;
   13 findings), report drift (13 new since last survey), then the real ds000117 file list, reported and not scored. That part runs locally with
   Python and PyYAML. A second, **trial** part records a hand-written layout (`bids-study-template.txt`) in an Egeria 6.4 platform, has Egeria
-  survey the two studies, and compares the findings (`layout_egeria.py`). It needs the network, uses pyegeria 6.3.11, and
-  writes elements named `trial-nb05-...`; without an Egeria password those cells do nothing. The Resource Explorer step is not wired up yet.
+  survey the two studies, and compares the findings (`layout_egeria.py`). It needs the network, needs pyegeria 6.3.15 or later, and
+  writes elements named `trial-nb05-...`; those cells do nothing until you set `WRITE_TO_EGERIA = True` in the notebook. The Resource Explorer step is not wired up yet.
   `layout_show.py`, beside the notebooks, draws the trees and tables.
 - [04a Simulation-case layout](04a%20simulation-case-layout.ipynb): which cases of a parametric FEA sweep exist, which ran, which are not part of
   the planned grid, and where are the results? Generate a synthetic CalculiX-shaped sweep, recognize it with `generic-relevance` alone
@@ -35,3 +35,14 @@ a page generated from the profiles themselves.
   the recognizer's candidate-copies report, then split each group by file size into equivalent and divergent copies (a notebook step); the
   versions are the known miss. The generator, `copies_gen.py`, sits beside the notebook, and `tests/` holds only its tests. Runs locally with
   Python and PyYAML only; the Egeria and content-hash steps are not wired up yet.
+- [08 One store, many layouts](08%20one-store-many-layouts.ipynb): is a shared store in order, and whose study needs attention? Generate a
+  store with two parameter sweeps and one imaging study, give the store a layout of its own (`research-store-template.txt`) and each study its
+  own, and check them together: the store passes while one sweep has three faults, and a fourth that only the full profile can see. That part
+  runs locally. A second, **trial** part records the three layouts, advisory rules and folder links in an Egeria 6.4 platform and has one survey
+  check all four folders, after first showing that a missing link leaves a study out with no error. It writes elements named `trial-nb08-...`;
+  those cells do nothing until you set `WRITE_TO_EGERIA = True` in the notebook. It needs pyegeria 6.3.15 or later, as do the
+  other notebooks here; releases before 6.3.13 don't carry a profile's list of files to ignore into the layout that Egeria checks.
+- [09 A drug submission's folders](09%20drug-submission-folders.ipynb): are the folders of a drug submission in order before the real checks?
+  Make a made-up application with three submissions, check it against the `ectd-submission` layout, check one with four faults, read the
+  findings, and see what isn't checked. **Checks names only. It does not open files, compare checksums or validate a submission.** Runs
+  locally. It needs pyegeria 6.3.19 or later.

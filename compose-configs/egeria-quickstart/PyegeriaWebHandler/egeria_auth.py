@@ -256,6 +256,12 @@ def normalize_platform_url(url: Optional[str]) -> Optional[str]:
     return f"{scheme}://{host}:{port}"
 
 
+def _base_address(url: str) -> str:
+    """`url` without surrounding spaces or trailing slashes. Every Egeria call appends "/..." to it, and Egeria
+    refuses the double slash that a trailing one would make."""
+    return url.strip().rstrip("/")
+
+
 def default_platform_url() -> str:
     return os.environ.get("EGERIA_PLATFORM_URL") or _DEFAULT_PLATFORM_URL
 
@@ -418,6 +424,36 @@ def remember_token(key: str, token: str) -> None:
     _token_reuse_prune(now)
 
 
+def forget_token(key: str, token: str) -> None:
+    """Stop reusing `token` for `key`. A newer token another request has stored meanwhile is left alone."""
+    hit = _TOKEN_REUSE.get(key)
+    if hit and hit[0] == token:
+        _TOKEN_REUSE.pop(key, None)
+
+
+# An Egeria platform signs its tokens with a key it makes at start-up, so a restart ends every token it
+# issued, whatever their exp says. Before a stored token is handed back, the platform is asked whether it
+# still accepts it. The origin call needs no sign-in, but the platform answers 401 when a token is sent that
+# it does not accept. About 12 ms on hedwig, against 275 ms to mint.
+_TOKEN_CHECK_PATH = "/open-metadata/platform-services/server-platform/origin"
+_TOKEN_CHECK_TIMEOUT = 3.0
+
+
+async def platform_accepts_token(url: str, token: str) -> bool:
+    """False only when the platform answers 401 to `token`. Any other answer, or none, says nothing about
+    the token (the platform may be starting or busy), so it stays in use, as it did before this check.
+    `url` must already have passed resolve_platform."""
+    import httpx
+    from pyegeria.core import _globals       # ssl_verify: the certificate check the sign-in itself uses
+    try:
+        async with httpx.AsyncClient(verify=_globals.ssl_verify, timeout=_TOKEN_CHECK_TIMEOUT) as client:
+            r = await client.get(url.rstrip("/") + _TOKEN_CHECK_PATH, headers={"Authorization": f"Bearer {token}"})
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        logger.info(f"could not check a stored token: {type(exc).__name__}")
+        return True
+    return r.status_code != 401
+
+
 def token_reuse_lock(key: str):
     import asyncio
     lock = _TOKEN_REUSE_LOCKS.get(key)
@@ -475,7 +511,8 @@ _CONNECT_AGAIN = ("Connect again: sign-ins to another platform are not kept when
 
 def resolve_platform(url: Optional[str], *, has_caller_password: bool = False,
                      token: Optional[str] = None) -> str:
-    """The one gate. Returns the platform URL to use, or raises PlatformRefused.
+    """The one gate. Returns the platform URL to use, without a trailing slash, or raises
+    PlatformRefused.
 
     - url empty -> the configured default;
     - a token minted here for another platform -> 401, whatever `url` is;
@@ -489,16 +526,18 @@ def resolve_platform(url: Optional[str], *, has_caller_password: bool = False,
     if not url or not str(url).strip():
         return default_platform_url()
     norm = normalize_platform_url(url)
-    if not norm:
+    # Every Egeria call appends its own path to this URL, so it is a base address only: a query or fragment
+    # would swallow that path. normalize_platform_url looks at scheme, host and port only.
+    if not norm or any(c in "?#" or c.isspace() or not c.isprintable() for c in str(url).strip()):
         raise PlatformRefused(400, "Invalid platform URL.")
     bound = token_platform(token)
     if token and bound and bound != norm:
         raise PlatformRefused(401, f"This sign-in was issued for a different platform. {_CONNECT_AGAIN if custom_platforms_allowed() else _CLEAR_ONLY}")
     if norm in allowed_platform_urls():
-        return url
+        return _base_address(url)
     if token:
         if bound == norm:
-            return url
+            return _base_address(url)
         raise PlatformRefused(401, f"This sign-in was not issued for that platform ({norm}). {_CONNECT_AGAIN if custom_platforms_allowed() else _CLEAR_ONLY}")
     if not has_caller_password:
         # With custom platforms off (DEMO_MODE) reconnecting with your own password would only hit the
@@ -509,7 +548,7 @@ def resolve_platform(url: Optional[str], *, has_caller_password: bool = False,
         raise PlatformRefused(400, f"This Portal only connects to its own platform, not {norm}. "
                                    "Clear the platform URL in the connection settings.")
     _refuse_internal_address(norm)
-    return url
+    return _base_address(url)
 
 
 def check_client_platform(client, token: Optional[str] = None) -> None:
@@ -554,9 +593,11 @@ class PlatformBody(BaseModel):
 
     @model_validator(mode="after")
     def _gate_platform(self):
-        resolve_platform(getattr(self, "url", None),
-                         has_caller_password=is_caller_password(getattr(self, "user_pwd", None)),
+        url = getattr(self, "url", None)
+        resolve_platform(url, has_caller_password=is_caller_password(getattr(self, "user_pwd", None)),
                          token=_egeria_token.get())
+        if url:
+            self.url = _base_address(url)   # what the route builds its client with
         refusal = named_user_refusal(getattr(self, "user_id", None), bool(getattr(self, "user_pwd", None)),
                                      _egeria_token.get())
         if refusal is not None:   # PO-41
@@ -573,6 +614,15 @@ class PlatformBody(BaseModel):
 
 
 _SAME_SITE_FETCH = ("same-origin", "none")
+
+
+def _query_with_base_address(query_string: bytes) -> bytes:
+    """The query string with each `url` value as _base_address gives it; unchanged when none differs. The routes
+    build their clients straight from this parameter."""
+    from urllib.parse import parse_qsl, urlencode
+    pairs = parse_qsl(query_string.decode("latin-1"), keep_blank_values=True)
+    fixed = [(k, _base_address(v) if k == "url" else v) for k, v in pairs]
+    return query_string if fixed == pairs else urlencode(fixed).encode("latin-1")
 
 
 def _query_platform_refusal(query_string: bytes, token: Optional[str],
@@ -706,6 +756,7 @@ class EgeriaTokenMiddleware:
         if refusal is not None:
             await _send_json(send, refusal.status_code, {"detail": refusal.detail})
             return
+        scope = {**scope, "query_string": _query_with_base_address(scope.get("query_string") or b"")}
         reset = _egeria_token.set(token)
         reset_fl = _for_lineage.set(for_lineage)
         try:

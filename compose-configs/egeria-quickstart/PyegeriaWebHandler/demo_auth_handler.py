@@ -39,7 +39,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from rate_limiter import ACCOUNT_EMAIL_LIMIT, LOGIN_LIMIT, limiter  # PO-83: per real client IP
 from fastapi.responses import JSONResponse, RedirectResponse
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError
 from loguru import logger
 import bcrypt as _bcrypt
 from pydantic import BaseModel, EmailStr
@@ -104,7 +105,7 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> Optiona
     try:
         payload = _decode_jwt(token)
         return db.get(User, payload["sub"])
-    except JWTError:
+    except PyJWTError:
         return None
 
 

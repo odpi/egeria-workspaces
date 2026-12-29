@@ -40,7 +40,7 @@ Resource Explorer (`trellis-re/`) installs on its own or inside the stack with `
 | Try the stack on a laptop (kind or another plain Kubernetes) | [docs/kubernetes.md — Quick start](docs/kubernetes.md#quick-start-on-kind-demo) |
 | Install for real on Kubernetes | [docs/kubernetes.md — Production-style install](docs/kubernetes.md#production-style-install) |
 | Install on OpenShift (or OpenShift Local) | [docs/openshift.md](docs/openshift.md) |
-| Run a public-demo style Portal (registration, demo login) | [docs/configuration.md — demoMode](docs/configuration.md#demomode) |
+| Run a public-demo style Portal (registration, demo login); doesn't work in 6.4 | [docs/configuration.md — demoMode](docs/configuration.md#demomode) |
 | Look up a value | [docs/configuration.md — Values reference](docs/configuration.md#values-reference) |
 | Verify, upgrade, uninstall or troubleshoot | [docs/operations.md](docs/operations.md) |
 | Change the charts or rerun the live tests | [docs/testing.md](docs/testing.md) |

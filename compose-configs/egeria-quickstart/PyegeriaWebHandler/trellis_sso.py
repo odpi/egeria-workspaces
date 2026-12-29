@@ -30,7 +30,7 @@ request's context.
 import time
 from typing import Optional
 
-from jose import jwt
+import jwt
 from loguru import logger
 
 from demo_config import EGERIA_ADVISOR_SSO_SECRET

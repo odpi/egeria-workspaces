@@ -12,7 +12,6 @@ services:
   pyegeria-web:
     environment:
       DEMO_MODE: "true"
-      DEMO_DB_HOST: "host.docker.internal"
       # demo_reset_handler.py's scheduled reset (DEMO_MODE-gated) stops/starts
       # EGERIA_CONTAINER_NAME via the Docker API. It goes through docker-proxy
       # below rather than a /var/run/docker.sock mount: this app faces the

@@ -23,7 +23,7 @@ Options:
                       the latest base image.
   --pyegeria-version VERSION
                       Pin pyegeria-web, jupyter and my-profile to a specific pyegeria
-                      release (e.g. 6.1.20). Persists in
+                      release (e.g. 6.3.19). Persists in
                       compose-configs/egeria-quickstart/.env.pyegeria, so plain re-runs
                       stay pinned; pass `latest` to clear the pin. Without a
                       pin, every run installs the latest release from PyPI
@@ -52,7 +52,7 @@ Options:
                       Before starting, pull the latest demo user/feedback data
                       (demo_auth + demo schemas) from another machine that
                       isn't running the Portal right now — e.g.
-                      --sync-from hedwig:egeria-workspaces/runtime-volumes/demo-sync
+                      --sync-from other-host:egeria-workspaces/runtime-volumes/demo-sync
                       Requires key-based SSH to HOST already working (unless
                       --remote-password is used). Failure only warns;
                       startup continues with local data.
@@ -105,11 +105,18 @@ Options:
                       ssh -L. Failure only warns.
   --skip-airflow-marquez
                       Don't deploy Airflow and Marquez, even with --demo.
+  --no-build          Start with the images already on this machine, as these
+                      scripts used to: a service's image is built only if it
+                      is missing. Without it, every run does a cached build of
+                      each service it starts, so a newer checkout's Dockerfiles
+                      (an Egeria pin, a pyegeria floor) reach the running stack;
+                      unchanged services are a quick cache hit.
   -h, --help          Show this help text.
 EOF
 }
 
 REFRESH_PLATFORM=0
+NO_BUILD=0
 REFRESH_PYEGERIA=default
 PYEGERIA_VERSION_REQUEST=""
 DEMO_MODE_FLAG=0
@@ -189,6 +196,10 @@ while [[ $# -gt 0 ]]; do
       ONLY_SYNC=1
       shift
       ;;
+    --no-build)
+      NO_BUILD=1
+      shift
+      ;;
     -h|--help)
       print_usage
       exit 0
@@ -213,50 +224,9 @@ if [[ "$DEMO_MODE_FLAG" -eq 1 || "$LAN_FLAG" -eq 1 ]]; then
 fi
 echo "[quick-start-local] Published ports bind to $(egeria_bind_description)."
 
-image_exists() {
-  local image_ref="$1"
-  $CONTAINER_ENGINE image inspect "$image_ref" >/dev/null 2>&1
-}
-
-ensure_service_image() {
-  local service_name="$1"
-  local image_ref="$2"
-  local required="${3:-1}"
-  local force_rebuild="${4:-0}"
-
-  if [[ "$force_rebuild" -eq 0 ]] && image_exists "$image_ref"; then
-    echo "[quick-start-local] Using existing local image for ${service_name}: ${image_ref}"
-    return 0
-  fi
-
-  if [[ "$force_rebuild" -eq 1 ]]; then
-    echo "[quick-start-local] Refreshing ${service_name} image (${image_ref}) to pull latest base image..."
-  else
-    echo "[quick-start-local] Local image missing for ${service_name} (${image_ref}); attempting build..."
-  fi
-  if ! $COMPOSE_CMD -p egeria-quickstart -f egeria-quickstart.yaml build "${COMPOSE_BUILD_FLAGS[@]}" "$service_name"; then
-    echo "[quick-start-local] Pull-enabled build failed for ${service_name}; retrying without pull..."
-    if ! $COMPOSE_CMD -p egeria-quickstart -f egeria-quickstart.yaml build "$service_name"; then
-      if [[ "$required" -eq 1 ]]; then
-        echo "[quick-start-local] ERROR: unable to build required service '${service_name}' and no local image exists (${image_ref})." >&2
-        return 1
-      fi
-      echo "[quick-start-local] WARNING: unable to build optional service '${service_name}'."
-      return 2
-    fi
-  fi
-
-  if image_exists "$image_ref"; then
-    return 0
-  fi
-
-  if [[ "$required" -eq 1 ]]; then
-    echo "[quick-start-local] ERROR: build finished but local image still not found for ${service_name} (${image_ref})." >&2
-    return 1
-  fi
-
-  return 2
-}
+source "$REPO_ROOT/compose-configs/shared-infra/service-image.sh"
+SERVICE_IMAGE_LOG="[quick-start-local]"
+SERVICE_IMAGE_COMPOSE=(-p egeria-quickstart -f egeria-quickstart.yaml)
 
 # Podman 3.x: podman-compose silently skips external networks at container creation.
 # Calling network connect on a running container takes effect immediately — the
@@ -318,17 +288,15 @@ cp -r compose-configs/egeria-quickstart/servers/qs-* "$TARGET_SERVER_DIR"/
 # and every view-server -> metadata-store call failing 401 until egeria-main
 # was restarted. Podman runs are unaffected (egeria-main is force-removed
 # before `up` there), but nothing here should depend on that.
-# Overwrite first, then prune files no longer shipped, so a running platform
-# never sees the directory empty.
+# Only the files the quickstart ships are written. Every other file stays: it belongs to somebody else, such as
+# resource-explorer.omsecrets, which holds logins that are kept nowhere else. If the quickstart ever stops shipping a
+# file, remove that one here by its name.
 RUNTIME_SECRETS_DIR="runtime-volumes/quickstart-platform-data/secrets"
 mkdir -p "$RUNTIME_SECRETS_DIR"
 # gen-env.sh first: PROVISIONER_PASSWORD must be in shared-infra/.env before install-secrets.py fills it in
 # (TR-28). ensure-shared-infra.sh below runs it again, which keeps the same value.
 compose-configs/shared-infra/gen-env.sh
 python3 compose-configs/shared-infra/install-secrets.py compose-configs/egeria-quickstart/secrets "$RUNTIME_SECRETS_DIR"
-for _secret in "$RUNTIME_SECRETS_DIR"/*; do
-  [[ -e "compose-configs/egeria-quickstart/secrets/$(basename "$_secret")" ]] || safe_rm_rf "$_secret"
-done
 
 compose-configs/shared-infra/ensure-shared-infra.sh
 compose-configs/egeria-quickstart/bin/apply-postgres-init.sh
@@ -389,6 +357,7 @@ pushd compose-configs/egeria-quickstart >/dev/null
   _advisor_url="$(_get_env_var EGERIA_ADVISOR_URL .env)"
   _advisor_secret="$(_get_env_var EGERIA_ADVISOR_SSO_SECRET .env)"
   _explorer_url="$(_get_env_var EGERIA_RESOURCE_EXPLORER_URL .env)"
+  _explorer_api_url="$(_get_env_var RESOURCE_EXPLORER_API_URL .env)"
   _alert_email="$(_get_env_var ALERT_EMAIL_TO .env)"
   # The Apache vhost hostnames for the two trellis apps (see the
   # ssl-define.conf block further down). Same trap a third time: they were
@@ -461,6 +430,7 @@ pushd compose-configs/egeria-quickstart >/dev/null
     # every run and the Portal tile silently falls back to http://localhost:8810/
     # -- wrong for anyone whose browser is not on this box.
     _explorer_url="$(_pick EGERIA_RESOURCE_EXPLORER_URL)"
+    _explorer_api_url="$(_pick RESOURCE_EXPLORER_API_URL)"
     _re_server_name="$(_pick EGERIA_RE_SERVER_NAME)"
     _ea_server_name="$(_pick EGERIA_EA_SERVER_NAME)"
     for _k in $_CARRY_MAIL_KEYS; do
@@ -572,6 +542,7 @@ SITE_URL=${_site_url_override}
 EGERIA_ADVISOR_URL=${_advisor_url}
 EGERIA_ADVISOR_SSO_SECRET=${_advisor_secret}
 EGERIA_RESOURCE_EXPLORER_URL=${_explorer_url}
+RESOURCE_EXPLORER_API_URL=${_explorer_api_url}
 EGERIA_RE_SERVER_NAME=${_re_server_name}
 EGERIA_EA_SERVER_NAME=${_ea_server_name}
 ALERT_EMAIL_TO=${_alert_email}
@@ -661,6 +632,7 @@ EOF
       echo "EGERIA_ADVISOR_URL=${_advisor_url}"
       echo "EGERIA_ADVISOR_SSO_SECRET=${_advisor_secret}"
       echo "EGERIA_RESOURCE_EXPLORER_URL=${_explorer_url}"
+      echo "RESOURCE_EXPLORER_API_URL=${_explorer_api_url}"
       echo "EGERIA_RE_SERVER_NAME=${_re_server_name}"
       echo "EGERIA_EA_SERVER_NAME=${_ea_server_name}"
       echo "ALERT_EMAIL_TO=${_alert_email}"
@@ -691,6 +663,7 @@ EOF
       if [[ -n "$_advisor_url" ]];    then echo "EGERIA_ADVISOR_URL=${_advisor_url}"; fi
       if [[ -n "$_advisor_secret" ]]; then echo "EGERIA_ADVISOR_SSO_SECRET=${_advisor_secret}"; fi
       if [[ -n "$_explorer_url" ]];   then echo "EGERIA_RESOURCE_EXPLORER_URL=${_explorer_url}"; fi
+      if [[ -n "$_explorer_api_url" ]]; then echo "RESOURCE_EXPLORER_API_URL=${_explorer_api_url}"; fi
       if [[ -n "$_re_server_name" ]]; then echo "EGERIA_RE_SERVER_NAME=${_re_server_name}"; fi
       if [[ -n "$_ea_server_name" ]]; then echo "EGERIA_EA_SERVER_NAME=${_ea_server_name}"; fi
       if [[ -n "$_alert_email" ]];    then echo "ALERT_EMAIL_TO=${_alert_email}"; fi
@@ -818,19 +791,30 @@ EOF
       pyegeria-web jupyter-hub my-profile
   fi
 
+  # The pyegeria images were built just above with the version arguments, or kept on purpose
+  # (--no-refresh-pyegeria, or PyPI unreachable), so they pass BUILT_ABOVE=1: a build here,
+  # without those arguments, would undo the pin. Only a missing image is built.
   echo "[quick-start-local] Ensuring core images are available (platform, pyegeria-web, jupyter, my-profile)..."
   ensure_service_image egeria-main egeria-quickstart-platform:local 1 "$REFRESH_PLATFORM"
-  ensure_service_image pyegeria-web egeria-quickstart-pyegeria-web:latest 1
-  ensure_service_image jupyter-hub egeria-quickstart-jupyter:local 1
-  ensure_service_image my-profile egeria-quickstart-my-profile:local 1
-  # Optional: alerts on egeria-main crashing/OOM-killing; harmless if the build fails.
-  ensure_service_image egeria-watchdog egeria-quickstart-egeria-watchdog:latest 0
+  ensure_service_image pyegeria-web egeria-quickstart-pyegeria-web:latest 1 0 1
+  ensure_service_image jupyter-hub egeria-quickstart-jupyter:local 1 0 1
+  ensure_service_image my-profile egeria-quickstart-my-profile:local 1 0 1
+  # Optional: alerts on egeria-main crashing/OOM-killing. A failed build with no existing image (return 2) must not
+  # stop the start under set -e: the stack starts without the watchdog, and says so.
+  WATCHDOG_SERVICE="egeria-watchdog"
+  if ! ensure_service_image egeria-watchdog egeria-quickstart-egeria-watchdog:latest 0; then
+    WATCHDOG_SERVICE=""
+    echo "[quick-start-local] WARNING: starting without egeria-watchdog (optional): no image could be built."
+  fi
 
   APACHE_BUILD_OK=1
   echo "[quick-start-local] Ensuring apache-web image is available (optional)..."
   if ! ensure_service_image apache-web egeria-quickstart-apache-web:latest 0; then
     APACHE_BUILD_OK=0
   fi
+
+  # As late as possible, and before the Portal is recreated: it stops this script if it fails (see the script's header).
+  ../shared-infra/set-demo-db-password.sh quickstart
 
   echo "[quick-start-local] Starting core quickstart stack..."
 
@@ -846,18 +830,18 @@ EOF
     # Use timeout: containers are created in ~30s; health may take minutes (handled below).
     timeout 60 $COMPOSE_CMD -p egeria-quickstart \
       "${COMPOSE_FILES[@]}" \
-      up -d egeria-main pyegeria-web jupyter-hub obsidian egeria-watchdog 2>&1 || true
+      up -d egeria-main pyegeria-web jupyter-hub obsidian ${WATCHDOG_SERVICE} 2>&1 || true
     _podman_fix_network quickstart-egeria-main quickstart-pyegeria-web \
                         quickstart-jupyter-work-full obsidian-quickstart
     # Apache hasn't started yet — no DNS restart needed here
   else
     if ! $COMPOSE_CMD -p egeria-quickstart \
       "${COMPOSE_FILES[@]}" \
-      up -d ${COMPOSE_PULL_FLAGS} egeria-main pyegeria-web jupyter-hub obsidian egeria-watchdog; then
+      up -d ${COMPOSE_PULL_FLAGS} egeria-main pyegeria-web jupyter-hub obsidian ${WATCHDOG_SERVICE}; then
       echo "[quick-start-local] Pull-enabled core up failed; retrying without pull and without build..."
       $COMPOSE_CMD -p egeria-quickstart \
         "${COMPOSE_FILES[@]}" \
-        up -d --no-build egeria-main pyegeria-web jupyter-hub obsidian egeria-watchdog
+        up -d --no-build egeria-main pyegeria-web jupyter-hub obsidian ${WATCHDOG_SERVICE}
     fi
   fi
 
@@ -979,8 +963,11 @@ if [[ "$AIRFLOW_MARQUEZ" -eq 1 ]]; then
   if [[ -f "${AM_COMPOSE_DIR}/airflow-marquez.yaml" ]]; then
     # The coco_data_hub connection signs in as provisioner with shared-infra's PROVISIONER_PASSWORD (TR-28).
     source compose-configs/shared-infra/export-provisioner-password.sh
+    # A cached build of the Airflow image each run, like the stack's own images (not with --no-build).
+    AM_UP_BUILD=(--build)
+    [[ "$NO_BUILD" -eq 1 ]] && AM_UP_BUILD=()
     EGERIA_BIND_IP="$AM_BIND_IP" \
-      $COMPOSE_CMD -f "${AM_COMPOSE_DIR}/airflow-marquez.yaml" -p airflow-marquez up -d \
+      $COMPOSE_CMD -f "${AM_COMPOSE_DIR}/airflow-marquez.yaml" -p airflow-marquez up -d ${AM_UP_BUILD[@]+"${AM_UP_BUILD[@]}"} \
       || echo "[quick-start-local] WARNING: Airflow/Marquez did not start. Core services are unaffected. Skip with --skip-airflow-marquez." >&2
   else
     echo "[quick-start-local] WARNING: ${AM_COMPOSE_DIR}/airflow-marquez.yaml not found; skipping Airflow and Marquez." >&2

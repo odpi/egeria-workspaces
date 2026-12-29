@@ -44,11 +44,19 @@ def _admin(request: Request) -> None:
         raise HTTPException(status_code=403, detail="The reset history is for administrators.")
 
 
+def _why(exc: BaseException) -> str:
+    """The first line of an error, or plain words when the database can't be used (its text holds the address)."""
+    from demo_db_access import DB_UNAVAILABLE, describe
+    if isinstance(exc, DB_UNAVAILABLE):
+        return describe(exc)
+    return str(exc).splitlines()[0][:200] if str(exc) else type(exc).__name__
+
+
 def _read(limit: int) -> list[dict]:
     """Rows newest first. Raises on any failure; the route turns that into `not read`."""
     from sqlalchemy import create_engine, text
-    from demo_config import DEMO_DB_URL
-    engine = create_engine(DEMO_DB_URL, pool_pre_ping=True)
+    from demo_db_access import demo_db_url
+    engine = create_engine(demo_db_url(), pool_pre_ping=True)
     try:
         with engine.connect() as conn:
             rows = conn.execute(text(f"SELECT {', '.join(_COLUMNS)} FROM demo.egeria_resets "
@@ -68,7 +76,7 @@ def resets_payload(limit: int = 20, reader=None) -> dict:
     try:
         rows = (reader or _read)(limit)
     except Exception as exc:  # noqa: BLE001
-        reason = str(exc).splitlines()[0][:200] if str(exc) else type(exc).__name__
+        reason = _why(exc)
         if "egeria_resets" in str(exc) and "does not exist" in str(exc):
             # The CLI creates the table when it records a reset, so no table means none recorded.
             return {"state": "none", "rows": [],
@@ -99,8 +107,8 @@ PORTAL_PORTS = (("postgres", "egeria-shared-postgres", 5442), ("kafka", "egeria-
 def _read_infra() -> Optional[dict]:
     """The newest demo.infra_checks row, or None. Raises on any failure (-> `not read`)."""
     from sqlalchemy import create_engine, text
-    from demo_config import DEMO_DB_URL
-    engine = create_engine(DEMO_DB_URL, pool_pre_ping=True)
+    from demo_db_access import demo_db_url
+    engine = create_engine(demo_db_url(), pool_pre_ping=True)
     try:
         with engine.connect() as conn:
             row = conn.execute(text("SELECT checked_at, host, compose_files, result FROM demo.infra_checks "
@@ -147,7 +155,7 @@ def infra_payload(reader=None, now=None, probe=None) -> dict:
     try:
         row = (reader or _read_infra)()
     except Exception as exc:  # noqa: BLE001
-        reason = str(exc).splitlines()[0][:200] if str(exc) else type(exc).__name__
+        reason = _why(exc)
         if "infra_checks" in str(exc) and "does not exist" in str(exc):
             return {**out, "state": "none", "message": NEVER_CHECKED}
         logger.info(f"infra health: not read: {reason}")

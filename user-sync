@@ -24,7 +24,7 @@ Options:
   -h, --help                    Show this help text.
 
 Example:
-  ./user-sync --sync-from hedwig:egeria-workspaces/runtime-volumes/demo-sync
+  ./user-sync --sync-from other-host:egeria-workspaces/runtime-volumes/demo-sync
 EOF
   exit 0
 fi

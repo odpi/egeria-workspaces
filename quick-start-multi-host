@@ -23,7 +23,7 @@ Options:
                       Before starting, pull the latest demo user/feedback data
                       (demo_auth + demo schemas) from another machine that
                       isn't running the Portal right now — e.g.
-                      --sync-from hedwig:egeria-workspaces/runtime-volumes/demo-sync
+                      --sync-from other-host:egeria-workspaces/runtime-volumes/demo-sync
                       Requires key-based SSH to HOST already working (unless
                       --remote-password is used). Failure only warns;
                       startup continues with local data.
@@ -102,17 +102,15 @@ cp -r compose-configs/egeria-quickstart/servers/qs-* "$TARGET_SERVER_DIR"/
 # and every view-server -> metadata-store call failing 401 until egeria-main
 # was restarted. Podman runs are unaffected (egeria-main is force-removed
 # before `up` there), but nothing here should depend on that.
-# Overwrite first, then prune files no longer shipped, so a running platform
-# never sees the directory empty.
+# Only the files the quickstart ships are written. Every other file stays: it belongs to somebody else, such as
+# resource-explorer.omsecrets, which holds logins that are kept nowhere else. If the quickstart ever stops shipping a
+# file, remove that one here by its name.
 RUNTIME_SECRETS_DIR="runtime-volumes/quickstart-platform-data/secrets"
 mkdir -p "$RUNTIME_SECRETS_DIR"
 # gen-env.sh first: PROVISIONER_PASSWORD must be in shared-infra/.env before install-secrets.py fills it in
 # (TR-28). ensure-shared-infra.sh below runs it again, which keeps the same value.
 compose-configs/shared-infra/gen-env.sh
 python3 compose-configs/shared-infra/install-secrets.py compose-configs/egeria-quickstart/secrets "$RUNTIME_SECRETS_DIR"
-for _secret in "$RUNTIME_SECRETS_DIR"/*; do
-  [[ -e "compose-configs/egeria-quickstart/secrets/$(basename "$_secret")" ]] || safe_rm_rf "$_secret"
-done
 
 compose-configs/shared-infra/ensure-shared-infra.sh
 compose-configs/egeria-quickstart/bin/apply-postgres-init.sh
@@ -230,6 +228,9 @@ EOF
 
   echo "[quick-start-multi-host] Building quickstart images (pulling newer base images when available)..."
   $COMPOSE_CMD -p egeria-quickstart -f egeria-quickstart.yaml build "${COMPOSE_BUILD_FLAGS[@]}"
+
+  # As late as possible, and before the Portal is recreated: it stops this script if it fails (see the script's header).
+  ../shared-infra/set-demo-db-password.sh quickstart
 
   echo "[quick-start-multi-host] Starting quickstart stack with external Kafka listeners..."
   $COMPOSE_CMD -p egeria-quickstart \

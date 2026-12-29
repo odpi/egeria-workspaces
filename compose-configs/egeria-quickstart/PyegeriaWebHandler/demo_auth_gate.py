@@ -29,8 +29,10 @@ from typing import Optional
 
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
-from jose import JWTError
+from jwt import PyJWTError
 from starlette.concurrency import run_in_threadpool
+
+from demo_db_access import DB_UNAVAILABLE, unavailable_response
 
 EDGE_HEADER = b"x-egeria-edge"
 
@@ -88,7 +90,7 @@ async def _authenticated(headers: dict) -> bool:
         return False
     try:
         user_id = _decode_jwt(token)["sub"]
-    except (JWTError, KeyError):
+    except (PyJWTError, KeyError):
         return False
     except HTTPException:   # PO-46b: no usable signing key, so no session can be trusted (fails closed)
         return False
@@ -110,8 +112,14 @@ class DemoAuthGateMiddleware:
             return
         headers = dict(scope["headers"])
         path = scope["path"]
-        if (EDGE_HEADER not in headers or scope["method"] == "OPTIONS"
-                or _is_public(path) or await _authenticated(headers)):
+        try:
+            allowed = (EDGE_HEADER not in headers or scope["method"] == "OPTIONS"
+                       or _is_public(path) or await _authenticated(headers))
+        except DB_UNAVAILABLE as exc:   # the session can't be checked, so it isn't trusted (fails closed)
+            response = unavailable_response(path, scope["method"], headers.get(b"accept", b"").decode("latin-1"), exc)
+            await response(scope, receive, send)
+            return
+        if allowed:
             await self.app(scope, receive, send)
             return
 

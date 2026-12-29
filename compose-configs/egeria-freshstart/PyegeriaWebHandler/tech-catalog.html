@@ -589,9 +589,9 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
      URL guarantees a fresh fetch regardless of prior cache state. -->
 <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
 <script>window.EGERIA_FOR_LINEAGE = true; window.EGERIA_FOR_LINEAGE_VISIBLE = false;  /* shown per-section by App */</script>
-<script src="/static/egeria-shared-ui.js?v=2026-12-09-pele"></script>
+<script src="/static/egeria-shared-ui.js?v=2026-12-24-value-status"></script>
 <script src="/static/catalog-back.js?v=2026-12-10"></script>
-<script src="/static/directory-layouts-ui.js?v=2026-12-10"></script>
+<script src="/static/directory-layouts-ui.js?v=2026-12-24c"></script>
 <script src="/static/file-state.js?v=2026-12-10"></script>
 <script>
 'use strict';
@@ -1367,10 +1367,24 @@ function SchemaRow({ row, tdStyle, tdDim, onNavigate }) {
   var view = React.useContext(ElementViewContext);
   var a = row.node;
   var classifs = a.classifications || [];
-  var terms = a.assignedTerms || [];
+  var terms = linksThatCount(a.assignedTerms), dataClasses = linksThatCount(a.assignedClasses);
+  var withdrawn = linksWithdrawn(a.assignedTerms).concat(linksWithdrawn(a.assignedClasses));
   var hasClassifs = classifs.length > 0;
   var hasTerms = terms.length > 0;
-  var hasExtra = hasClassifs || hasTerms;
+  var hasExtra = hasClassifs || hasTerms || dataClasses.length > 0 || withdrawn.length > 0;
+  // One group of links in the opened row. A term opens in the Glossary; the others are names.
+  function linkGroup(title, items, color, openIt) {
+    return items.length > 0 && React.createElement('div', { style: { borderLeft: '3px solid ' + color, paddingLeft: 8, marginTop: 4, marginBottom: 6 } },
+      React.createElement('div', { style: { fontSize: 11, fontWeight: 600, color: color } }, title),
+      items.map(function(t, i) {
+        return React.createElement('div', { key: t.guid + i, style: { fontSize: 11, color: 'var(--text)', display: 'flex', gap: 8, flexWrap: 'wrap' } },
+          openIt && onNavigate
+            ? React.createElement('a', { href: '#', onClick: function(e) { openIt(t, e); }, style: { color: 'var(--accent)', textDecoration: 'none' } }, t.displayName)
+            : t.displayName,
+          React.createElement(LinkMark, { item: t }),
+          React.createElement('span', { style: { color: 'var(--dim)' } }, linkFactsText(t)));
+      }));
+  }
   function openTerm(t, e) {
     e.stopPropagation();
     if (onNavigate) onNavigate({ guid: t.guid, displayName: t.displayName, section: 'glossary' });
@@ -1381,12 +1395,16 @@ function SchemaRow({ row, tdStyle, tdDim, onNavigate }) {
       onClick: hasExtra ? function() { setOpen(!open); } : undefined,
     },
       React.createElement('td', { style: Object.assign({}, tdStyle, { paddingLeft: 4 + row.depth * 16 }) },
-        React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 4 } },
+        React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' } },
           row.depth > 0 && React.createElement('span', { style: { color: 'var(--dim)' } }, '↳ '),
           hasExtra && React.createElement(FoldTriangle, { open: open, size: 10 }),
           a.displayName,
           hasClassifs && React.createElement('span', { style: { fontSize: 10, color: 'var(--classif)', border: '1px solid var(--classif)', borderRadius: 8, padding: '0 5px' } }, classifs.length),
-          hasTerms && React.createElement('span', { title: terms.map(function(t) { return t.displayName; }).join(', '), style: { fontSize: 10, color: 'var(--accent)', border: '1px solid var(--accent)', borderRadius: 8, padding: '0 5px' } }, '🧠 ' + terms.length),
+          hasTerms && React.createElement('span', { title: terms.map(function(t) { return t.displayName; }).join(', '), style: { fontSize: 10, color: 'var(--accent)', border: '1px solid var(--accent)', borderRadius: 8, padding: '0 5px', whiteSpace: 'nowrap' } }, '🧠 ' + terms.length),
+          dataClasses.length > 0 && React.createElement('span', { title: 'Data classes: ' + dataClasses.map(function(c) { return c.displayName; }).join(', '), style: { fontSize: 10, color: '#fb923c', border: '1px solid #fb923c', borderRadius: 8, padding: '0 5px', whiteSpace: 'nowrap' } },
+            '🏷️ ' + (dataClasses.length === 1 ? dataClasses[0].displayName : dataClasses.length)),
+          terms.concat(dataClasses).some(function(x) { return linkState(x) === 'not_confirmed'; }) && React.createElement('span', { style: { fontSize: 10, color: '#fbbf24', whiteSpace: 'nowrap' } }, 'not confirmed'),
+          React.createElement(LocatorLink, { item: a, short: true }),
           view && a.guid && React.createElement(ElementViewButton, { guid: a.guid, displayName: a.displayName, style: { marginLeft: 'auto' } })
         )
       ),
@@ -1396,16 +1414,9 @@ function SchemaRow({ row, tdStyle, tdDim, onNavigate }) {
     ),
     open && hasExtra && React.createElement('tr', null,
       React.createElement('td', { colSpan: 4, style: { padding: '2px 8px 10px', paddingLeft: 4 + row.depth * 16 + 14, borderBottom: '1px solid var(--border)' } },
-        hasTerms && React.createElement('div', { style: { borderLeft: '3px solid var(--accent)', paddingLeft: 8, marginTop: 4, marginBottom: hasClassifs ? 6 : 0 } },
-          React.createElement('div', { style: { fontSize: 11, fontWeight: 600, color: 'var(--accent)' } }, '🧠 Assigned glossary terms'),
-          terms.map(function(t) {
-            return React.createElement('div', { key: t.guid, style: { fontSize: 11, color: 'var(--text)' } },
-              onNavigate
-                ? React.createElement('a', { href: '#', onClick: function(e) { openTerm(t, e); }, style: { color: 'var(--accent)', textDecoration: 'none' } }, t.displayName)
-                : t.displayName
-            );
-          })
-        ),
+        linkGroup('🧠 Assigned glossary terms', terms, 'var(--accent)', openTerm),
+        linkGroup('🏷️ Data classes', dataClasses, '#fb923c'),
+        linkGroup('Withdrawn, no longer assigned', withdrawn, 'var(--dim)'),
         classifs.map(function(c) {
           return React.createElement('div', { key: c.typeName, style: { borderLeft: '3px solid var(--classif)', paddingLeft: 8, marginTop: 4 } },
             React.createElement('div', { style: { fontSize: 11, fontWeight: 600, color: 'var(--classif)' } }, c.typeName),
@@ -1432,7 +1443,8 @@ var SCHEMA_SORT_KEYS = [
 ];
 function _schemaMatches(a, q) {
   return listMatches(q, [a.displayName, a.dataType, a.typeName, a.description,
-    (a.assignedTerms || []).map(function(t) { return t.displayName; }),
+    linksThatCount(a.assignedTerms).concat(linksThatCount(a.assignedClasses)).map(function(t) {
+      return t.displayName + (linkState(t) === 'not_confirmed' ? ' not confirmed' : ''); }),
     (a.classifications || []).map(function(c) { return c.typeName; })]);
 }
 // Returns { rows: [{node, depth}], matched: n } for the visible tree.
@@ -1453,6 +1465,14 @@ function _schemaVisibleRows(nodes, depth, q, sort, out) {
   });
   return matched;
 }
+// What is missing from a database schema's tables (schema_tables.read_tables).
+function schemaTableNotes(d) {
+  if (d.tablesStatus === 'failed') return ['The tables couldn\u2019t be read. Refresh to try again.'];
+  var notes = [], n = function(x) { return x.toLocaleString(); };
+  if (d.tablesShown < d.tablesTotal) notes.push('Showing the first ' + n(d.tablesShown) + ' of ' + (d.tablesTotalAtLeast ? 'at least ' : '') + n(d.tablesTotal) + ' tables.');
+  if (d.tablesUnread > 0) notes.push('The columns of ' + (d.tablesUnread === 1 ? '1 table' : n(d.tablesUnread) + ' tables') + ' couldn\u2019t all be read.');
+  return notes;
+}
 function SchemaTable({ data, onNavigate }) {
   var lc = useListControls(null);
   var _s = React.useState({ col: null, dir: 'asc' }), sort = _s[0], setSort = _s[1];
@@ -1464,7 +1484,20 @@ function SchemaTable({ data, onNavigate }) {
   var tblHdr = { fontSize: 10, fontWeight: 700, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '4px 8px 4px 0', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap', position: 'relative' };
   var tdStyle = { fontSize: 11, padding: '3px 8px 3px 0', color: 'var(--text)', verticalAlign: 'top', borderBottom: '1px solid var(--border)', overflow: 'hidden', textOverflow: 'ellipsis' };
   var tdDim   = Object.assign({}, tdStyle, { color: 'var(--dim)', whiteSpace: 'nowrap' });
+  // How far to trust the badges: a missing badge must not read as "none" when a read was cut short or failed
+  // (semantic_links.badge_tree).
+  var limit = (data.termsReadLimit || 5000).toLocaleString();
+  function readNote(status, what, one) {
+    return status === 'capped' ? what + ' badges may be incomplete: the read stopped at ' + limit + ' links.'
+      : status === 'failed' ? what + ' badges could not be loaded; a row without a badge may still have ' + one + '.' : null;
+  }
+  var readNotes = [readNote(data.termsStatus, 'Glossary-term', 'a term'), readNote(data.classesStatus, 'Data class', 'a data class')].filter(Boolean);
+  readNotes = schemaTableNotes(data).concat(readNotes);
+  var allLinks = _flattenSchemaTree(data.attributes || [], 0, []).reduce(function(out, r) {
+    return out.concat(r.node.assignedTerms || [], r.node.assignedClasses || []); }, []);
   return React.createElement('div', null,
+    readNotes.map(function(n) { return React.createElement('div', { key: n, style: { fontSize: 11, color: '#fbbf24', marginBottom: 6 } }, n); }),
+    React.createElement(LinksWithoutStatus, { items: allLinks }),
     st && React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 } },
       React.createElement('span', { style: { fontSize: 12, color: 'var(--muted)' } }, 'Schema type:'),
       React.createElement('span', { style: { fontSize: 12, fontWeight: 600, color: 'var(--text)' } }, st.typeName || ''),
@@ -1473,10 +1506,10 @@ function SchemaTable({ data, onNavigate }) {
     ),
     total > 10 && React.createElement(ListControls, {
       lc: lc, shown: matched, total: total, noun: 'attributes',
-      placeholder: 'Filter attributes (name, type, description, term)…',
+      placeholder: 'Filter attributes (name, type, description, term, data class)…',
     }),
     total === 0
-      ? React.createElement('div', { style: { fontSize: 12, color: 'var(--dim)' } }, 'No attributes found.')
+      ? data.tablesStatus !== 'failed' && React.createElement('div', { style: { fontSize: 12, color: 'var(--dim)' } }, 'No attributes found.')
       : rows.length === 0
       ? React.createElement('div', { style: { fontSize: 12, color: 'var(--dim)', fontStyle: 'italic' } }, 'No attributes match the filter.')
       : React.createElement('table', { style: { width: '100%', borderCollapse: 'collapse', fontSize: 12, tableLayout: 'fixed' } },
@@ -1878,6 +1911,22 @@ function AssetRelationships({ rels, cardStyle, onNavigate }) {
   );
 }
 
+// ── The same item in the Resource Locator ─────────────────────────────────────
+// Its page there has the meaning, tags and notes. Folders, files, databases, tables and data sets.
+var LOCATOR_TYPES = ['FileFolder', 'DataFile', 'Database', 'RelationalTable', 'DataSet'];
+function locatorHref(item) {
+  var types = [item && item.typeName].concat((item && item.superTypeNames) || []);
+  return item && item.guid && LOCATOR_TYPES.some(function(t) { return types.indexOf(t) !== -1; })
+    ? '/resource-locator?guid=' + encodeURIComponent(item.guid) : '';
+}
+function LocatorLink({ item, short }) {
+  var href = locatorHref(item);
+  if (!href) return null;
+  return React.createElement('a', { href: href, target: '_blank', rel: 'noopener', title: 'Its meaning, tags and notes, in the Resource Locator',
+    onClick: function(e) { e.stopPropagation(); }, style: { fontSize: 11, color: 'var(--accent)', textDecoration: 'underline', whiteSpace: 'nowrap' } },
+    (short ? 'Resource Locator' : 'Meaning, tags and notes in the Resource Locator') + ' \u2197');
+}
+
 // ── Generic detail panel ──────────────────────────────────────────────────────
 function AssetDetail({ item, detailLoading, onNavigate, creds, sectionId }) {
   var _assetPersonaId = React.useContext(PersonaContext);
@@ -1915,6 +1964,7 @@ function AssetDetail({ item, detailLoading, onNavigate, creds, sectionId }) {
       React.createElement(CopyJsonButton, { data: item })
     ),
     item.typeName && React.createElement('div', { style: { display: 'inline-block', fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 10, background: 'rgba(96,165,250,0.12)', color: 'var(--accent)', marginBottom: 12 } }, item.typeName),
+    locatorHref(item) && React.createElement('div', { style: { marginBottom: 8 } }, React.createElement(LocatorLink, { item: item })),
     // Audit cross-links: skip for SurveyReports (no governance exceptions/certifications/licenses)
     item.typeName !== 'SurveyReport' && React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12, fontSize: 11, color: 'var(--dim)', flexWrap: 'wrap' } },
       React.createElement('span', null, '🛡️ Audit:'),
@@ -3957,7 +4007,8 @@ function App() {
   var _srvMgd    = useState(false), srvManaged = _srvMgd[0],    setSrvManaged = _srvMgd[1];
   var _demoMode  = useState(false), demoMode   = _demoMode[0],  setDemoMode   = _demoMode[1];
   var _ready     = useState(false), ready      = _ready[0],     setReady      = _ready[1];
-  var _navTarget = useState(null), navTarget  = _navTarget[0], setNavTarget  = _navTarget[1];
+  // ?view=layouts#data-assets opens the list of layouts.
+  var _navTarget = useState(function() { return dlLayoutsNavTarget(window.location.search, window.location.hash); }), navTarget  = _navTarget[0], setNavTarget  = _navTarget[1];
 
   // Deep-link: resolve ?guid= to the correct section+tab once creds are ready
   var _deepLinkGuid = useRef((function() {
@@ -3989,13 +4040,15 @@ function App() {
   var _showBack = useState(true), showBack = _showBack[0], setShowBack = _showBack[1];
   function setBackStack(next) { backRef.current = next; setBackStackState(next); }
   function restoreOrigin(o) {
-    setUnresolvedNav(null);
     setNavTarget(CatalogBack.restoreTarget(o));
     setSection(o.section);
   }
   function goBack() {
     var depth = backRef.current.length;
-    if (history.state && history.state.egeriaCatalogDepth === depth) { history.back(); return; }   // popstate restores
+    if (history.state && history.state.egeriaCatalogDepth === depth) {   // popstate restores
+      history.go(-1 - (history.state.dlSteps || 0));   // past what was opened inside Directory Layouts since
+      return;
+    }
     var r = CatalogBack.popTo(backRef.current, depth - 1);
     if (r.restore) { setBackStack(r.stack); setShowBack(true); restoreOrigin(r.restore); }
   }
@@ -4003,7 +4056,9 @@ function App() {
     function onPop(ev) {
       var d = (ev.state && ev.state.egeriaCatalogDepth) || 0;
       var r = CatalogBack.popTo(backRef.current, d);
-      if (r.restore) { setBackStack(r.stack); setShowBack(true); restoreOrigin(r.restore); }
+      if (r.restore) { setBackStack(r.stack); setShowBack(true); }
+      var place = dlPlaceInHistory(ev.state, window.__egeriaDirectoryLayoutsOnScreen, r.restore);
+      if (place) restoreOrigin(place);
     }
     window.addEventListener('popstate', onPop);
     return function() { window.removeEventListener('popstate', onPop); };
@@ -4055,11 +4110,14 @@ function App() {
         }
         var sec  = (nav && nav.section) || 'data-assets';
         var tab  = nav && nav.tab;
-        setSection(sec);
-        setNavTarget({ guid: guid, section: sec, tab: tab, displayName: disp });
+        // A link to a folder's layout result opens on Directory Layouts, not on the folder's own page.
+        var folderLayout = dlIsFolderResultLink(window.location.search, tab);
+        if (folderLayout) tab = 'directory-layouts';
         // Deep link consumed — drop ?guid= from the URL so a page refresh lands on
         // the resolved section instead of replaying this one-time navigation forever.
         history.replaceState(null, '', window.location.pathname + '#' + sec);
+        setSection(sec);
+        setNavTarget({ guid: guid, section: sec, tab: tab, displayName: disp, folderLayout: folderLayout });
       })
       .catch(function() {
         setSection('data-assets');

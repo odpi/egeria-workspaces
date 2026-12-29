@@ -9,7 +9,8 @@
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'demo_user') THEN
-    CREATE USER demo_user WITH LOGIN PASSWORD 'demo4egeria';
+    -- No password here: the start scripts set it (set-demo-db-password.sh).
+    CREATE USER demo_user WITH LOGIN;
   END IF;
 END
 $$;

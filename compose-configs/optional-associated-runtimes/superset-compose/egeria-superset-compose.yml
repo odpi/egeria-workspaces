@@ -55,7 +55,9 @@ services:
 
 
   superset:
-    env_file: docker/.env
+    env_file:
+      - docker/.env
+      - docker/.env-local  # this install's own key: run ./gen-secret-key.sh first
     image: *superset-image
     container_name: superset_app
     networks:
@@ -74,7 +76,9 @@ services:
     networks:
       - egeria_network
     command: ["/app/docker/docker-init.sh"]
-    env_file: docker/.env
+    env_file:
+      - docker/.env
+      - docker/.env-local  # this install's own key: run ./gen-secret-key.sh first
     depends_on: *superset-depends-on
     user: "root"
     volumes: *superset-volumes
@@ -87,7 +91,9 @@ services:
     networks:
       - egeria_network
     command: ["/app/docker/docker-bootstrap.sh", "worker"]
-    env_file: docker/.env
+    env_file:
+      - docker/.env
+      - docker/.env-local  # this install's own key: run ./gen-secret-key.sh first
     restart: unless-stopped
     depends_on: *superset-depends-on
     user: "root"
@@ -105,7 +111,9 @@ services:
     networks:
       - egeria_network
     command: ["/app/docker/docker-bootstrap.sh", "beat"]
-    env_file: docker/.env
+    env_file:
+      - docker/.env
+      - docker/.env-local  # this install's own key: run ./gen-secret-key.sh first
     restart: unless-stopped
     depends_on: *superset-depends-on
     user: "root"

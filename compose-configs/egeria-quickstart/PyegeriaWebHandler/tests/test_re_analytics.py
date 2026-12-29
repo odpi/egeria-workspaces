@@ -33,6 +33,8 @@ class _Resp:
 def _clean(monkeypatch):
     re_analytics._sessions.clear()
     monkeypatch.setattr("demo_config.EGERIA_ADVISOR_SSO_SECRET", "test-secret", raising=False)
+    # trellis_sso keeps its own copy of the secret (read at import), and PyJWT will not sign with an empty key.
+    monkeypatch.setattr("trellis_sso.EGERIA_ADVISOR_SSO_SECRET", "test-secret", raising=False)
     yield
     re_analytics._sessions.clear()
 

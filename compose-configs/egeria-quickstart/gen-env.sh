@@ -150,6 +150,17 @@ fi
 source "${SCRIPT_DIR}/persona-password.sh"
 resolve_persona_password .env "${SCRIPT_DIR}/PyegeriaWebHandler/personas.json"
 
+# DEMO_DB_PASSWORD: the password of the Postgres login the Portal keeps its own data with. Both stacks share the login, so
+# there is one value, in shared-infra/.env (shared-infra/gen-env.sh generates it); it is copied here for compose. An
+# exported value wins, as there. Without a shared-infra/.env (shared-infra on another machine) this .env's value is kept.
+DEMO_DB_PASSWORD_VAL="${DEMO_DB_PASSWORD:-}"
+for _demo_db_file in "${SCRIPT_DIR}/../shared-infra/.env" .env; do
+  if [[ -z "$DEMO_DB_PASSWORD_VAL" && -f "$_demo_db_file" ]]; then
+    DEMO_DB_PASSWORD_VAL="$(grep -E '^DEMO_DB_PASSWORD=' "$_demo_db_file" | head -n1 | cut -d= -f2- || true)"
+    DEMO_DB_PASSWORD_VAL="${DEMO_DB_PASSWORD_VAL%\'}"; DEMO_DB_PASSWORD_VAL="${DEMO_DB_PASSWORD_VAL#\'}"
+  fi
+done
+
 # JWT_SECRET (PO-46b, as RK-24b for freshstart): signs the Portal's session cookies. This script rewrites .env every
 # run, which used to drop it outside --demo, so the compose default (a value published in the repo) signed every
 # quickstart's sessions. An exported value wins, else .env.demo's (quick-start-local --demo writes it before calling
@@ -223,6 +234,7 @@ EGERIA_MEM_LIMIT=${EGERIA_MEM_LIMIT_VAL}
 EGERIA_CPU_LIMIT=${EGERIA_CPU_LIMIT_VAL}
 CONFIG_JSON="${CONFIG_JSON_ESCAPED}"
 QUICKSTART_PERSONA_PASSWORD=${QUICKSTART_PERSONA_PASSWORD_VAL}
+DEMO_DB_PASSWORD=${DEMO_DB_PASSWORD_VAL}
 EOF
 printf 'JWT_SECRET=%s\n' "$JWT_SECRET_VAL" >> "$TMP_ENV"
 printf 'MCP_ACCESS_TOKEN=%s\n' "$MCP_ACCESS_TOKEN_VAL" >> "$TMP_ENV"

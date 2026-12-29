@@ -60,7 +60,7 @@ def _egeria_jwt(sub, life=3600):
 
 
 def _session(user_id="peterprofile", key=SIGNING_KEY, life=timedelta(hours=1)):
-    from jose import jwt
+    import jwt
     claims = {"sub": user_id, "role": "user", "display_name": user_id,
               "egeria_token": _egeria_jwt(user_id), "exp": datetime.utcnow() + life}
     return jwt.encode(claims, key, algorithm="HS256")

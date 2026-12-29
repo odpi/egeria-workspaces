@@ -1,6 +1,7 @@
 create user egeria_admin with superuser login password 'admin4egeria';
 create user egeria_user with login password 'user4egeria';
-create user demo_user with login password 'demo4egeria';
+-- No password here: set-demo-db-password.sh sets it from DEMO_DB_PASSWORD; until then demo_user cannot sign in over TCP.
+create user demo_user with login;
 create user airflow_user with superuser login password 'user4airflow';
 create user marquez_user with superuser login password 'user4marquez';
 create user example_user with login password 'user4example';

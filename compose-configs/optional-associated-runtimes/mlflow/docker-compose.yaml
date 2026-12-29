@@ -8,20 +8,25 @@ services:
   # MinIO API (Default 9000) exposed on 9005
   # MinIO Console (Default 9001) exposed on 9006
   minio:
-    image: minio/minio:latest
+    # MinIO's own images are gone from Docker Hub and Quay. This is Milvus's copy of a MinIO release.
+    image: milvusdb/minio:RELEASE.2024-12-18T13-15-44Z@sha256:1dce27c494a16bae114774f1cec295493f3613142713130c2d22dd5696be6ad3
     container_name: mlflow_minio_server
     restart: always
     environment:
       MINIO_ROOT_USER: minio_access_key
       MINIO_ROOT_PASSWORD: minio_secret_key
     volumes:
-      - minio_data:/data # Persistent storage for artifacts
+      # Not the older minio_data volume: a newer MinIO wrote that one, and this release can't read it.
+      - mlflow_artifacts:/data # Persistent storage for artifacts
     ports:
       - "${EGERIA_BIND_IP:-127.0.0.1}:9005:9000" # Host: 9005 -> Container: 9000 (API)
       - "${EGERIA_BIND_IP:-127.0.0.1}:9006:9001" # Host: 9006 -> Container: 9001 (Console UI)
-    command: server /data --console-address ":9001"
+    # A folder in /data is a bucket: this creates the one MLflow stores its artifacts in.
+    entrypoint: sh -c 'mkdir -p /data/mlflow-artifacts && exec minio server /data --console-address ":9001"'
     networks:
-      - egeria_network # Connect to your existing network
+      egeria_network: # Connect to your existing network
+        aliases:
+          - mlflow-minio # "minio" is also the name of the deltalake-spark stack's service on this network
 
   # 2. MLflow Tracking Server
   # MLflow UI (Default 5000) exposed on 5005
@@ -34,17 +39,21 @@ services:
     container_name: mlflow_tracking_server
     restart: always
     environment:
-      # Connect MLflow to your EXTERNAL PostgreSQL
-      # Note: 'host.docker.internal' works on Mac/Windows, but you may need the host IP address on Linux.
-      BACKEND_STORE_URI: postgresql://mlflow_user:mlflow_password@host.docker.internal:5442/mlflow_db
+      # MLflow reads these MLFLOW_ settings itself, so the command below does not repeat them.
+      # Runs and metrics go to the shared PostgreSQL.  psycopg2 is named because it is the driver the image has.
+      MLFLOW_BACKEND_STORE_URI: postgresql+psycopg2://mlflow_user:mlflow_password@egeria-shared-postgres:5442/mlflow_db
 
-      # Connect MLflow to the internal MinIO service
-      MLFLOW_S3_ENDPOINT_URL: http://minio:9000 # Use internal Docker network name and default container port
+      # Artifacts go through the MLflow server to the internal MinIO service, so clients need no MinIO access.
+      MLFLOW_ARTIFACTS_DESTINATION: s3://mlflow-artifacts
+      MLFLOW_S3_ENDPOINT_URL: http://mlflow-minio:9000 # Use internal Docker network name and default container port
       AWS_ACCESS_KEY_ID: minio_access_key
       AWS_SECRET_ACCESS_KEY: minio_secret_key
-      ARTIFACT_ROOT: s3://mlflow-artifacts/
 
-    command: mlflow server --backend-store-uri $BACKEND_STORE_URI --default-artifact-root $ARTIFACT_ROOT --host 0.0.0.0 --port 5000
+      # MLflow refuses requests for any other host name.  To reach it by this machine's name, set
+      # MLFLOW_SERVER_ALLOWED_HOSTS to this list with that name added.
+      MLFLOW_SERVER_ALLOWED_HOSTS: ${MLFLOW_SERVER_ALLOWED_HOSTS:-localhost:*,127.0.0.1:*,host.docker.internal:*,mlflow:*,mlflow_tracking_server:*}
+
+    command: mlflow server --host 0.0.0.0 --port 5000
     ports:
       - "${EGERIA_BIND_IP:-127.0.0.1}:5025:5000" # Host: 5025 -> Container: 5000 (MLflow UI)
     depends_on:
@@ -57,4 +66,4 @@ networks:
     external: true
 
 volumes:
-  minio_data:
+  mlflow_artifacts:

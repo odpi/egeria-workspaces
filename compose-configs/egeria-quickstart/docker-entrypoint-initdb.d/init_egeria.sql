@@ -125,7 +125,8 @@ RESET search_path;
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'demo_user') THEN
-    CREATE USER demo_user WITH LOGIN PASSWORD 'demo4egeria';
+    -- No password here: the start scripts set it (shared-infra/set-demo-db-password.sh).
+    CREATE USER demo_user WITH LOGIN;
   END IF;
 END
 $$;

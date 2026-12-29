@@ -147,8 +147,9 @@ oc -n egeria-demo get route
 - The Route points at the Apache Service only. The Portal's port 8000 stays inside the cluster behind its
   NetworkPolicy, which the chart requires with any Ingress.
 - The host must be under your cluster's apps domain (`*.apps-crc.testing` on OpenShift Local).
-- The same Ingress rules as on Kubernetes apply: quickstart needs `demoMode: true` (or `allowUngatedPortal` in a
-  demo), and production needs `ingress.tlsSecretName`.
+- The same Ingress rules as on Kubernetes apply. Use freshstart: quickstart needs `demoMode: true`, which
+  [doesn't work in 6.4](configuration.md#demomode) (or `allowUngatedPortal` in a demo). Production needs
+  `ingress.tlsSecretName`.
 
 `crc_route.sh` checked, through the Route, on the quickstart demoMode stack: `/portal` redirects (302) to the login
 page, `/login` answers 200, `POST {}` to `/api/egeria-token` gets 401 (the PO-68 gate), an authenticated API gets 401

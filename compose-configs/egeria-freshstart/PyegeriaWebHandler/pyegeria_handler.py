@@ -84,6 +84,8 @@ async def _lifespan(app: FastAPI):
     import demo_config
     if demo_config.mcp_access_token() == "":
         logger.warning(demo_config.MCP_OFF_WORDS)
+    # One log line if the Portal's own database can't be used; in the background, so it never delays the start.
+    app.state.demo_db_check_task = asyncio.create_task(demo_db_access.log_state_at_startup())
     from obsidian_lock_handler import start_scheduler as obs_start, stop_scheduler as obs_stop
     from jupyter_lock_handler import start_scheduler as jup_start, stop_scheduler as jup_stop
     from bootstrap_monitor_handler import start_scheduler as boot_start, stop_scheduler as boot_stop
@@ -91,6 +93,10 @@ async def _lifespan(app: FastAPI):
     await jup_start()
     await boot_start()
     if DEMO_MODE:
+        # Here, not in @app.on_event("startup"): FastAPI ignores on_event handlers when the app has a lifespan.
+        # Awaited, so the tables exist before anything else uses them; in a thread, because it is blocking database work.
+        from demo_db import bootstrap_admin
+        await asyncio.to_thread(bootstrap_admin)
         from demo_reset_handler import start_scheduler, stop_scheduler
         await start_scheduler()
     # Fire-and-forget: warm the REST APIs OpenAPI-spec cache in the background
@@ -111,6 +117,7 @@ async def _lifespan(app: FastAPI):
     await boot_stop()
     await jup_stop()
     await obs_stop()
+    await asyncio.to_thread(executor.shutdown, wait=True)
 
 
 app = FastAPI(
@@ -121,6 +128,9 @@ app = FastAPI(
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+# The Portal's own database can't be used: say so in words, not as a server error.
+import demo_db_access  # noqa: E402
+demo_db_access.register(app)
 
 # PO-79: the MCP token comes from MCP_ACCESS_TOKEN (demo_config), with no published default. Unset: MCP is off and its
 # endpoints answer with words. The published value is refused at startup (see _lifespan) and, if it got here anyway, per request.
@@ -244,6 +254,8 @@ from glossary_handler import router as glossary_router
 app.include_router(glossary_router)
 from reference_data_handler import router as reference_data_router
 app.include_router(reference_data_router)
+from valid_value_editor_handler import router as valid_value_editor_router
+app.include_router(valid_value_editor_router)
 from digital_products_handler import router as digital_products_router
 app.include_router(digital_products_router)
 from collections_handler import router as collections_router
@@ -828,19 +840,6 @@ async def refresh_commands():
     except Exception as e:
         print_basic_exception(e)
         raise HTTPException(status_code=500, detail=f"Refresh failed: {e}")
-
-
-@app.on_event("startup")
-async def on_startup():
-    from demo_config import DEMO_MODE
-    if DEMO_MODE:
-        from demo_db import bootstrap_admin
-        bootstrap_admin()
-
-
-@app.on_event("shutdown")
-async def on_shutdown():
-    executor.shutdown(wait=True)
 
 
 class NoCacheStaticFiles(StaticFiles):

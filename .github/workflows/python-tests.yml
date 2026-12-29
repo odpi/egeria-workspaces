@@ -48,9 +48,21 @@ jobs:
       run: |
         pytest tests/test_airflow_log_pruner.py
 
+    - name: A failed optional watchdog build no longer stops quick-start-local
+      run: |
+        pytest tests/test_quickstart_optional_watchdog.py
+
+    - name: Freshstart's shared handlers (Favourites and others) read the signed-in user
+      run: |
+        (cd compose-configs/egeria-freshstart/PyegeriaWebHandler && pytest tests/test_shared_handlers_current_user.py)
+
     - name: WB2 clinical trials waits for the processes set-up-clinical-trial creates, and stops loudly if one never comes
       run: |
         pytest tests/test_wb2_clinical_trials_helpers.py
+
+    - name: Notebooks wait for the processes they start, and stop with Egeria's message when one fails
+      run: |
+        pytest tests/test_notebook_action_wait.py tests/test_notebooks_stop_on_failure.py
 
     - name: Guard that every served page initialises mermaid with securityLevel 'strict'
       run: |
@@ -68,6 +80,18 @@ jobs:
         pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_demo_token_persona_only.py
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_demo_platform_body_persona_only.py
         pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_demo_platform_body_persona_only.py
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_platform_allowlist.py
+
+    - name: Portal tokens are HS256, signed with the Portal's key and unexpired; sessions from before PyJWT still accepted
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_portal_token_checks.py
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_portal_token_checks.py
+
+    - name: No built-in service password, in the handlers or the set-up scripts (both stacks)
+      run: |
+        pytest tests/test_po45_compose_and_start_script.py tests/test_po45_compose_service_password.py
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_po45_no_builtin_service_password.py
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_po45_no_builtin_service_password.py
         (cd compose-configs/egeria-quickstart/PyegeriaWebHandler && pytest tests/test_mcp_tool_credentials.py)
         (cd compose-configs/egeria-freshstart/PyegeriaWebHandler && pytest tests/test_mcp_tool_credentials.py)
 
@@ -91,6 +115,10 @@ jobs:
         pytest tests/test_catalog_back.py
         pytest tests/test_static_stamps.py
 
+    - name: Links from The Catalog to the Resource Locator, and plain words when Egeria refuses a change
+      run: |
+        pytest tests/test_locator_links_and_refusals.py
+
     - name: File-state badges (ContentRelevance) in The Catalog, on real element fixtures
       run: |
         pytest tests/test_file_state.py
@@ -98,6 +126,83 @@ jobs:
     - name: A password never reaches argv, a log line or an open log route
       run: |
         pytest tests/test_password_not_logged.py
+
+    - name: The Edit user form can't drop roles or groups, and an Egeria refusal reaches the admin
+      run: |
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_user_admin_account_rules.py
+
+    - name: Freshstart Admin's user-account calls go to the platform, not a same-named element
+      run: |
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_platform_guid_lookup.py
+
+    - name: Freshstart first sign-in leads to the change-password form
+      run: |
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_first_sign_in.py
+
+    - name: Freshstart Admin shows digital accounts on request, enables accounts, and protects its own
+      run: |
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_admin_digital_accounts.py
+
+    - name: Freshstart Admin replaces its kept Egeria token when Egeria refuses it
+      run: |
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_admin_kept_token.py
+
+    - name: The Portal reuses a sign-in token only while Egeria accepts it
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_po40_token_reuse.py
+
+    - name: The Audit page's account status change sends Egeria a complete request (both stacks)
+      run: |
+        pytest tests/test_audit_user_status.py
+
+    - name: The Audit page's status dialog and the accounts it refuses (both stacks)
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_audit_status_dialog.py
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_audit_status_dialog.py
+
+    - name: Every command in a document the data-initialization batches run can succeed
+      run: |
+        pytest tests/test_seeded_documents_commands.py
+
+    - name: The Portal's database login has a generated password, and the Portal says so when it can't sign in (both stacks)
+      run: |
+        pytest tests/test_demo_db_password.py
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_demo_db_access.py
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_demo_db_access.py
+
+    - name: Run start-script image build tests
+      run: |
+        pytest tests/test_start_script_builds.py
+
+    - name: The first admin of a new demo is created when the Portal starts (both stacks)
+      run: |
+        (cd compose-configs/egeria-quickstart/PyegeriaWebHandler && pytest tests/test_first_demo_admin.py)
+        (cd compose-configs/egeria-freshstart/PyegeriaWebHandler && pytest tests/test_first_demo_admin.py)
+
+    - name: Editing reference data lists and valid values, the routes in both stacks and the editor page
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_valid_value_editor.py
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_valid_value_editor.py
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_reference_data_editor_page.py
+
+    - name: Menus show the status of a valid value, and the report spec valid values add only what is missing
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_valid_value_status.py
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_bootstrap_needs_option.py
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/test_report_spec_valid_values.py
+
+    - name: Test the Resource Locator's page helpers
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_resource_browser.py
+
+    - name: Egeria 6.4 cards in the Explorer and The Catalog
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_e64_cards_js.py
+
+    - name: The Overview counts a server survey that could not open every database as completed (both stacks)
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_overview_survey_outcome.py
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_overview_survey_outcome.py
 
     - name: Run Quickstart Handler tests
       run: |

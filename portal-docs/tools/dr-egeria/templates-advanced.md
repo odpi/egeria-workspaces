@@ -85,7 +85,7 @@ QA Validator
 ```
 
 ### Create a solution boundary
-Needs pyegeria 6.3.4 and an Egeria platform with odpi/egeria#9465. Add members with the Collection Membership commands. On an Update, give the Version Identifier, Qualified Name or GUID (egeria-python #613).
+Needs pyegeria 6.3.4 and an Egeria platform with odpi/egeria#9465. Add members with the Collection Membership commands.
 ```markdown
 ## Create Solution Boundary
 ### Display Name

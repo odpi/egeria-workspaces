@@ -1,0 +1,81 @@
+{
+ "first": {
+  "research-store": {
+   "findings": [],
+   "violationCount": 0,
+   "checkedCount": 5,
+   "conformanceScore": 100,
+   "layoutStandard": "trial-nb08-DirectorySchemaType::research-store::1.0",
+   "enforcementMode": "advisory",
+   "requestsForAction": 0
+  },
+  "sweep-a": {
+   "findings": [],
+   "violationCount": 0,
+   "checkedCount": 662,
+   "conformanceScore": 100,
+   "layoutStandard": "trial-nb08-DirectorySchemaType::fea-sweep::1.0",
+   "enforcementMode": "advisory"
+  },
+  "sweep-b": null,
+  "study-1": {
+   "findings": [],
+   "violationCount": 0,
+   "checkedCount": 169,
+   "conformanceScore": 100,
+   "layoutStandard": "trial-nb08-DirectorySchemaType::bids-study::1.0",
+   "enforcementMode": "advisory"
+  }
+ },
+ "second": {
+  "research-store": {
+   "findings": [],
+   "violationCount": 0,
+   "checkedCount": 5,
+   "conformanceScore": 100,
+   "layoutStandard": "trial-nb08-DirectorySchemaType::research-store::1.0",
+   "enforcementMode": "advisory",
+   "requestsForAction": 0
+  },
+  "sweep-a": {
+   "findings": [],
+   "violationCount": 0,
+   "checkedCount": 662,
+   "conformanceScore": 100,
+   "layoutStandard": "trial-nb08-DirectorySchemaType::fea-sweep::1.0",
+   "enforcementMode": "advisory"
+  },
+  "sweep-b": {
+   "findings": [
+    {
+     "violationType": "UNEXPECTED_DIRECTORY",
+     "offendingPath": "study-bracket/cases/Case_E180_t5p5_mesh-medium",
+     "expectedPattern": "case_E{E:[0-9]+}_t{t:[0-9]+p[0-9]+}_mesh-{mesh:[a-z]+}/ | {ignored:node_modules|venv|site\\-packages|__pycache__|db\\-backups}/"
+    },
+    {
+     "violationType": "MISSING_REQUIRED",
+     "offendingPath": "study-bracket/cases/case_E200_t8p0_mesh-coarse",
+     "expectedPattern": "job.inp"
+    },
+    {
+     "violationType": "UNEXPECTED_DIRECTORY",
+     "offendingPath": "study-bracket/misc",
+     "expectedPattern": "cases/ | post/ | {dir:validation|materials|templates|mesh}/ | {ignored:scratch|node_modules|venv|site\\-packages|__pycache__|db\\-backups}/"
+    }
+   ],
+   "violationCount": 3,
+   "checkedCount": 653,
+   "conformanceScore": 99,
+   "layoutStandard": "trial-nb08-DirectorySchemaType::fea-sweep::1.0",
+   "enforcementMode": "advisory"
+  },
+  "study-1": {
+   "findings": [],
+   "violationCount": 0,
+   "checkedCount": 169,
+   "conformanceScore": 100,
+   "layoutStandard": "trial-nb08-DirectorySchemaType::bids-study::1.0",
+   "enforcementMode": "advisory"
+  }
+ }
+}
