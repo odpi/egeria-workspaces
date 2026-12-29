@@ -404,6 +404,21 @@ WIDGET = re.compile(r"\((?:EgeriaFeedbackWidget|EgeriaCommentsSection|GlossaryTe
 
 
 @pytest.mark.parametrize("base", [HERE, FRESH], ids=["quickstart", "freshstart"])
+def test_the_star_names_are_egerias(base):
+    """Egeria's StarRating, lowest first. An unknown name reads as no rating at all, as NOT_RECOMMENDED did."""
+    tree = ast.parse((base / "egeria_feedback_handler.py").read_text(encoding="utf-8"))
+    stars = next(ast.literal_eval(n.value) for n in tree.body
+                 if isinstance(n, ast.AnnAssign) and getattr(n.target, "id", "") == "_STAR_MAP")
+    assert stars == {"NOT_RECOMMENDED": 0, "ONE_STAR": 1, "TWO_STARS": 2, "THREE_STARS": 3, "FOUR_STARS": 4,
+                     "FIVE_STARS": 5}
+
+
+def test_the_lowest_rating_is_read_back(egeria):
+    egeria.ratings[0]["properties"]["starRating"] = "NOT_RECOMMENDED"
+    assert fb._star_int(egeria.ratings[0]) == 0
+
+
+@pytest.mark.parametrize("base", [HERE, FRESH], ids=["quickstart", "freshstart"])
 def test_every_page_that_shows_likes_or_comments_provides_its_sign_in(base):
     seen = 0
     for page in sorted(base.glob("*.html")):

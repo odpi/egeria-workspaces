@@ -39,7 +39,7 @@ router = APIRouter(tags=["egeria-feedback"])
 # Integer value for each StarRating enum name
 _STAR_MAP: dict[str, int] = {
     "ONE_STAR": 1, "TWO_STARS": 2, "THREE_STARS": 3,
-    "FOUR_STARS": 4, "FIVE_STARS": 5, "NO_RECOMMENDATION": 0,
+    "FOUR_STARS": 4, "FIVE_STARS": 5, "NOT_RECOMMENDED": 0,
 }
 
 
