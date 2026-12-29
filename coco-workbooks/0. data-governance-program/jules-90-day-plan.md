@@ -38,6 +38,9 @@ A ninety-day plan covering the first three months in the Chief Data Officer role
 - JulesKeeper::Project::Next30DaysInitiationPhase
 - JulesKeeper::Project::Final30DaysImpactPhase
 
+### Zone Membership
+- juleskeeper
+
 ### Authors
 Jules Keeper
 
@@ -81,6 +84,9 @@ First things first, I needed to get to know my team, understand their skills, cu
 - JulesKeeper::Task::First30DaysLearningPhase::MeetLeadersAcrossBusiness
 - JulesKeeper::Task::First30DaysLearningPhase::BuildBoardProposal
 
+### Zone Membership
+- juleskeeper
+
 ### Authors
 Jules Keeper
 
@@ -109,6 +115,9 @@ To understand my team's skills, current roles, ambitions, and opinions on what s
 
 ### Description
 Meet with my direct team — Erin Overview and Peter Profile — to get to know them as my primary allies in this new role.
+
+### Zone Membership
+- juleskeeper
 
 ### Authors
 Jules Keeper
@@ -139,6 +148,9 @@ To learn about the company's operations, products, services, and workflows, and 
 ### Description
 Do the rounds with key people and teams across the organization, asking how they use data today and what they could do if they had additional data.
 
+### Zone Membership
+- juleskeeper
+
 ### Authors
 Jules Keeper
 
@@ -167,6 +179,9 @@ To document the evidence uncovered during the Learning Phase and outline an appr
 
 ### Description
 Pull together the evidence gathered from meeting the team and business leaders into a proposal, ready to present to the board.
+
+### Zone Membership
+- juleskeeper
 
 ### Authors
 Jules Keeper
@@ -217,6 +232,9 @@ Depending on my findings from the first phase, I then planned to build out the d
 - JulesKeeper::Task::Next30DaysInitiationPhase::DefineMultiFacetedGovernance
 - JulesKeeper::Task::Next30DaysInitiationPhase::IdentifyAuthoritativeSources
 
+### Zone Membership
+- juleskeeper
+
 ### Authors
 Jules Keeper
 
@@ -245,6 +263,9 @@ To establish a team of governance leaders who can drive the data governance prog
 
 ### Description
 Identify and organize the leaders who will own governance in their respective domains, forming the core team that will set up and run the data governance program.
+
+### Zone Membership
+- juleskeeper
 
 ### Authors
 Jules Keeper
@@ -275,6 +296,9 @@ To establish the governance drivers and policies that will guide the data govern
 ### Description
 Work with the governance leaders team to define the business imperatives, threats, and regulations driving the program, and the principles, obligations, and approaches that respond to them.
 
+### Zone Membership
+- juleskeeper
+
 ### Authors
 Jules Keeper
 
@@ -303,6 +327,9 @@ To build out the data strategy that supports the organization's strategic busine
 
 ### Description
 Document the data strategy, translating the findings from the Learning Phase into a plan for how data will support the organization's goals.
+
+### Zone Membership
+- juleskeeper
 
 ### Authors
 Jules Keeper
@@ -333,6 +360,9 @@ To initiate new data projects that support the strategic business shift.
 ### Description
 Define the system architecture needed to support a data-driven organization, identifying the platforms and integrations required for the new data projects.
 
+### Zone Membership
+- juleskeeper
+
 ### Authors
 Jules Keeper
 
@@ -361,6 +391,9 @@ To set up the data governance program's information architecture foundations.
 
 ### Description
 Define the subject areas that will structure the business glossary and metadata catalog, providing the foundation for the data governance program.
+
+### Zone Membership
+- juleskeeper
 
 ### Authors
 Jules Keeper
@@ -391,6 +424,9 @@ To understand how information flows between systems and teams so that data proje
 ### Description
 Identify the key information supply chains across the organization, mapping how data moves from source systems through to the points where it drives decisions.
 
+### Zone Membership
+- juleskeeper
+
 ### Authors
 Jules Keeper
 
@@ -419,6 +455,9 @@ To initiate new data projects that support the strategic business shift towards 
 
 ### Description
 Define an approach for continuous analytics, so that insights are generated and refreshed as new data arrives rather than through periodic, manual analysis.
+
+### Zone Membership
+- juleskeeper
 
 ### Authors
 Jules Keeper
@@ -449,6 +488,9 @@ To ensure staff across the business are equipped to make use of the data strateg
 ### Description
 Plan how employees will be enabled to access and use data in their day-to-day work, including the skills, tools, and access they will need.
 
+### Zone Membership
+- juleskeeper
+
 ### Authors
 Jules Keeper
 
@@ -478,6 +520,9 @@ To set up a data governance program that addresses all the domains relevant to t
 ### Description
 Define a multi-faceted approach to governance, covering the different domains — data, security, privacy, IT infrastructure, and more — that together make up the data governance program.
 
+### Zone Membership
+- juleskeeper
+
 ### Authors
 Jules Keeper
 
@@ -506,6 +551,9 @@ To identify the systems and sources that provide the definitive version of key d
 
 ### Description
 Identify the authoritative sources for the organization's key data, so that data-driven systems and integrations can be designed around trusted, definitive sources rather than duplicated or conflicting copies.
+
+### Zone Membership
+- juleskeeper
 
 ### Authors
 Jules Keeper
@@ -543,6 +591,9 @@ The final stage is all about setting up our team for long-term success. We neede
 - Built a metrics system to demonstrate the value the team and the data governance efforts are bringing to the business
 - Set long-term goals and aligned them with the company's objectives
 - Continued to build relationships and seek feedback for ongoing development
+
+### Zone Membership
+- juleskeeper
 
 ### Authors
 Jules Keeper

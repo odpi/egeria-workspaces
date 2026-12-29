@@ -518,9 +518,6 @@ Governance Role
 ### Version Identifier
 1.0
 
-### Status
-ACTIVE
-
 ___
 
 ---

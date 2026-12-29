@@ -1,0 +1,25 @@
+{
+  "displayName": "Coco - 4. Threat Models",
+  "description": "Simon Burr's STRIDE threat models for the Batch Manufacturing and Release information supply chain: the shared controls and parent blueprint, then one threat model for each of four Austin systems - a decision that anchors a solution blueprint, threat-specific solution components and actors, one linking wire per threat on each data flow, the risks and their controls. The system assessment links and the systems missing from the inventory run as Gary Geeke because the systems are in the business-systems zone. Needs 0. data-governance-program, 1. coco-data-hub and the rest of 4. keeping-safe loaded first, and the Create Decision, Link Assessment, Link Outcome and Create Software Server commands.",
+  "canary": {
+    "type": "SolutionBlueprint",
+    "name": "Batch Manufacturing and Release Threat Model"
+  },
+  "defaultEnabled": false,
+  "userid": "simonburr",
+  "files": [
+    "batch-manufacturing-threat-model.md",
+    "austin-opcenter-mes-threat-model.md",
+    "austin-factorytalk-scada-threat-model.md",
+    "austin-labware-lims-threat-model.md",
+    "austin-veeva-vault-ebr-threat-model.md",
+    {
+      "file": "threat-model-system-assessments.md",
+      "userid": "garygeeke"
+    },
+    {
+      "file": "missing-systems.md",
+      "userid": "garygeeke"
+    }
+  ]
+}

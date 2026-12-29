@@ -191,9 +191,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -214,6 +211,9 @@ DataField::Coco::Patient Sample Consignments::Sample Consignment::Shipment Ident
 DataStructure::Coco::Patient Sample Consignments::Sample Consignment
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -241,9 +241,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -265,6 +262,9 @@ DataStructure::Coco::Patient Sample Consignments::Sample Consignment
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -291,9 +291,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -315,6 +312,9 @@ DataStructure::Coco::Patient Sample Consignments::Sample Consignment
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -341,9 +341,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -365,6 +362,9 @@ DataStructure::Coco::Patient Sample Consignments::Sample Consignment
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -391,9 +391,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -412,6 +409,9 @@ DataStructure::Coco::Patient Sample Consignments::Sample Consignment
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -438,9 +438,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -459,6 +456,9 @@ DataStructure::Coco::Patient Sample Consignments::Sample Consignment
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -485,9 +485,6 @@ date
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -506,6 +503,9 @@ DataStructure::Coco::Patient Sample Consignments::Sample Consignment
 
 ### Position
 7
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -532,9 +532,6 @@ int
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -553,6 +550,9 @@ DataStructure::Coco::Patient Sample Consignments::Sample Consignment
 
 ### Position
 8
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -579,9 +579,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -600,6 +597,9 @@ DataStructure::Coco::Patient Sample Consignments::Sample Consignment
 
 ### Position
 9
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -626,9 +626,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -650,6 +647,9 @@ DataStructure::Coco::Patient Sample Consignments::Sample Consignment
 
 ### Position
 10
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -850,9 +850,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -873,6 +870,9 @@ DataField::Coco::Therapy Delivery Events::Delivery Event::Batch Identifier
 DataStructure::Coco::Therapy Delivery Events::Delivery Event
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -900,9 +900,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -924,6 +921,9 @@ DataStructure::Coco::Therapy Delivery Events::Delivery Event
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -950,9 +950,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -971,6 +968,9 @@ DataStructure::Coco::Therapy Delivery Events::Delivery Event
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -997,9 +997,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1021,6 +1018,9 @@ DataStructure::Coco::Therapy Delivery Events::Delivery Event
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1047,9 +1047,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1071,6 +1068,9 @@ DataStructure::Coco::Therapy Delivery Events::Delivery Event
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1097,9 +1097,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 120
 
@@ -1121,6 +1118,9 @@ DataStructure::Coco::Therapy Delivery Events::Delivery Event
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1147,9 +1147,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -1168,6 +1165,9 @@ DataStructure::Coco::Therapy Delivery Events::Delivery Event
 
 ### Position
 7
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1232,9 +1232,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1255,6 +1252,9 @@ DataField::Coco::Therapy Delivery Events::Administration Confirmation::Batch Ide
 DataStructure::Coco::Therapy Delivery Events::Administration Confirmation
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -1282,9 +1282,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1306,6 +1303,9 @@ DataStructure::Coco::Therapy Delivery Events::Administration Confirmation
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1332,9 +1332,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1353,6 +1350,9 @@ DataStructure::Coco::Therapy Delivery Events::Administration Confirmation
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1379,9 +1379,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1403,6 +1400,9 @@ DataStructure::Coco::Therapy Delivery Events::Administration Confirmation
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1429,9 +1429,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1453,6 +1450,9 @@ DataStructure::Coco::Therapy Delivery Events::Administration Confirmation
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1653,9 +1653,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -1676,6 +1673,9 @@ DataField::Coco::Transport Classifications::Transport Classification::Transport 
 DataStructure::Coco::Transport Classifications::Transport Classification
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -1703,9 +1703,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 20
 
@@ -1727,6 +1724,9 @@ DataStructure::Coco::Transport Classifications::Transport Classification
 
 ### Position
 2
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1753,9 +1753,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 20
 
@@ -1777,6 +1774,9 @@ DataStructure::Coco::Transport Classifications::Transport Classification
 
 ### Position
 3
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1803,9 +1803,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -1824,6 +1821,9 @@ DataStructure::Coco::Transport Classifications::Transport Classification
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1850,9 +1850,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -1874,6 +1871,9 @@ DataStructure::Coco::Transport Classifications::Transport Classification
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -1900,9 +1900,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 5
 
@@ -1924,6 +1921,9 @@ DataStructure::Coco::Transport Classifications::Transport Classification
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -1950,9 +1950,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 10
 
@@ -1974,6 +1971,9 @@ DataStructure::Coco::Transport Classifications::Transport Classification
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2000,9 +2000,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2021,6 +2018,9 @@ DataStructure::Coco::Transport Classifications::Transport Classification
 
 ### Position
 8
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2047,9 +2047,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2068,6 +2065,9 @@ DataStructure::Coco::Transport Classifications::Transport Classification
 
 ### Position
 9
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2094,9 +2094,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2115,6 +2112,9 @@ DataStructure::Coco::Transport Classifications::Transport Classification
 
 ### Position
 10
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2315,9 +2315,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -2338,6 +2335,9 @@ DataField::Coco::Dangerous Goods Consignment Records::Consignment Declaration::S
 DataStructure::Coco::Dangerous Goods Consignment Records::Consignment Declaration
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -2365,9 +2365,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2386,6 +2383,9 @@ DataStructure::Coco::Dangerous Goods Consignment Records::Consignment Declaratio
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2412,9 +2412,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -2436,6 +2433,9 @@ DataStructure::Coco::Dangerous Goods Consignment Records::Consignment Declaratio
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2462,9 +2462,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2483,6 +2480,9 @@ DataStructure::Coco::Dangerous Goods Consignment Records::Consignment Declaratio
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2509,9 +2509,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -2533,6 +2530,9 @@ DataStructure::Coco::Dangerous Goods Consignment Records::Consignment Declaratio
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2559,9 +2559,6 @@ float
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2580,6 +2577,9 @@ DataStructure::Coco::Dangerous Goods Consignment Records::Consignment Declaratio
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2606,9 +2606,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -2630,6 +2627,9 @@ DataStructure::Coco::Dangerous Goods Consignment Records::Consignment Declaratio
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2656,9 +2656,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -2680,6 +2677,9 @@ DataStructure::Coco::Dangerous Goods Consignment Records::Consignment Declaratio
 
 ### Position
 8
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2706,9 +2706,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -2727,6 +2724,9 @@ DataStructure::Coco::Dangerous Goods Consignment Records::Consignment Declaratio
 
 ### Position
 9
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2753,9 +2753,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -2777,6 +2774,9 @@ DataStructure::Coco::Dangerous Goods Consignment Records::Consignment Declaratio
 
 ### Position
 10
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2841,9 +2841,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -2864,6 +2861,9 @@ DataField::Coco::Dangerous Goods Consignment Records::Consignment Document::Ship
 DataStructure::Coco::Dangerous Goods Consignment Records::Consignment Document
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -2891,9 +2891,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 60
 
@@ -2915,6 +2912,9 @@ DataStructure::Coco::Dangerous Goods Consignment Records::Consignment Document
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -2941,9 +2941,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -2965,6 +2962,9 @@ DataStructure::Coco::Dangerous Goods Consignment Records::Consignment Document
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -2991,9 +2991,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3012,6 +3009,9 @@ DataStructure::Coco::Dangerous Goods Consignment Records::Consignment Document
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3212,9 +3212,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -3235,6 +3232,9 @@ DataField::Coco::In-Transit Temperature Readings::Temperature Reading::Device Id
 DataStructure::Coco::In-Transit Temperature Readings::Temperature Reading
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -3262,9 +3262,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3283,6 +3280,9 @@ DataStructure::Coco::In-Transit Temperature Readings::Temperature Reading
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -3309,9 +3309,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -3333,6 +3330,9 @@ DataStructure::Coco::In-Transit Temperature Readings::Temperature Reading
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3359,9 +3359,6 @@ float
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3380,6 +3377,9 @@ DataStructure::Coco::In-Transit Temperature Readings::Temperature Reading
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3406,9 +3406,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 120
 
@@ -3430,6 +3427,9 @@ DataStructure::Coco::In-Transit Temperature Readings::Temperature Reading
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -3456,9 +3456,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -3480,6 +3477,9 @@ DataStructure::Coco::In-Transit Temperature Readings::Temperature Reading
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3680,9 +3680,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -3703,6 +3700,9 @@ DataField::Coco::Cold Chain Transit Records::Transit Temperature Record::Shipmen
 DataStructure::Coco::Cold Chain Transit Records::Transit Temperature Record
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -3730,9 +3730,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -3754,6 +3751,9 @@ DataStructure::Coco::Cold Chain Transit Records::Transit Temperature Record
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3780,9 +3780,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -3804,6 +3801,9 @@ DataStructure::Coco::Cold Chain Transit Records::Transit Temperature Record
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3830,9 +3830,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -3854,6 +3851,9 @@ DataStructure::Coco::Cold Chain Transit Records::Transit Temperature Record
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3880,9 +3880,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3901,6 +3898,9 @@ DataStructure::Coco::Cold Chain Transit Records::Transit Temperature Record
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3927,9 +3927,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3948,6 +3945,9 @@ DataStructure::Coco::Cold Chain Transit Records::Transit Temperature Record
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -3974,9 +3974,6 @@ float
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -3995,6 +3992,9 @@ DataStructure::Coco::Cold Chain Transit Records::Transit Temperature Record
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4021,9 +4021,6 @@ float
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -4042,6 +4039,9 @@ DataStructure::Coco::Cold Chain Transit Records::Transit Temperature Record
 
 ### Position
 8
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4068,9 +4068,6 @@ boolean
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -4089,6 +4086,9 @@ DataStructure::Coco::Cold Chain Transit Records::Transit Temperature Record
 
 ### Position
 9
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4153,9 +4153,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -4176,6 +4173,9 @@ DataField::Coco::Cold Chain Transit Records::Excursion Detection::Excursion Iden
 DataStructure::Coco::Cold Chain Transit Records::Excursion Detection
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -4203,9 +4203,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -4227,6 +4224,9 @@ DataStructure::Coco::Cold Chain Transit Records::Excursion Detection
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4253,9 +4253,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -4274,6 +4271,9 @@ DataStructure::Coco::Cold Chain Transit Records::Excursion Detection
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4300,9 +4300,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -4321,6 +4318,9 @@ DataStructure::Coco::Cold Chain Transit Records::Excursion Detection
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4347,9 +4347,6 @@ int
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -4368,6 +4365,9 @@ DataStructure::Coco::Cold Chain Transit Records::Excursion Detection
 
 ### Position
 5
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4394,9 +4394,6 @@ float
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -4415,6 +4412,9 @@ DataStructure::Coco::Cold Chain Transit Records::Excursion Detection
 
 ### Position
 6
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4441,9 +4441,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -4465,6 +4462,9 @@ DataStructure::Coco::Cold Chain Transit Records::Excursion Detection
 
 ### Position
 7
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4665,9 +4665,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -4688,6 +4685,9 @@ DataField::Coco::Carrier Transit Events::Transit Event::Shipment Identifier
 DataStructure::Coco::Carrier Transit Events::Transit Event
 
 ### Position
+1
+
+### Minimum Cardinality
 1
 
 ### Coverage Category
@@ -4715,9 +4715,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 20
 
@@ -4739,6 +4736,9 @@ DataStructure::Coco::Carrier Transit Events::Transit Event
 
 ### Position
 2
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -4765,9 +4765,6 @@ date
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Version Identifier
 1.0
 
@@ -4786,6 +4783,9 @@ DataStructure::Coco::Carrier Transit Events::Transit Event
 
 ### Position
 3
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 IDENTIFIER
@@ -4812,9 +4812,6 @@ string
 ### Is Nullable
 false
 
-### Minimum Cardinality
-1
-
 ### Length
 40
 
@@ -4836,6 +4833,9 @@ DataStructure::Coco::Carrier Transit Events::Transit Event
 
 ### Position
 4
+
+### Minimum Cardinality
+1
 
 ### Coverage Category
 CORE_DETAIL
@@ -4862,9 +4862,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Length
 120
 
@@ -4886,6 +4883,9 @@ DataStructure::Coco::Carrier Transit Events::Transit Event
 
 ### Position
 5
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL
@@ -4912,9 +4912,6 @@ string
 ### Is Nullable
 true
 
-### Minimum Cardinality
-0
-
 ### Version Identifier
 1.0
 
@@ -4933,6 +4930,9 @@ DataStructure::Coco::Carrier Transit Events::Transit Event
 
 ### Position
 6
+
+### Minimum Cardinality
+0
 
 ### Coverage Category
 CORE_DETAIL

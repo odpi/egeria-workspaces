@@ -12,20 +12,20 @@ The purpose of these workbooks is to help you understand how to use Egeria and e
 - **Getting Started**: Begin with the [Quickstart Guide](https://egeria-project.org/egeria-workspaces/quick-start/overview/) to set up your environment.
 - **Exploring Workbooks**: The numbering of the workbook folders offers a logical flow through the workbooks. However, you can run them in the order that interests you.  There are some dependencies between the workbooks and these are explicitly called out.
 
-  - [0. Data Governance Program](0.%20data-governance-program/README.md) - load core governance definitions created by the governance leaders.
-  - [1. Coco Data Hub](1.%20coco-data-hub/README.md) - lay out the solution components for the strategic information supply chains, load Gary Geeke's systems inventory
-    (and the systems of the Austin and Bucharest acquisitions) to map them to real systems, set up a data sharing hub to exchange data between different business units,
-    and build the [data field naming glossary](1.%20coco-data-hub/data-field-naming/README.md) used to name its data fields consistently.
-  - [2. Clinical Trials](2.%20clinical-trials/receive-data-from-hospitals.ipynb) - set up and run the clinical trial data pipeline and observe lineage and data quality checks. Builds on the Coco Data Hub.
-  - [3. Sustainability](3.%20sustainability/README.md) - configures Egeria to support their sustainability initiative.
-  - [4. Keeping Safe](4.%20keeping-safe/README.md) - looks at some security and IT System Management scenarios.
+  - [0. Data Governance Program](0.%20data-governance-program/README.md) - load core governance definitions created by the governance leaders.  In this set of workbooks we demonstrate the power of collaboration between governance officers.
+  - [1. Coco Data Hub](1.%20coco-data-hub/README.md) - focuses on the efforts to integrate Coco's systems.  These systems are split between three estates representing the original company and two acquisitions.  They need to be integrated to support the new business strategy of personalized medicine.  Specifically, the workbooks lay out the solution components for the strategic information supply chains, load Gary Geeke's systems inventory,
+    (and the systems of the Austin and Bucharest acquisitions) to map them to real systems, set up a data sharing hub to exchange data between different business units, build the [data field naming glossary](1.%20coco-data-hub/data-field-naming/README.md) used to name its data fields consistently and set up the digital products that will coordinate the data exchange between the different systems.
+  - [2. Clinical Trials](2.%20clinical-trials/README.md) - demonstrates an approach to managing data received from external parties under contract as part of a regulated process.  It sets up and runs the clinical trial data pipeline and observes lineage and data quality checks. Builds on the Coco Data Hub.
+  - [3. Sustainability](3.%20sustainability/README.md) - configures Egeria to support their sustainability initiative.  This also builds on the Coco Data Hub.
+  - [4. Keeping Safe](4.%20keeping-safe/README.md) - looks at security and IT System Management scenarios such as supporting ISO/IEC 27001 and evaluating new security regulations.
   - [5. Sales Forecast Consolidation](5.%20sales-forecast-consolidation/walkthrough.md) - looks at how to consolidate sales forecasting data from multiple sources.
   - [6. Data Privacy](6.%20data-privacy/README.md) - looks at how to protect data privacy.
+  - [7. Layout Semantics](7.%20layout-semantics/README.md) - looks at how to extract layout information from directories and files.
   - [8. Manufacturing](8.%20manufacturing/README.md) - checks that a simulation campaign at the Bucharest site follows its directory layout.
 
 <br>
 
-- **Contributing**: If you want to contribute, check out the [Egeria Community](https://egeria-project.org/community/)
+- **Contributing**: This is an ongoing project, developing new scenarios that are of relevance to many organizations - not just in the Pharmaceutical industry.  If you want to contribute, check out the [Egeria Community](https://egeria-project.org/community/).
 
 ## Setting up your Obsidian environment
 
