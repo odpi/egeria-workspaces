@@ -8,6 +8,7 @@ import json
 import re
 import shutil
 import subprocess
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -207,12 +208,35 @@ def test_decisions_section_is_wired():
     assert "'Decision':        { color:" in HTML                                  # DD_TYPE_NAV
 
 
+class _InlineScripts(HTMLParser):
+    """The text of each <script> with no src."""
+
+    def __init__(self):
+        super().__init__()
+        self.scripts, self._inline = [], False
+
+    def handle_starttag(self, tag, attrs):
+        self._inline = tag == "script" and "src" not in dict(attrs)
+        if self._inline:
+            self.scripts.append("")
+
+    def handle_endtag(self, tag):
+        self._inline = False
+
+    def handle_data(self, data):
+        if self._inline:
+            self.scripts[-1] += data
+
+
 def test_the_page_parses():
     node = shutil.which("node")
     if not node:
         pytest.skip("node not available")
-    scripts = re.findall(r"<script(?:(?!src)[^>])*>(.*?)</script>", HTML, re.S)
-    r = subprocess.run([node, "--check", "-"], input="\n".join(scripts), capture_output=True, text=True, timeout=60)
+    page = _InlineScripts()
+    page.feed(HTML)
+    page.close()
+    assert any("function App(" in s for s in page.scripts)
+    r = subprocess.run([node, "--check", "-"], input="\n".join(page.scripts), capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr[:2000]
 
 
