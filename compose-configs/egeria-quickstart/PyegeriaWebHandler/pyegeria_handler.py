@@ -664,8 +664,13 @@ def _apply_request_configuration(req: ProcessRequest) -> tuple[str, str]:
         "Egeria Home Collection": "EGERIA_HOME_COLLECTION",
     }
 
+    # Where people sign in, the Portal's platform addresses come from its configuration only. The run itself uses
+    # the `platform_url` above.
+    from egeria_auth import _PLATFORM_ENV_VARS
+    fixed = _PLATFORM_ENV_VARS if _LOGIN_REQUIRED else ()
+
     for config_key, env_key in env_mappings.items():
-        if config_key in environment:
+        if config_key in environment and env_key not in fixed:
             os.environ[env_key] = _stringify_env_value(environment[config_key])
 
     # Re-apply EGERIA_ROOT_PATH if Pyegeria Root was in environment
