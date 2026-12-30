@@ -124,18 +124,20 @@ def test_auth_on_without_a_token_is_401(world, monkeypatch, flag, call):
     assert world["clients"] == [] and world["dispatched"] == 0
 
 
-def test_auth_off_without_a_token_is_todays_env_user(world, monkeypatch):
+@pytest.mark.parametrize("body", [{}, {"user_id": "peterprofile"}, {"user_pwd": "pw"}])
+def test_auth_off_without_a_token_or_the_persons_password_is_401(world, monkeypatch, body):
+    """Never as the Portal's own account."""
     monkeypatch.setenv("EGERIA_USER", "envuser")
     monkeypatch.setenv("EGERIA_USER_PASSWORD", "envpwd")
-    r = _execute(world)
-    assert r.status_code == 200, r.text
-    [c] = world["clients"]
-    assert c.user_id == "envuser" and c.token is None
-    assert world["signins"] == [("envuser", "envpwd")]
+    r = _execute(world, **body)
+    if body.get("user_id"):                     # refused first by the rule that a named user needs a password (PO-41)
+        assert r.status_code == 400
+    else:
+        assert (r.status_code, r.json()["detail"]) == (401, dch.NOT_SIGNED_IN)
+    assert world["clients"] == [] and world["signins"] == [] and world["dispatched"] == 0
 
 
-def test_auth_off_without_a_token_keeps_the_body_user(world):
-    # today's no-auth behaviour, unchanged (the brief allows it on a local Portal)
+def test_auth_off_with_the_persons_password_runs_as_them(world):
     r = _execute(world, user_id="peterprofile", user_pwd="pw")
     assert r.status_code == 200
     assert world["signins"] == [("peterprofile", "pw")]
@@ -225,5 +227,7 @@ def test_run_document_waits_for_the_viewer_token():
     html = (ROOT / "local-dashboards.html").read_text()
     start = html.index("function runDocument(directive)")
     body = html[start:html.index("function renderRunDocResult(", start)]
-    assert body.index("viewerToken()") < body.index("fetch('/api/dr-egeria/execute-document'")
-    assert "headers['X-Egeria-Token'] = token" in body
+    assert "sendChange('/api/dr-egeria/execute-document'" in body and "fetch(" not in body
+    start = html.index("function sendChange(")
+    body = html[start:html.index("\n}\n", start)]
+    assert body.index("viewerToken()") < body.index("return fetch(")

@@ -43,3 +43,9 @@ tests/test_supply_chain_owner.py
 run_output.py
 dr_egeria_md.py
 tests/test_dr_egeria_runs.py
+# A change in Egeria needs the person's own sign-in
+person_sign_in.py
+tests/test_person_sign_in.py
+tests/test_person_sign_in_js.py
+tests/test_start_up_files_account.py
+tests/test_no_permission_words.py

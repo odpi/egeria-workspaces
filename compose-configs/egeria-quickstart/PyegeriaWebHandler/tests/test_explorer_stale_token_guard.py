@@ -36,7 +36,7 @@ def _node(tmp_path, body):
     shared = (ROOT / "static" / "egeria-shared-ui.js").read_text(encoding="utf-8")
     parts = [_js_function(page, n) for n in ("credsIfStillCurrent", "takeSaveTicket", "refreshedOrRefused")]
     parts += ["function egeriaForLineageOn() { return false; }", "var _tokenRefresher = {};",
-              _js_function(shared, "egeriaFetch")]
+              *[_js_function(shared, n) for n in ("_changesEgeria", "egeriaFetch", "_egeriaSend")]]
     js.write_text("\n".join(parts) + "\n" + body, encoding="utf-8")
     out = subprocess.run([node, str(js)], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr

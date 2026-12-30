@@ -403,6 +403,25 @@ function viewerToken() {
   }).catch(function() { return null; });
 }
 
+// Where people sign in to the Portal itself, it adds that sign-in to the request.
+function portalAddsSignIn() {
+  return fetch('/api/auth/me').then(function(r) { return r.ok ? r.json() : {}; })
+    .then(function(me) { return !!(me.server_managed_auth && me.authenticated); })
+    .catch(function() { return false; });
+}
+
+// A change, sent with the person's own Egeria sign-in or not at all (person_sign_in.py refuses one without it).
+var NOT_SIGNED_IN = "You're not signed in to Egeria. Try again in a minute.";
+function sendChange(url, opts) {
+  return viewerToken().then(function(token) {
+    var headers = Object.assign({}, opts.headers || {}, token ? { 'X-Egeria-Token': token } : {});
+    return (token ? Promise.resolve(true) : portalAddsSignIn()).then(function(signedIn) {
+      if (!signedIn) throw new Error(NOT_SIGNED_IN);
+      return fetch(url, Object.assign({}, opts, { headers: headers }));
+    });
+  });
+}
+
 function fetchExecuteCached(body, force) {
   return viewerPersona().then(function(persona) {
     return _fetchExecuteCached(persona ? Object.assign({}, body, { persona: persona }) : body, force);
@@ -632,14 +651,7 @@ function egeriaDeleteDisabled(label, cls) {
 
 function deleteSheet(name, heading) {
   if (!confirm('Delete dashboard "' + heading + '"?\n\nThis removes the Dashboard Sheet and its placements only -- any Reports it references are left untouched. This cannot be undone.')) return;
-  // A delete is made as the signed-in user, never the Portal's service user: the server refuses one with
-  // no X-Egeria-Token (401). Mint a token for the persona picked in this browser (the password travels only
-  // in a POST body, never a URL) and send it as the header.
-  viewerToken()
-    .then(function(token) {
-      return fetch('/api/local-dashboards/' + encodeURIComponent(name),
-                   { method: 'DELETE', headers: token ? { 'X-Egeria-Token': token } : {} });
-    })
+  sendChange('/api/local-dashboards/' + encodeURIComponent(name), { method: 'DELETE' })
     .then(function(r) {
       if (!r.ok) return r.json().catch(function(){ return {}; }).then(function(b) {
         throw new Error(b.detail || ('HTTP ' + r.status));
@@ -650,7 +662,7 @@ function deleteSheet(name, heading) {
       navigateToSheet(null);
     })
     .catch(function(err) {
-      alert('Failed to delete dashboard: ' + err.message);
+      alert(err.message === NOT_SIGNED_IN ? NOT_SIGNED_IN : 'Failed to delete dashboard: ' + err.message);
     });
 }
 
@@ -1532,24 +1544,19 @@ function runDocument(directive) {
   status.textContent = (directive === 'process' ? 'Processing…' : 'Validating…');
   resultEl.innerHTML = '';
 
-  // PO-20: the run is made as the signed-in user's token, never the Portal's service user. viewerToken() waits
-  // for the persona's token (F1b's first-load rule: never send before it is minted); with no token a Portal where
-  // users sign in refuses the run (401), and a no-auth local Portal runs as its configured user, as before.
-  viewerToken()
-    .then(function(token) {
-      var headers = { 'Content-Type': 'application/json' };
-      if (token) headers['X-Egeria-Token'] = token;
-      return fetch('/api/dr-egeria/execute-document', {
-        method: 'POST', headers: headers,
-        body: JSON.stringify({ content: content, directive: directive }),
-      });
-    })
+  // PO-20: the run is made with the person's own token, never the Portal's service user. sendChange waits for it
+  // (F1b's first-load rule: never send before it is minted).
+  sendChange('/api/dr-egeria/execute-document', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content: content, directive: directive }),
+  })
     .then(function(r) { return r.json().then(function(data) { return { ok: r.ok, status: r.status, data: data }; }); })
     .then(function(res) {
       status.textContent = '';
       if (res.status === 401 || res.status === 403) {
-        resultEl.innerHTML = '<div class="rd-summary bad">' + (res.status === 401 ? 'Sign in again: ' : 'Not permitted: ')
-          + esc((res.data && res.data.detail) || ('HTTP ' + res.status)) + '</div>';
+        var why = (res.data && res.data.detail) || ('HTTP ' + res.status);
+        resultEl.innerHTML = '<div class="rd-summary bad">'
+          + (why === NOT_SIGNED_IN ? '' : res.status === 401 ? 'Sign in again: ' : 'Not permitted: ') + esc(why) + '</div>';
         return;
       }
       renderRunDocResult(res.data, directive);
@@ -1560,7 +1567,7 @@ function runDocument(directive) {
     })
     .catch(function(err) {
       status.textContent = '';
-      resultEl.innerHTML = '<div class="rd-summary bad">Request failed: ' + esc(err.message) + '</div>';
+      resultEl.innerHTML = '<div class="rd-summary bad">' + (err.message === NOT_SIGNED_IN ? '' : 'Request failed: ') + esc(err.message) + '</div>';
     });
 }
 

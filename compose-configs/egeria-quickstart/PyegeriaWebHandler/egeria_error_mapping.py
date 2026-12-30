@@ -144,6 +144,15 @@ AUTH_401_DETAIL = "Egeria refused the sign-in token (it may have expired); sign 
 AUTH_403_DETAIL = "Not permitted: Egeria refused this request for your user (signing in again will not help)"
 
 
+#: What a page says when Egeria refuses to show something to the person who asked.
+NO_PERMISSION_TO_SEE = "You don't have permission to see this"
+
+
+def may_not_see(exc: BaseException) -> bool:
+    """True when Egeria knows who is asking and refuses to show it to them (403)."""
+    return auth_error_status(exc) == 403
+
+
 def _as_code(value) -> Optional[int]:
     try:
         return int(value)

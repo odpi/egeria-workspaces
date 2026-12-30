@@ -394,6 +394,9 @@ def test_page_sends_the_token_header_on_delete():
     html = (Path(__file__).resolve().parent.parent / "local-dashboards.html").read_text()
     i = html.index("function deleteSheet(")
     body = html[i:html.index("\n}\n", i)]
+    assert "sendChange('/api/local-dashboards/'" in body
+    i = html.index("function sendChange(")
+    body = html[i:html.index("\n}\n", i)]
     assert "viewerToken()" in body and "'X-Egeria-Token': token" in body
 
 

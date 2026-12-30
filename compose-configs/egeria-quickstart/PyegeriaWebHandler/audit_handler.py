@@ -37,7 +37,7 @@ import re
 from pathlib import Path
 from typing import Optional
 
-from egeria_error_mapping import raise_if_auth_error
+from egeria_error_mapping import NO_PERMISSION_TO_SEE, may_not_see, raise_if_auth_error
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from loguru import logger
@@ -336,14 +336,16 @@ async def _user_names(so, platform_name, platform_guid):
         names = so.get_user_list(platform_name, None, None, platform_guid)
         if isinstance(names, list) and names:
             return names
-    except Exception:
+    except Exception as exc:
+        raise_if_auth_error(exc)
         logger.debug("audit: get_user_list raised; falling back to raw names")
     try:
         url = f"{so.security_officer_base_url}/platforms/{platform_guid}/user-accounts"
         r = await so._async_make_request("GET", url, params={})
         j = r.json()
         return j.get("names") or j.get("userIds") or []
-    except Exception:
+    except Exception as exc:
+        raise_if_auth_error(exc)
         logger.exception("audit: raw user-accounts fetch failed")
         return []
 
@@ -361,7 +363,9 @@ async def list_users(
         names = await _user_names(so, platform_name, platform_guid)
     except Exception as exc:
         logger.exception("audit: get_user_list failed")
-        raise_if_auth_error(exc)   # a 401/403 from Egeria is not a 500 (PO-9)
+        if may_not_see(exc):
+            raise HTTPException(status_code=403, detail=NO_PERMISSION_TO_SEE)
+        raise_if_auth_error(exc)   # a 401 from Egeria is not a 500 (PO-9)
         raise HTTPException(status_code=500, detail=str(exc))
     if not isinstance(names, list):
         names = []
@@ -374,8 +378,8 @@ async def list_users(
             try:
                 a = await so._async_get_user_account(platform_name, nm, platform_guid)
                 return a if isinstance(a, dict) else {"userId": nm}
-            except Exception:
-                return {"userId": nm}
+            except Exception as exc:
+                return {"userId": nm, "userAccountStatus": "NO_PERMISSION"} if may_not_see(exc) else {"userId": nm}
 
     try:
         accounts = list(await asyncio.gather(*[_one(n) for n in names]))

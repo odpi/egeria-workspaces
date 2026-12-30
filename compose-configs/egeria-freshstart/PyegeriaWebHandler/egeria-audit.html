@@ -588,7 +588,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
      Cache-Control: no-cache, but a fresh URL guarantees revalidation for
      browsers that cached the file before that header existed. -->
 <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
-<script src="/static/egeria-shared-ui.js?v=2026-12-30-not-recommended"></script>
+<script src="/static/egeria-shared-ui.js?v=2026-12-30-own-sign-in"></script>
 
 <script>
 'use strict';
@@ -651,7 +651,8 @@ var USER_STATUS_LABEL = { DISABLED: 'Disabled', LOCKED: 'Locked', CREDENTIALS_EX
 var USER_TYPE_LABEL   = { EMPLOYEE: 'Employee', CONTRACTOR: 'Contractor', EXTERNAL: 'External', DIGITAL: 'Digital' };
 var USER_STATUSES = ['AVAILABLE', 'DISABLED', 'LOCKED', 'CREDENTIALS_EXPIRED'];
 var USER_TYPES    = ['EMPLOYEE', 'CONTRACTOR', 'EXTERNAL', 'DIGITAL'];
-function _statusLabel(s){ return USER_STATUS_LABEL[s] || s || ''; }
+var NO_PERMISSION_TO_SEE = 'You don\'t have permission to see this';
+function _statusLabel(s){ return s === 'NO_PERMISSION' ? NO_PERMISSION_TO_SEE : USER_STATUS_LABEL[s] || s || ''; }
 function _typeLabel(t){ return USER_TYPE_LABEL[t] || t || ''; }
 // Extra words for the confirm dialog. An account with no type is treated as a digital one, as the Admin page does.
 function _statusWarning(user, status) {
@@ -697,7 +698,7 @@ function UsersTab({ creds }) {
         return r.json().catch(function(){ return {}; }).then(function(e) {
           var msg = e.detail || '';
           if (status === 401) throw new Error('Session expired — please reconnect (HTTP 401).' + (msg ? ' ' + msg : ''));
-          if (status === 403) throw new Error('Not authorized to list platforms (HTTP 403).' + (msg ? ' ' + msg : ''));
+          if (status === 403) throw new Error(NO_PERMISSION_TO_SEE);
           throw new Error('Failed to load platforms (HTTP ' + status + ').' + (msg ? ' ' + msg : ''));
         });
       })
@@ -716,7 +717,7 @@ function UsersTab({ creds }) {
         return r.json().catch(function(){ return {}; }).then(function(e) {
           var msg = e.detail || '';
           if (status === 401) throw new Error('Session expired — please reconnect (HTTP 401).' + (msg ? ' ' + msg : ''));
-          if (status === 403) throw new Error('Not authorized to list users for this platform (HTTP 403).' + (msg ? ' ' + msg : ''));
+          if (status === 403) throw new Error(NO_PERMISSION_TO_SEE);
           throw new Error('Failed to load users (HTTP ' + status + ').' + (msg ? ' ' + msg : ''));
         });
       })
@@ -805,7 +806,7 @@ function UsersTab({ creds }) {
                 el('td', { style: td }, _typeLabel(u.userAccountType)),
                 el('td', { style: td }, u.displayName || ''),
                 el('td', { style: td }, _statusLabel(u.userAccountStatus)),
-                el('td', { style: td }, el('select', { value: '', onClick: function(e){ e.stopPropagation(); },
+                el('td', { style: td }, u.userAccountStatus !== 'NO_PERMISSION' && el('select', { value: '', onClick: function(e){ e.stopPropagation(); },
                     onChange: function(e){ if (e.target.value) setConfirm({ user: u, status: e.target.value }); },
                     style: { fontSize: 11, background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--accent)', borderRadius: 4, cursor: 'pointer' } },
                     [el('option', { key: '_', value: '' }, 'Set status…')].concat(USER_STATUSES.filter(function(s){ return s !== u.userAccountStatus; }).map(function(s){ return el('option', { key: s, value: s }, _statusLabel(s)); })))));

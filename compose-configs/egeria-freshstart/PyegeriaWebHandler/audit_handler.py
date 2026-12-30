@@ -43,6 +43,7 @@ from loguru import logger
 
 import asyncio
 from egeria_auth import apply_token, async_apply_token
+from egeria_error_mapping import NO_PERMISSION_TO_SEE, may_not_see, raise_if_auth_error
 
 # Matches unresolved Egeria template placeholders such as ~{hospitalName}~
 _TEMPLATE_PLACEHOLDER_RE = re.compile(r"^~\{[^}]+\}~$")
@@ -151,6 +152,7 @@ def list_relationships(
         mgr = _classifier(url, server, user_id, user_pwd)
     except Exception as exc:
         logger.exception("audit: failed to create ClassificationExplorer")
+        raise_if_auth_error(exc)   # a 401/403 from Egeria is not a 500 (PO-9)
         raise HTTPException(status_code=500, detail=f"Connection failed: {exc}")
 
     # Point-in-time: asOfTime goes in the request body (get_relationships has no
@@ -168,6 +170,7 @@ def list_relationships(
         )
     except Exception as exc:
         logger.exception("audit: get_relationships(%s) failed", type)
+        raise_if_auth_error(exc)   # a 401/403 from Egeria is not a 500 (PO-9)
         raise HTTPException(status_code=500, detail=str(exc))
 
     rows = [_serialize_relationship(r) for r in _rel_list(raw)]
@@ -198,6 +201,7 @@ def get_audit_element(
         raw = mgr.get_element_by_guid(guid=guid, graph_query_depth=0, output_format="JSON", body=body)
     except Exception as exc:
         logger.exception("audit: get_element_by_guid(%s) failed", guid)
+        raise_if_auth_error(exc)   # a 401/403 from Egeria is not a 500 (PO-9)
         raise HTTPException(status_code=500, detail=str(exc))
     el = _first_element(raw)
     if not el:
@@ -249,6 +253,7 @@ def resolve_audit_actor(
             raw = mgr.get_element_by_guid(guid=value, graph_query_depth=0, output_format="JSON", body=body)
     except Exception as exc:
         logger.exception("audit: resolve_actor(%s) failed", value)
+        raise_if_auth_error(exc)   # a 401/403 from Egeria is not a 500 (PO-9)
         raise HTTPException(status_code=500, detail=str(exc))
     el = _first_element(raw)
     if not el:
@@ -308,6 +313,7 @@ def list_platforms(
         raw = rm.get_platforms_by_type(filter_string="OMAG Server Platform", output_format="JSON")
     except Exception as exc:
         logger.exception("audit: get_platforms_by_type failed")
+        raise_if_auth_error(exc)   # a 401/403 from Egeria is not a 500 (PO-9)
         raise HTTPException(status_code=500, detail=str(exc))
     out = []
     for e in (raw if isinstance(raw, list) else []):
@@ -330,14 +336,16 @@ async def _user_names(so, platform_name, platform_guid):
         names = so.get_user_list(platform_name, None, None, platform_guid)
         if isinstance(names, list) and names:
             return names
-    except Exception:
+    except Exception as exc:
+        raise_if_auth_error(exc)
         logger.debug("audit: get_user_list raised; falling back to raw names")
     try:
         url = f"{so.security_officer_base_url}/platforms/{platform_guid}/user-accounts"
         r = await so._async_make_request("GET", url, params={})
         j = r.json()
         return j.get("names") or j.get("userIds") or []
-    except Exception:
+    except Exception as exc:
+        raise_if_auth_error(exc)
         logger.exception("audit: raw user-accounts fetch failed")
         return []
 
@@ -355,6 +363,9 @@ async def list_users(
         names = await _user_names(so, platform_name, platform_guid)
     except Exception as exc:
         logger.exception("audit: get_user_list failed")
+        if may_not_see(exc):
+            raise HTTPException(status_code=403, detail=NO_PERMISSION_TO_SEE)
+        raise_if_auth_error(exc)   # a 401 from Egeria is not a 500 (PO-9)
         raise HTTPException(status_code=500, detail=str(exc))
     if not isinstance(names, list):
         names = []
@@ -367,8 +378,8 @@ async def list_users(
             try:
                 a = await so._async_get_user_account(platform_name, nm, platform_guid)
                 return a if isinstance(a, dict) else {"userId": nm}
-            except Exception:
-                return {"userId": nm}
+            except Exception as exc:
+                return {"userId": nm, "userAccountStatus": "NO_PERMISSION"} if may_not_see(exc) else {"userId": nm}
 
     try:
         accounts = list(await asyncio.gather(*[_one(n) for n in names]))

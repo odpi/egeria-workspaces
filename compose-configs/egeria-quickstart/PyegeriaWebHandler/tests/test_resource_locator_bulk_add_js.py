@@ -24,6 +24,18 @@ _PAGE = (Path(__file__).resolve().parent.parent / "resource-browser.html").read_
 _NAMES = ("selectAllShown", "selectionSummary", "chunk", "planBulkAdd", "chunkOutcomes", "bulkSummary", "bulkAdd")
 
 
+@pytest.fixture
+def client(client):
+    """The Portal, as someone signed in to Egeria: a change needs that (person_sign_in.py)."""
+    import base64
+    import json
+    import time
+    from fastapi.testclient import TestClient
+    part = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")  # noqa: E731
+    token = f"{part({'alg': 'none'})}.{part({'sub': 'peterprofile', 'exp': int(time.time()) + 3600})}.sig"
+    return TestClient(client.app, headers={"X-Egeria-Token": token})
+
+
 def _fn(name: str) -> str:
     start = _PAGE.index(f"function {name}(")
     return _PAGE[start:_PAGE.index("\n}\n", start) + 3]

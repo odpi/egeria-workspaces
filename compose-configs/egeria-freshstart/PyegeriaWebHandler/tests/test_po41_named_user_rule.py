@@ -35,6 +35,7 @@ SERVICE_PWD = "service-secret"
 
 
 WORDS = egeria_auth.NAMED_USER_NEEDS_PASSWORD_WORDS
+from person_sign_in import NOT_SIGNED_IN  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -198,7 +199,8 @@ def test_every_platform_body_route_refuses_a_named_user_without_a_password(app, 
         body = {**required, "user_id": "peterprofile"}
         resp = client.request(sorted(r.methods)[0], _path(r), json=body)
         detail = resp.json().get("detail") if resp.headers.get("content-type", "").startswith("application/json") else None
-        if resp.status_code != 400 or detail != WORDS:
+        # A change is refused before that, for having no sign-in of the person's own (test_person_sign_in.py).
+        if (resp.status_code, detail) not in ((400, WORDS), (401, NOT_SIGNED_IN)):
             bad.append(f"{r.path}: {resp.status_code} {str(detail)[:80]}")
     assert bad == []
 

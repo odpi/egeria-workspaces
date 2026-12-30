@@ -161,7 +161,7 @@ def test_tech_catalog_routes_answer_403_for_egerias_403():
 
 def test_audit_passes_auth_errors_through():
     src = (ROOT / "audit_handler.py").read_text()
-    assert src.count("raise_if_auth_error(exc)") == 6
+    assert src.count("raise_if_auth_error(exc)") == 8
     assert '"AUTHORIZATION_ERROR" in s' not in src
 
 

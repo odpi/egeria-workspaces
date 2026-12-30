@@ -475,6 +475,7 @@ def test_the_portals_sign_in_cookie_is_not_sent_with_another_sites_changes(base)
 def test_a_change_without_a_token_of_its_own_says_it_comes_from_the_page():
     """Freshstart's pages hold no token: the header lets the server use the sign-in cookie for a change."""
     steps = """
+_portalAddsSignIn = function() { return Promise.resolve(true); };
 var sent = [], was = fetch; fetch = function(url, opts) { sent.push([(opts || {}).method || 'GET', ((opts || {}).headers || {})]); return was(url, opts); };
 await _feedbackJson('/api/x', {}, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, 'no');
 await _feedbackJson('/api/x', {}, undefined, 'no'); out = sent;"""

@@ -380,5 +380,6 @@ def test_without_server_managed_sign_in_nothing_changes(client, egeria, monkeypa
     monkeypatch.setattr(demo_config, "SERVER_MANAGED_AUTH", False)
     monkeypatch.setattr(demo_feedback_handler, "SERVER_MANAGED_AUTH", False)      # read when the Portal starts
     assert _as(client, None, "GET", READ).status_code == 200
-    assert _as(client, None, "POST", ZONE, json={"guids": ["g-1"]}).status_code == 200
     assert _users(egeria) == {fake.SERVICE}
+    # A change still needs the person's own Egeria sign-in (person_sign_in.py).
+    assert _as(client, None, "POST", ZONE, json={"guids": ["g-1"]}).status_code == 401

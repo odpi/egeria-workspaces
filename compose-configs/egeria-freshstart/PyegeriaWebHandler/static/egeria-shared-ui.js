@@ -681,10 +681,56 @@ function ResizeDivider({ onMouseDown }) {
  * and ignores ?user_id=, so sending it only misleads whoever reads the access
  * log (PO-4). Without a token many handlers still read it, so it stays there.
  * On HTTP 401 it refreshes the token once via the callback an App registers in
- * _tokenRefresher.refresh, then retries. Each SPA registers its own refresher. */
+ * _tokenRefresher.refresh, then retries. Each SPA registers its own refresher.
+ * A change is sent only with the person's own sign-in (egeriaChangeCreds). */
 var _tokenRefresher = { refresh: null };
 
+/* ── A change needs the person's own Egeria sign-in ───────────────────────────
+ * The server refuses one without it (person_sign_in.py); the page doesn't send
+ * it. egeriaChangeCreds gives the sign-in to send a change with, or null: the
+ * page's own token; else a new one for the person chosen on this page or in
+ * this browser; else, where people sign in to the Portal itself, the page's
+ * creds as they are, because the Portal adds that sign-in. */
+var EGERIA_NOT_SIGNED_IN = "You're not signed in to Egeria. Try again in a minute.";
+
+function _changesEgeria(url, opts) {
+  var readsSentAsPost = ['/api/report-specs/execute', '/api/report-specs/sync', '/api/insights/search', '/api/rest-apis/refresh'];
+  var method = ((opts && opts.method) || 'GET').toUpperCase();
+  return method !== 'GET' && method !== 'HEAD' && readsSentAsPost.indexOf(url.split('?')[0]) < 0;
+}
+
+function _portalAddsSignIn() {
+  return fetch('/api/auth/me').then(function(r) { return r.ok ? r.json() : {}; })
+    .then(function(me) { return !!(me.server_managed_auth && me.authenticated); })
+    .catch(function() { return false; });
+}
+
+function egeriaChangeCreds(creds) {
+  if (creds && creds.token) return Promise.resolve(creds);
+  var persona = null;
+  try { persona = JSON.parse(localStorage.getItem('egeria-persona') || 'null'); } catch (e) {}
+  return _portalAddsSignIn().then(function(added) {
+    if (added) return creds || {};
+    var renew = creds && creds.userId && _tokenRefresher.refresh ? _tokenRefresher.refresh
+              : persona && persona.id ? refreshPersonaToken : null;
+    if (!renew) return null;
+    return Promise.resolve(renew(creds || {})).then(function(c) { return c && c.token ? c : null; });
+  }).catch(function() { return null; });
+}
+
+function _notSignedInResponse() {
+  return new Response(JSON.stringify({ detail: EGERIA_NOT_SIGNED_IN }),
+                      { status: 401, headers: { 'Content-Type': 'application/json' } });
+}
+
 function egeriaFetch(url, creds, opts) {
+  if (_changesEgeria(url, opts) && !(creds && creds.token)) {
+    return egeriaChangeCreds(creds).then(function(c) { return c ? _egeriaSend(url, c, opts) : _notSignedInResponse(); });
+  }
+  return _egeriaSend(url, creds, opts);
+}
+
+function _egeriaSend(url, creds, opts) {
   var _isRetry = !!(opts && opts._isRetry);
   var headers = Object.assign({}, (opts && opts.headers) || {});
   var queryUrl = url;
@@ -1925,10 +1971,10 @@ function ClassificationModal({ items, creds, action, initialClassificationName, 
 // CredContext, so a screen that shows one passes nothing; `creds` overrides it. A page that shows either must provide
 // CredContext. Without a sign-in, or with `readOnly`, the feedback is shown without the controls that change it.
 function _feedbackFetch(url, creds, opts) {
-  // With no token yet, a plain request: the server reads the Portal's own sign-in cookie, or answers as for nobody.
+  // Reading with no token yet is a plain request: the server reads the Portal's own sign-in cookie, or answers as for nobody.
   // X-Portal-Page says that a change comes from this page; the server needs it when it uses the cookie.
-  if (creds && creds.token) return egeriaFetch(url, creds, opts);
-  return fetch(url, opts && opts.method ? Object.assign({}, opts, { headers: Object.assign({ 'X-Portal-Page': '1' }, opts.headers) }) : opts);
+  if (opts && opts.method) opts = Object.assign({}, opts, { headers: Object.assign({ 'X-Portal-Page': '1' }, opts.headers) });
+  return (creds && creds.token) || _changesEgeria(url, opts) ? egeriaFetch(url, creds, opts) : fetch(url, opts);
 }
 function _useFeedbackCreds(creds) {
   var provided = React.useContext(CredContext);

@@ -13,7 +13,6 @@ Endpoints:
   POST /api/dr-egeria/execute         → build and execute a command block
 """
 
-from egeria_auth import service_password  # PO-45: no built-in service password
 import os
 import re
 import uuid
@@ -24,6 +23,7 @@ from typing import Optional
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from person_sign_in import NOT_SIGNED_IN
 from egeria_auth import PlatformBody  # platform gate on the body's url (see egeria_auth)
 from loguru import logger
 
@@ -206,8 +206,8 @@ def dr_egeria_identity(req) -> DrEgeriaIdentity:
       with no user in it, is a 401: never a fallback to the body's user or the service account.
     - Without a token, on a Portal where users sign in (DEMO_MODE / SERVER_MANAGED_AUTH): 401, because a
       Dr.Egeria run (which may write) needs a signed-in user.
-    - Without a token on a no-auth local Portal (laz quickstart, neither flag): today's behaviour, unchanged:
-      the body's user_id/user_pwd, else the configured service user (EGERIA_USER / EGERIA_USER_PASSWORD).
+    - Without a token on a local Portal (neither flag): the body's user_id and user_pwd, else 401. Never the
+      Portal's own account.
     """
     from fastapi import HTTPException
     import time
@@ -225,9 +225,9 @@ def dr_egeria_identity(req) -> DrEgeriaIdentity:
         return DrEgeriaIdentity(platform_url=url, server=server, user_id=user, user_pwd=None, token=token)
     if _auth_on():
         raise HTTPException(status_code=401, detail="Sign in to run Dr.Egeria commands")
-    return DrEgeriaIdentity(platform_url=url, server=server,
-                            user_id=req.user_id  or os.environ.get("EGERIA_USER",          "erinoverview"),
-                            user_pwd=req.user_pwd or service_password())   # PO-45 / L10 R1: never a built-in password
+    if not (req.user_id and req.user_pwd):
+        raise HTTPException(status_code=401, detail=NOT_SIGNED_IN)
+    return DrEgeriaIdentity(platform_url=url, server=server, user_id=req.user_id, user_pwd=req.user_pwd)
 
 
 def _build_markdown_block(title: str, params: dict, directive: str = "display") -> str:

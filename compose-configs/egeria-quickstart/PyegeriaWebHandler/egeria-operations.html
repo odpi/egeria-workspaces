@@ -587,7 +587,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
      Cache-Control: no-cache, but a fresh URL guarantees revalidation for
      browsers that cached the file before that header existed. -->
 <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
-<script src="/static/egeria-shared-ui.js?v=2026-12-30-not-recommended"></script>
+<script src="/static/egeria-shared-ui.js?v=2026-12-30-own-sign-in"></script>
 
 <script>
 'use strict';
@@ -604,7 +604,8 @@ var el = React.createElement;
 var pad = { padding: '24px', color: 'var(--muted)', fontSize: 13 };
 
 // ── Enums (confirmed by Dan) → [label, colour-intent] ─────────────────────────
-var SERVER_STATUS = { UNKNOWN:['Unknown','grey'], STARTING:['Starting','amber'], RUNNING:['Running','green'], STOPPING:['Stopping','amber'], INACTIVE:['Inactive','grey'] };
+var NO_PERMISSION_TO_SEE = 'You don\'t have permission to see this';
+var SERVER_STATUS = { NO_PERMISSION:[NO_PERMISSION_TO_SEE,'grey'], UNKNOWN:['Unknown','grey'], STARTING:['Starting','amber'], RUNNING:['Running','green'], STOPPING:['Stopping','amber'], INACTIVE:['Inactive','grey'] };
 var CONNECTOR_STATUS = { INITIALIZED:['Initialized','amber'], WAITING:['Waiting','green'], REFRESHING:['Refreshing','green'], RUNNING:['Running','green'], STOPPED:['Stopped','grey'], INITIALIZE_FAILED:['Initialize Failed','red'], CONFIG_FAILED:['Configuration Failed','red'], SHUTDOWN:['Shutdown','grey'], FAILED:['Connector Failed','red'] };
 var GOV_ENGINE_STATUS = { ASSIGNED:['Assigned','grey'], CONFIGURING:['Configuring','amber'], RUNNING:['Running','green'], FAILED:['Failed','red'], DISABLED:['Disabled','grey'] };
 var ACTIVITY_STATUS = { REQUESTED:['Requested','amber'], APPROVED:['Approved','amber'], WAITING:['Waiting','amber'], ACTIVATING:['Activating','amber'], IN_PROGRESS:['In Progress','green'], PAUSED:['Paused','amber'], COMPLETED:['Completed','green'], INVALID:['Invalid','grey'], IGNORED:['Ignored','grey'], FAILED:['Failed','red'], CANCELLED:['Cancelled','grey'], ABANDONED:['Abandoned','grey'] };
@@ -738,7 +739,7 @@ function errMsg(r) {
 function ServersTab({ creds, platforms, platform, onPlatform }) {
   var _r = useState([]),       rows   = _r[0], setRows   = _r[1];
   var _s = useState('idle'),   state  = _s[0], setState  = _s[1];
-  var _em = useState(''),      errMsg = _em[0], setErrMsg = _em[1];
+  var _em = useState(''),      loadErr = _em[0], setLoadErr = _em[1];
   var _b = useState(false),    busy   = _b[0], setBusy   = _b[1];
   var _sel = useState(null),   selGuid= _sel[0], setSelGuid = _sel[1];
   var _rep = useState(null),   report = _rep[0], setReport = _rep[1];
@@ -761,7 +762,7 @@ function ServersTab({ creds, platforms, platform, onPlatform }) {
 
   function load() {
     if (!platform) { setRows([]); setState('idle'); return; }
-    setBusy(true); setErrMsg(''); if (state !== 'ready') setState('loading');
+    setBusy(true); setLoadErr(''); if (state !== 'ready') setState('loading');
     egeriaFetch('/api/operations/server-status?platform_guid=' + encodeURIComponent(platform.guid), creds)
       .then(function(r) {
         if (r.ok) return r.json();
@@ -769,12 +770,12 @@ function ServersTab({ creds, platforms, platform, onPlatform }) {
         return r.json().catch(function(){ return {}; }).then(function(e) {
           var detail = e.detail || '';
           if (status === 401) throw new Error('Session expired or credentials invalid (HTTP 401).' + (detail ? ' ' + detail : ''));
-          if (status === 403) throw new Error('Your account does not have permission to view server status (HTTP 403).' + (detail ? ' ' + detail : ''));
+          if (status === 403) throw new Error(NO_PERMISSION_TO_SEE);
           throw new Error('Failed to load servers (HTTP ' + status + ').' + (detail ? ' ' + detail : ''));
         });
       })
       .then(function(d){ setRows(d.servers || []); setState('ready'); setBusy(false); })
-      .catch(function(e){ setErrMsg(e.message || 'Failed to load.'); setState('error'); setBusy(false); });
+      .catch(function(e){ setLoadErr(e.message || 'Failed to load.'); setState('error'); setBusy(false); });
   }
   useEffect(load, [platform && platform.guid]);
 
@@ -787,7 +788,7 @@ function ServersTab({ creds, platforms, platform, onPlatform }) {
         if (r.ok) return r.json().then(setReport);
         var status = r.status;
         if (status === 401) setReportErr('Session expired — please reconnect (HTTP 401).');
-        else if (status === 403) setReportErr('Not authorized to view this server\'s report (HTTP 403).');
+        else if (status === 403) setReportErr(NO_PERMISSION_TO_SEE);
         else setReportErr('Could not load report (HTTP ' + status + ').');
         setReport(null);
       })
@@ -810,7 +811,7 @@ function ServersTab({ creds, platforms, platform, onPlatform }) {
 
   var table = el('div', { style: { flex:1, overflow:'auto', minWidth:0 } },
     state === 'loading' ? el('div', { style: pad }, 'Loading servers…')
-    : state === 'error' ? el('div', { style: Object.assign({}, pad, { color: '#f87171' }) }, errMsg || 'Failed to load servers.')
+    : state === 'error' ? el('div', { style: Object.assign({}, pad, { color: '#f87171' }) }, loadErr || 'Failed to load servers.')
     : !platform ? el('div', { style: pad }, 'Select a platform.')
     : rows.length === 0 ? el('div', { style: pad }, 'No servers deployed on ' + platform.displayName + '.')
     : el('table', { style: { borderCollapse:'collapse', tableLayout:'fixed', width: rz.tableWidth ? rz.tableWidth+'px' : '100%', minWidth:'100%' } },
@@ -827,7 +828,7 @@ function ServersTab({ creds, platforms, platform, onPlatform }) {
             el('td', { style: td }, r.organizationName),
             el('td', { style: td }, el(StatusPill, { value: r.serverActiveStatus, map: SERVER_STATUS })),
             el('td', { style: td },
-              el('button', { onClick: function(e){ e.stopPropagation(); setConfirm({ row:r, action: running ? 'shutdown' : 'activate' }); },
+              r.serverActiveStatus !== 'NO_PERMISSION' && el('button', { onClick: function(e){ e.stopPropagation(); setConfirm({ row:r, action: running ? 'shutdown' : 'activate' }); },
                 style: { fontSize:11, padding:'2px 10px', borderRadius:4, border:'1px solid '+(running?'#f8717155':'#34d39955'), background:'transparent', color: running?'#f87171':'#34d399', cursor:'pointer' } }, running ? 'Stop' : 'Start')));
         }))));
 
@@ -883,7 +884,7 @@ function useServerTab({ creds, platform, serverType, endpoint, rowKey }) {
         return r.json().catch(function(){ return {}; }).then(function(e) {
           var detail = e.detail || '';
           if (status === 401) throw new Error('Session expired or credentials invalid (HTTP 401).' + (detail ? ' ' + detail : ''));
-          if (status === 403) throw new Error('Your account does not have permission to view this data (HTTP 403).' + (detail ? ' ' + detail : ''));
+          if (status === 403) throw new Error(NO_PERMISSION_TO_SEE);
           throw new Error('Failed to load (HTTP ' + status + ').' + (detail ? ' ' + detail : ''));
         });
       })
@@ -930,6 +931,7 @@ function usePanelWidth(initial) {
 function ConnectorsTab({ creds, platforms, platform, onPlatform }) {
   var t = useServerTab({ creds:creds, platform:platform, serverType:'Integration Daemon', endpoint:'/api/operations/integration-connectors' });
   var _cf = useState(null),        confirm    = _cf[0], setConfirm    = _cf[1];
+  var _rfe = useState(''),         refreshErr = _rfe[0], setRefreshErr = _rfe[1];
   var _rfg = useState(new Set()),  refreshing = _rfg[0], setRefreshing = _rfg[1];
   var _fg = useState('all'),       fGroup     = _fg[0], setFGroup     = _fg[1];
   var _ft = useState(''),    fText   = _ft[0], setFText   = _ft[1];
@@ -956,8 +958,9 @@ function ConnectorsTab({ creds, platforms, platform, onPlatform }) {
       var clearR = function(){ setRefreshing(function(s){ var n = new Set(s); n.delete(rName); return n; }); };
       egeriaFetch('/api/operations/connector/refresh', creds, { method:'POST', headers:{ 'Content-Type':'application/json' },
         body: JSON.stringify({ server_guid: t.server.guid, connector_name: rName }) })
-        .then(function(r){ clearR(); if (r.ok) setTimeout(t.load, 800); })
-        .catch(function(){ clearR(); });
+        .then(function(r){ return r.ok ? null : errMsg(r); })
+        .then(function(){ clearR(); setRefreshErr(''); setTimeout(t.load, 800); })
+        .catch(function(e){ clearR(); setRefreshErr(rName + ' was not refreshed: ' + e.message); });
       return;
     }
     setConfirm(Object.assign({}, confirm, { busy:true }));
@@ -981,6 +984,7 @@ function ConnectorsTab({ creds, platforms, platform, onPlatform }) {
   function CatalogTargetsSection({ row }) {
     var targets = (row && row.catalogTargets) || [];
     var unreadable = row && row.catalogTargetsError && !targets.length;
+    if (unreadable && row.catalogTargetsError === NO_PERMISSION_TO_SEE) return el('div', { style:{ color:'var(--dim)', fontSize:12 } }, NO_PERMISSION_TO_SEE + '.');
     if (unreadable) return el('div', { style:{ color:'#f87171', fontSize:12 } },
       'Catalog targets ' + row.catalogTargetsError + '. This is not "none": they are unknown.');
     if (!targets.length) return el('div', { style:{ color:'var(--dim)', fontSize:12 } }, 'No catalog targets configured.');
@@ -1008,6 +1012,7 @@ function ConnectorsTab({ creds, platforms, platform, onPlatform }) {
   }
 
   var table = el('div', { style:{ flex:1, overflow:'auto', minWidth:0 } },
+    refreshErr && el('div', { role:'alert', style: Object.assign({}, pad, { color:'#f87171', fontSize:12 }) }, refreshErr),
     t.state === 'loading' ? el('div', { style: pad }, 'Fetching connector data from Egeria — this can take a minute on first load. The page will update automatically.')
     : t.state === 'error' ? el('div', { style: Object.assign({}, pad, { color: '#f87171' }) }, t.errMsg || 'Failed to load connectors.')
     : !t.server ? el('div', { style: pad }, 'No Integration Daemon on this platform.')
@@ -1423,6 +1428,7 @@ function App() {
   var _admin = useState(false),  isAdmin    = _admin[0],   setAdmin      = _admin[1];
   var _dm    = useState(false),  demoMode   = _dm[0],      setDemoMode   = _dm[1];
   var _pid   = useState(null),   personaId  = _pid[0],     setPersonaId  = _pid[1];
+  var _ple   = useState(''),     platErr    = _ple[0],     setPlatErr    = _ple[1];   // why no platform can be shown
   var _pl    = useState([]),     platforms  = _pl[0],      setPlatforms  = _pl[1];
   var _pf    = useState(null),   platform   = _pf[0],      setPlatform   = _pf[1];
   var _t = useState(function() {
@@ -1482,7 +1488,7 @@ function App() {
   useEffect(function() {
     if (!ready) return;
     function fetchPlatforms() {
-      egeriaFetch('/api/operations/platforms', creds).then(function(r){ return r.ok ? r.json() : { platforms: [] }; })
+      egeriaFetch('/api/operations/platforms', creds).then(function(r){ setPlatErr(r.status === 403 ? NO_PERMISSION_TO_SEE : ''); return r.ok ? r.json() : { platforms: [] }; })
         .then(function(d){ var ps = d.platforms || []; setPlatforms(ps);
           setPlatform(function(cur){ if (cur) return cur; return ps.find(function(p){ return (p.servers||[]).length; }) || ps[0] || null; }); })
         .catch(function(){ });
@@ -1501,6 +1507,7 @@ function App() {
 
   var shared = { creds: creds, platforms: platforms, platform: platform, onPlatform: setPlatform };
   var content = !ready ? el('div', { style: pad }, 'Connecting…')
+    : platErr ? el('div', { style: pad }, platErr)
     : active.id === 'servers'    ? el(ServersTab,    Object.assign({ key:'servers@'+credKey },    shared))
     : active.id === 'connectors' ? el(ConnectorsTab, Object.assign({ key:'connectors@'+credKey }, shared))
     : active.id === 'engines'    ? el(EnginesTab,    Object.assign({ key:'engines@'+credKey },    shared))

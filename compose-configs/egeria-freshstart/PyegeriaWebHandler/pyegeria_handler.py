@@ -48,7 +48,7 @@ import concurrent.futures
 from contextlib import asynccontextmanager
 from typing import Any, NamedTuple
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -74,6 +74,8 @@ except Exception:
 # pure local-quickstart (neither flag) skips the login gate.
 _LOGIN_REQUIRED = DEMO_MODE or SERVER_MANAGED_AUTH
 from rate_limiter import limiter
+
+from person_sign_in import needs_own_sign_in  # noqa: E402
 
 
 @asynccontextmanager
@@ -124,6 +126,7 @@ app = FastAPI(
     description="POST an instruction to process a Markdown file via dr_egeria_md.process_markdown_file and get structured command status back.",
     version="1.0.0",
     lifespan=_lifespan,
+    dependencies=[Depends(needs_own_sign_in)],      # a change needs the person's own Egeria sign-in
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
