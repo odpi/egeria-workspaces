@@ -34,8 +34,8 @@ npm run build
 | Command | Target | MCP URL default |
 |---|---|---|
 | `npm run deploy:coco` | `coco-workbooks` vault (container use) | `http://pyegeria-web:8000/sse` |
-| `npm run deploy:coco:local` | `coco-workbooks` vault (local/native use) | none written: set it as below |
-| `npm run deploy:work` | `work/Work-Obsidian` vault | none written: set it as below |
+| `npm run deploy:coco:local` | `coco-workbooks` vault (local/native use) | none written: the plugin's own, `http://localhost:8800/sse` |
+| `npm run deploy:work` | `work/Work-Obsidian` vault | none written: the plugin's own, `http://localhost:8800/sse` |
 
 `deploy:coco` writes `data.json` defaults only on a **fresh install** — existing user config is never overwritten.
 
@@ -50,7 +50,7 @@ After deploying, reload the plugin in Obsidian: **Settings → Community Plugins
 | Native, another machine | `http://localhost:8800/sse`, through an SSH tunnel: `ssh -L 8800:localhost:8800 <host>` (Quickstart's port 8800 answers only on the server itself) |
 | Containerized (KasmVNC / quickstart) | `http://pyegeria-web:8000/sse` |
 
-For native Obsidian, set the URL yourself after deploying: the plugin starts with port 8000, which isn't the port on your machine.
+The plugin starts with Quickstart's address, `http://localhost:8800/sse`. For Freshstart, change it to `http://localhost:7800/sse`. If you set up an older version of the plugin, check the address: it used port 8000.
 
 ## Configuration
 

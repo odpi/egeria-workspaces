@@ -27,7 +27,7 @@ The single most important setting. Use the correct URL for where Obsidian is run
 | Native Obsidian, another machine | `http://localhost:8800/sse`, through an SSH tunnel: `ssh -L 8800:localhost:8800 <host>` (Quickstart's port 8800 answers only on the server itself) |
 | Containerized Obsidian (KasmVNC / quickstart) | `http://pyegeria-web:8000/sse` |
 
-When you deploy the plugin via `npm run deploy:coco`, the containerized URL is written automatically as the default — no manual setup needed inside the container. For native Obsidian, set the URL yourself: the plugin starts with port 8000, which isn't the port on your machine.
+When you deploy the plugin via `npm run deploy:coco`, the containerized URL is written automatically as the default — no manual setup needed inside the container. In native Obsidian the plugin starts with Quickstart's address, `http://localhost:8800/sse`. For Freshstart, change it to `http://localhost:7800/sse`. If you set up an older version of the plugin, check the address: it used port 8000.
 
 ---
 
