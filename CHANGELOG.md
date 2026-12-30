@@ -81,7 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **The Portal shows a rating of "not recommended"**, quickstart and freshstart. Before, it said "Rate ★", as if there were no rating. The average is of the ratings with stars, and the others are counted beside it.
-- **The Call Dr. Egeria plugin starts with Quickstart's address**, `http://localhost:8800/sse`, instead of port 8000. For Freshstart, set 7800. An address already saved in the plugin's settings stays as it is.
+- **The Call Dr. Egeria plugin starts with Quickstart's address**, `http://localhost:8800/sse`, instead of port 8000. For Freshstart, set 7800. An address already saved in the plugin's settings stays as it is. The copy in the Coco workbooks folder is now the same build.
 - **My Egeria shows text in square brackets as typed**, with pyegeria 6.3.20.
 - **The Portal guides give the right ports and addresses**, quickstart and freshstart, and say which environment has each tool.
 - **The READMEs and the other guides give the right ports, addresses and links**, quickstart and freshstart. The commands for starting with Docker Compose by hand now include HTTPS, which the Portal needs.

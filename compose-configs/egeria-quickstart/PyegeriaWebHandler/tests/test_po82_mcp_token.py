@@ -7,6 +7,7 @@ MCPTokenMiddleware accepted it, so anyone who could reach the Portal's port coul
 value is refused (at startup, and per request if it got that far), the way a published JWT_SECRET is (PO-46b).
 Run with JWT_SECRET, MCP_ACCESS_TOKEN and EGERIA_* unset: nothing here reads them.
 """
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -225,3 +226,11 @@ PLUGIN = QS.parents[1] / "obsidian-plugins" / "call-dr-egeria"
 @pytest.mark.parametrize("name", ["src/main.ts", "main.js", "deploy.mjs", "README.md"])
 def test_the_obsidian_plugin_source_has_no_published_default(name):
     assert PUBLISHED not in (PLUGIN / name).read_text(encoding="utf-8"), f"{name} names the published MCP token"
+
+
+def test_the_workbooks_vault_has_the_same_plugin_build():
+    """The vault's copy once stayed on an old build, which still had the published token as its default."""
+    vault = QS.parents[1] / "coco-workbooks" / ".obsidian" / "plugins" / "call-dr-egeria"
+    for name in ("main.js", "manifest.json"):
+        assert (vault / name).read_bytes() == (PLUGIN / name).read_bytes(), f"copy the new {name} to {vault}"
+    assert not json.loads((vault / "data.json").read_text(encoding="utf-8")).get("mcpToken"), "a token is saved in data.json"
