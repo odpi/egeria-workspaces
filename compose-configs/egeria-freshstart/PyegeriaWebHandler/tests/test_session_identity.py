@@ -298,9 +298,29 @@ def test_a_session_whose_own_time_is_up_says_so_too(client, egeria):
     assert _said(_as(client, fake.session(PETER, life=timedelta(seconds=-5)), "GET", READ)) == AGAIN
     for cookie in (None, "not-a-session", fake.session(PETER, life=timedelta(seconds=-5))[:-3] + "abc"):
         assert _said(_as(client, cookie, "GET", READ)) == (401, {"detail": "Authentication required"}, None)
-    r = client.post("/api/auth/login", json={"user_id": PETER, "password": "pw"})
-    assert r.status_code == 200 and f"Max-Age={(2 + 24) * 3600}" in r.headers["set-cookie"]
     assert egeria.calls == []
+
+
+@pytest.mark.parametrize("person", ["peterprofile", "bootstrap"])
+@pytest.mark.parametrize("hours,kept", [(2, 26), (1, 25)])
+def test_the_browser_keeps_the_cookie_for_a_day_after_the_sign_in_ends(client, egeria, monkeypatch, person, hours, kept):
+    """An administrator's too, as the privacy page says."""
+    import demo_auth_handler as auth
+    monkeypatch.setattr(auth, "EGERIA_ADMIN_USERS", {"bootstrap"})
+    made = fake.egeria_token
+    monkeypatch.setattr(fake, "egeria_token", lambda user, life=hours * 3600: made(user, life))
+    r = client.post("/api/auth/login", json={"user_id": person, "password": "pw"})
+    assert r.status_code == 200 and r.json()["role"] == ("admin" if person == "bootstrap" else "user")
+    age = int(re.search(r"Max-Age=(\d+)", r.headers["set-cookie"]).group(1))
+    assert kept * 3600 - 60 <= age <= kept * 3600
+    page = (_HERE.parent / "demo-privacy.html").read_text(encoding="utf-8")
+    assert "up to 2 hours after you sign in" in page and "about a day after your sign-in ends" in page
+
+
+def test_the_privacy_page_is_about_freshstart_not_the_public_demo():
+    page = (_HERE.parent / "demo-privacy.html").read_text(encoding="utf-8").lower()
+    assert "an administrator creates your account" in page
+    assert [w for w in ("public demo", "coco", "bcrypt", "verification link", "password-reset link", "register for") if w in page] == []
 
 
 # ── what the open page shows ──────────────────────────────────────────────────

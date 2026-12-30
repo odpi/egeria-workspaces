@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Egeria Explorer — Privacy Policy</title>
+  <title>Egeria Portal — Privacy Policy</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root { --bg: #0f1117; --card: #1a1d27; --border: #2e3246; --accent: #6366f1; --text: #e2e4f0; --muted: #a3abc0; }
@@ -26,40 +26,27 @@
 <div class="container">
   <a href="/login" class="back">← Back</a>
   <h1>Privacy Policy</h1>
-  <p class="meta">Egeria Explorer Demo · Last updated May 2025</p>
+  <p class="meta">Egeria Portal · Last updated December 2026</p>
 
-  <div class="callout">
-    <strong>This is a public demo environment.</strong> It uses fictional data from the open-source Coco Pharmaceuticals dataset. Do not enter real personal, medical, or commercially sensitive information.
-  </div>
+  <h2>Your account</h2>
+  <p>An administrator creates your account. It holds your user ID, your name if the administrator enters it, the kind of account, and your roles, groups and zones.</p>
+  <p>When you sign in, the Portal sends your user ID and password to Egeria, which checks them. Accounts and their passwords are kept in Egeria's user directory, which the people who run the server can read. Use a password that you don't use anywhere else.</p>
 
-  <h2>What we collect</h2>
-  <p>When you register for a demo account we collect:</p>
+  <h2>What is recorded when you use the Portal</h2>
   <ul>
-    <li>Your name and email address (used solely for account management)</li>
-    <li>Your organisation name (optional)</li>
-    <li>A bcrypt-hashed password — we never store your plain-text password</li>
+    <li><strong>Your changes:</strong> Egeria records your user ID and the time with each item you create or change. Other people who can see the item can see this.</li>
+    <li><strong>Feedback you send:</strong> your user ID, what you write, your rating, the page and item you were on, your browser type, window size and language, and your email address if you enter it. Administrators can read it.</li>
+    <li><strong>Favourites:</strong> the pages you mark as favourites, with your user ID.</li>
+    <li><strong>Server logs:</strong> the web server logs each request with its time, address, browser type and network (IP) address. The Portal logs the user ID when a sign-in fails.</li>
   </ul>
-  <p>During your session we log basic activity events (login, persona selection) to help us improve the demo experience.</p>
+  <p>The Portal has no set time after which it deletes these.</p>
 
-  <h2>How we use your data</h2>
-  <ul>
-    <li>To create and authenticate your demo account</li>
-    <li>To send you a one-time email verification link and, if you request it, a password-reset link</li>
-    <li>To understand how the demo is being used (aggregate usage only)</li>
-  </ul>
-  <p>We do not sell, share, or transfer your personal data to third parties.</p>
-
-  <h2>Data retention</h2>
-  <p>Demo account data is retained for as long as the demo environment is active. You can request deletion at any time by emailing the address below. The demo Egeria metadata store is periodically reset and is unrelated to your account data.</p>
-
-  <h2>Cookies and sessions</h2>
-  <p>We use a single HTTPOnly session cookie (<code>demo_token</code>) to maintain your login. This cookie is not used for tracking and expires when your session ends (or after 2 hours of inactivity for standard users).</p>
-
-  <h2>Security</h2>
-  <p>Passwords are hashed with bcrypt. Session tokens are signed JWTs with short expiry windows. Communication is over HTTPS. Despite these measures, please treat this as a demo environment — do not reuse passwords from other services.</p>
+  <h2>Cookies and browser storage</h2>
+  <p>The Portal uses one cookie (<code>demo_token</code>) to keep you signed in. It holds your user ID, your role and your Egeria sign-in, and scripts on the page can't read it. This cookie is not used for tracking. It keeps you signed in for up to 2 hours after you sign in. Your browser deletes it when you sign out, or about a day after your sign-in ends.</p>
+  <p>Your browser also stores your user ID and your page settings, such as the light or dark theme and column widths. These stay until you clear them in your browser.</p>
 
   <h2>Contact</h2>
-  <p>Questions or data-removal requests: open an issue on the <a href="https://github.com/odpi/egeria" target="_blank">Egeria GitHub project</a> or reach the Egeria community via the <a href="https://lfaifoundation.slack.com" target="_blank">LF AI &amp; Data Slack</a>.</p>
+  <p>For questions, or to have your account or data removed, ask the administrator who gave you your account.</p>
 </div>
 </body>
 </html>

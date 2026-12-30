@@ -33,6 +33,7 @@ Routes:
 import asyncio
 import json
 import os
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
@@ -260,11 +261,16 @@ def _make_jwt(user_id: str, role: str, display_name: str, egeria_token: str) -> 
     )
 
 
-def _set_session_cookie(response: Response, portal_token: str, role: str) -> None:
-    """The browser keeps the cookie a day longer than the session lasts, so that a page left open can be told that the
-    sign-in has expired, rather than that there is none."""
-    exp = JWT_EXPIRY_ADMIN_SEC if role == "admin" else JWT_EXPIRY_USER_SEC
-    response.set_cookie("demo_token", portal_token, httponly=True, samesite="lax", max_age=exp + 24 * 3600)
+def _set_session_cookie(response: Response, portal_token: str, role: str, egeria_token: str) -> None:
+    """The browser keeps the cookie for a day after the sign-in ends (demo-privacy.html says so), so that a page left open
+    can be told that the sign-in has expired, rather than that there is none. The sign-in ends with the Egeria token or
+    the Portal's own session, whichever is first."""
+    from egeria_auth import token_end
+    lasts = JWT_EXPIRY_ADMIN_SEC if role == "admin" else JWT_EXPIRY_USER_SEC
+    end = token_end(egeria_token)
+    if end is not None:
+        lasts = min(lasts, max(0, int(end - time.time())))
+    response.set_cookie("demo_token", portal_token, httponly=True, samesite="lax", max_age=lasts + 24 * 3600)
 
 
 def _decode_jwt(token: str) -> dict:
@@ -473,7 +479,7 @@ async def login(request: Request, req: LoginRequest, response: Response):
     egeria_token = text.strip()
     role = "admin" if req.user_id in EGERIA_ADMIN_USERS else "user"
     portal_token = _make_jwt(req.user_id, role, req.user_id, egeria_token)
-    _set_session_cookie(response, portal_token, role)
+    _set_session_cookie(response, portal_token, role, egeria_token)
     return {"message": "Login successful", "role": role, "display_name": req.user_id}
 
 
@@ -490,7 +496,7 @@ async def change_password(request: Request, req: ChangePasswordRequest, response
     egeria_token = text.strip()
     role = "admin" if req.user_id in EGERIA_ADMIN_USERS else "user"
     portal_token = _make_jwt(req.user_id, role, req.user_id, egeria_token)
-    _set_session_cookie(response, portal_token, role)
+    _set_session_cookie(response, portal_token, role, egeria_token)
     return {"message": "Password changed successfully", "role": role}
 
 

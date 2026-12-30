@@ -109,18 +109,24 @@ def _no_password(client) -> None:
             pass
 
 
-def _token_expired(token: Optional[str]) -> bool:
-    """True when the token's ``exp`` claim is in the past. Read without verifying the signature
-    (Egeria verifies it on every call); a token with no readable ``exp`` is not called expired."""
+def token_end(token: Optional[str]) -> Optional[float]:
+    """The token's ``exp`` claim, or None when it has none that can be read. The signature is not verified
+    (Egeria verifies it on every call)."""
     parts = token.split(".") if token else []
     if len(parts) != 3:
-        return False
+        return None
     try:
         payload = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
     except (ValueError, TypeError):
-        return False
+        return None
     exp = payload.get("exp") if isinstance(payload, dict) else None
-    return isinstance(exp, (int, float)) and exp <= time.time()
+    return exp if isinstance(exp, (int, float)) else None
+
+
+def _token_expired(token: Optional[str]) -> bool:
+    """True when the token's ``exp`` claim is in the past; a token with no readable ``exp`` is not called expired."""
+    end = token_end(token)
+    return end is not None and end <= time.time()
 
 
 # ── Platform allowlist (BRIEF-PORTAL-PLATFORM-URL-ALLOWLIST-2026-11-10) ─────────────────────────────
