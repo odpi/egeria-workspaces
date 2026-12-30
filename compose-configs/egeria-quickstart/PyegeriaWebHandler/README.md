@@ -36,7 +36,7 @@ The PyegeriaWebHandler includes a built-in MCP (Model Context Protocol) server t
 ### MCP Protocol Support
 The PyegeriaWebHandler uses the **Model Context Protocol (MCP)** standard via the `mcp` Python library. The implementation is highly flexible, supporting:
 - **Transport Protocols**: 
-  - **SSE (over HTTP)**: Used by the "Call Dr. Egeria" Obsidian plugin (host port 8800/sse, or 8885/sse via Apache).
+  - **SSE (over HTTP)**: Used by the "Call Dr. Egeria" Obsidian plugin (host port 8800/sse; Apache doesn't pass it on).
   - **stdio**: Used by local command-line tools and Claude Desktop.
 - **Server Framework**: `FastMCP` from the `mcp` library for simplified server implementation.
 - **Content-First Architecture**: In SSE mode, the server returns the generated Markdown content directly to the client, which then handles the file writing. This eliminates permission issues and path-mapping complexity.
@@ -268,9 +268,9 @@ Output: Available glossaries:
 
 The PyegeriaWebHandler includes a built-in **Egeria Explorer** — an interactive browser for the live Egeria metadata ecosystem. It is a single-page application, all read-only, all backed by live Egeria API calls. Tabs are grouped into three nav groups in the header bar: **Reference** (Type Explorer, Valid Values, REST APIs, Python API), **Review** (Glossary, Reference Data, Data Design, Collections, Solution Architect, Supply Chains, Locations, Actors, Communities, Business Capabilities, Note Logs, Naming Vocabulary, Policy Enforcement, Action Center, Duplicate Review, Perspectives, Governance Definitions, Projects, Informal Tags, Context Events, External References, External Identifiers, Agreements), and **Explore** (Digital Products, Report Specs, Analytic Functions, Dr. Egeria). **Search** (cross-catalog keyword search) is a fourth capability reached from the Home splash screen rather than a persistent nav group. Many sections include a **TimeSlider** ("As of date") for point-in-time browsing.
 
-![Egeria Explorer — Glossary tab](../../../../docs/images/Glossary.png)
+![Egeria Explorer — Glossary tab](../../../docs/images/Glossary.png)
 
-![Egeria Explorer — Type Explorer tab](../../../../docs/images/Type%20Explorer.png)
+![Egeria Explorer — Type Explorer tab](../../../docs/images/Type%20Explorer.png)
 
 ### Accessing the Explorer
 
@@ -917,9 +917,9 @@ If FastAPI returns `No updates detected. New File not created.`:
 
 The **Catalog** (`🐱` tile) is a multi-section SPA for browsing all asset types registered in Egeria, served by `tech_catalog_handler.py`. It groups assets by domain and adds Surveys & Annotations support for discovery results.
 
-![The Catalog — Data Assets](../../../../docs/images/Data%20Assets.png)
+![The Catalog — Data Assets](../../../docs/images/Data%20Assets.png)
 
-![The Catalog — Surveys & Annotations](../../../../docs/images/Annotations.png)
+![The Catalog — Surveys & Annotations](../../../docs/images/Annotations.png)
 
 ### Sections
 
@@ -946,7 +946,7 @@ Point-in-time browsing (As-Of time slider) is supported on asset sections. Resiz
 
 The **Egeria Audit** page (`🛡️` tile on the portal) is a single-page application for reviewing governance relationships and the user accounts known to the platform.
 
-![Egeria Audit](../../../../docs/images/Audit.png) Like the Explorer it is React 18 with the application JS inlined, sharing components from `static/egeria-shared-ui.js`. It is served by `audit_handler.py`.
+![Egeria Audit](../../../docs/images/Audit.png) Like the Explorer it is React 18 with the application JS inlined, sharing components from `static/egeria-shared-ui.js`. It is served by `audit_handler.py`.
 
 ### Accessing the Audit page
 
@@ -987,11 +987,11 @@ They are read back through Asset Maker's `elements/{guid}/sponsored/actions`, pa
 
 The **Egeria Operations** page (`🎛️` tile) monitors and operates the live Egeria runtime. Served by `operations_handler.py`, it shares the same React/`egeria-shared-ui.js` foundation as the Explorer and Audit pages.
 
-![Egeria Operations — Servers](../../../../docs/images/Servers.png)
+![Egeria Operations — Servers](../../../docs/images/Servers.png)
 
-![Egeria Operations — Integration Connectors](../../../../docs/images/Integration%20Connectors.png)
+![Egeria Operations — Integration Connectors](../../../docs/images/Integration%20Connectors.png)
 
-![Egeria Operations — Engine Actions](../../../../docs/images/Engine%20Actions.png)
+![Egeria Operations — Engine Actions](../../../docs/images/Engine%20Actions.png)
 
 ### Accessing the Operations page
 

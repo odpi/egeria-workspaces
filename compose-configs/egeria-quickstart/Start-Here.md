@@ -11,8 +11,7 @@ If you are running Jupyter, on the left hand navigation panel you should see a n
 * landing-area
 * loading-bay
 * work - for your own notebooks.
-* workbooks - contains some starter jupyter notebooks and demos.
-* coco-workspaces - shared samples and walkthrough content for quickstart.
+* coco-workbooks - shared samples and walkthrough content for quickstart.
 
 These folders reside outside of the container and by default located in the `egeria-workspaces` directory that contains the scripts used to start up this environment. These locations can be changed by altering the **Docker Compose** script 
 `egeria-quickstart.yaml` using a text editor.

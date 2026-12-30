@@ -578,12 +578,13 @@ internet and used to run a cryptominer. Never expose it publicly.
 | On the server itself | `http://localhost:8860` | `localhost` is always a secure context — no cert needed |
 | Remote, via SSH tunnel (recommended) | `http://localhost:8860` | `ssh -L 8860:localhost:8860 <host>` first; still a secure context, no ports opened |
 | Remote, on a private network (e.g. Tailscale) | `https://<address>:8861` | Export `OBSIDIAN_BIND_ADDR=<that address>` **and** `OBSIDIAN_PASSWORD` (optionally `OBSIDIAN_USER`, default `abc`) before running `quick-start-local`; self-signed cert, accept the warning once |
+| Demo mode | `https://<HOST_FQDN>/obsidian/` | Opened from the portal tile; no separate port |
 
 Set these in the shell, not in `.env` — `quick-start-local` regenerates `.env` on every run. Both
 modes use the image's self-signed certificate: the demo overlay no longer mounts `CERT_DIR` into this
 container, so the site's private key is never readable from inside it.
 
-The portal tile opens `http://localhost:8860` on the server and `https://<HOST_FQDN>:8861` for remote
+In local mode the portal tile opens `http://localhost:8860` on the server and `https://<HOST_FQDN>:8861` for remote
 browsers; with the default loopback binding the remote link only works through a tunnel or a widened
 `OBSIDIAN_BIND_ADDR`.
 
@@ -630,7 +631,7 @@ Before making a deployment public:
 - [ ] `CERT_DIR` in `.env.demo` points to a directory with valid TLS certs (`server.crt`, `server.key`, `server-ca.crt`)
 - [ ] `RESEND_API_KEY` (or SMTP credentials) set in `.env.demo` if email verification is required
 - [ ] `SITE_URL` is `https://your.domain.com` — set automatically by `--demo` from `HOST_FQDN`; verify it is correct
-- [ ] Port 8000 (FastAPI) NOT exposed to the internet; all traffic via Apache on port 8885/443
+- [ ] Port 8000 (FastAPI) NOT exposed to the internet; all traffic via Apache on port 443
 - [ ] Obsidian ports 8860/8861 NOT exposed to the internet (default `127.0.0.1`); if `OBSIDIAN_BIND_ADDR` is widened, `OBSIDIAN_PASSWORD` is set
 - [ ] Airflow (8072) and Marquez (3000, 5050, 5051) NOT exposed to the internet (`127.0.0.1` in demo mode); Marquez published only through an authenticated, read-only Apache vhost
 - [ ] Router/firewall forwards only 443 (and 80 for ACME) to this host — every quickstart service publishes on all interfaces by default
@@ -685,6 +686,6 @@ print('done')
 
 **Obsidian container not starting / port 8860 unreachable** — Obsidian is started automatically by `quick-start-local` alongside the core services (no separate flag required). If it fails to start, check that the `lscr.io/linuxserver/obsidian:latest` image can be pulled and that ports 8860/8861 are not already in use.
 
-**Obsidian shows black screen / "needs a secure connection"** — This is a browser WebRTC restriction, not a container error. Selkies (the streaming engine) requires a secure context. Use `http://localhost:8860` when on the server itself, or `https://<HOST_FQDN>:8861` (self-signed cert) for remote access. See [Obsidian browser container](#obsidian-browser-container).
+**Obsidian shows black screen / "needs a secure connection"** — This is a browser WebRTC restriction, not a container error. Selkies (the streaming engine) requires a secure context. Use `http://localhost:8860` on the server itself, or through an SSH tunnel from another machine. See [Obsidian browser container](#obsidian-browser-container).
 
 **Obsidian tile shows only GitHub link when I'm local** — `obsidian_vault_url` is not set in the Config tab. Set it to your vault name (e.g. `coco-workbooks`) or a full `obsidian://` URI. Local vs. remote detection is based on `window.location.hostname`; ensure you are accessing the portal via `localhost` or `127.0.0.1`.

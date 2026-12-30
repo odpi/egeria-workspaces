@@ -8,7 +8,7 @@ This stack brings up a simple Apache Atlas/Hadoop/Hive environment:
 
 
 It is designed so you can access it from:
-- The egeria-quickstart Jupyter (running on host port 7888), or
+- The egeria-quickstart Jupyter (running on host port 8888), or
 - Local Python (PyCharm) on your Mac
 
 ## Prerequisites

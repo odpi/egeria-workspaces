@@ -99,7 +99,7 @@ docker compose -f docker-compose.re-worker.yaml --env-file .env.re-worker logs r
 #   expect "library steps ... (none missing)", then "Worker ... started!"
 ```
 
-On laz (macOS), RE's worker runs on the host under launchd instead (trellis
+On a Mac, RE's worker can run on the host under launchd instead (trellis
 `packages/resource-explorer/scripts/launchd/`). It can reach `localhost` resources and host paths, and it runs
 the same checkout as the RE app.
 

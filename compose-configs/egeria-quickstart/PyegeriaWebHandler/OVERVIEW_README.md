@@ -121,7 +121,7 @@ the `page_size=5000`+as-of 500s (both fixed / guarded).
 - **Apache proxy:** each portal *page* needs its own `<Location>` in
   `sites-available/proxy-locations.conf` (only `/api/*` has a catch-all). The
   `/egeria-overview` block is included; reload Apache (`apachectl -k graceful`) if the
-  page 404s through port 8885.
+  page 404s through port 8843.
 
 ## Documentation set
 

@@ -54,7 +54,7 @@ The PyegeriaWebHandler includes a built-in MCP (Model Context Protocol) server t
 ### MCP Protocol Support
 The PyegeriaWebHandler uses the **Model Context Protocol (MCP)** standard via the `mcp` Python library. The implementation is highly flexible, supporting:
 - **Transport Protocols**: 
-  - **SSE (over HTTP)**: Used by the "Call Dr. Egeria" Obsidian plugin (host port 7800/sse, or 7885/sse via Apache).
+  - **SSE (over HTTP)**: Used by the "Call Dr. Egeria" Obsidian plugin (host port 7800/sse; Apache doesn't pass it on).
   - **stdio**: Used by local command-line tools and Claude Desktop.
 - **Server Framework**: `FastMCP` from the `mcp` library for simplified server implementation.
 - **Content-First Architecture**: In SSE mode, the server returns the generated Markdown content directly to the client, which then handles the file writing. This eliminates permission issues and path-mapping complexity.
@@ -124,8 +124,8 @@ The MCP server exposes the following tools:
    - **Output Note**: In SSE mode, this tool returns the generated Markdown as a string.
    - Parameters:
      - `markdown_block`: Markdown content with H1 command blocks
-     - `url`: Egeria platform URL (e.g., `https://host.docker.internal:9443`)
-     - `server_name`: Egeria view server name (e.g., `qs-view-server`)
+     - `url`: Egeria platform URL (e.g., `https://host.docker.internal:8443`)
+     - `server_name`: Egeria view server name (e.g., `fs-view-server`)
      - `user_id`: Egeria user ID
      - `user_pass`: Egeria user password
      - `directive`: `display`, `validate`, or `process` (default: `process`)
@@ -165,7 +165,7 @@ The MCP server exposes the following tools:
 **Why the convenience wrappers might fail**:
 - They still require connection parameters (`url`, `server_name`, `user_id`, `user_pass`)
 - If Claude doesn't pass these parameters, the tool call will fail
-- You need to tell Claude: "List glossaries from our Egeria instance at https://localhost:9443 with server qs-view-server"
+- You need to tell Claude: "List glossaries from our Egeria instance at https://localhost:8443 with server fs-view-server"
 
 ### Does MCP Support Interfere with Pyegeria's MCP Server?
 
@@ -264,8 +264,8 @@ The convenience tools (`egeria_list_glossaries`, `egeria_list_collections`, etc.
 
 **Example - Listing glossaries:**
 ```
-User: "List all the glossaries in our Egeria instance at https://localhost:9443 
-       using the Dr. Egeria MCP server with server name qs-view-server"
+User: "List all the glossaries in our Egeria instance at https://localhost:8443 
+       using the Dr. Egeria MCP server with server name fs-view-server"
 
 Claude: I'll list the glossaries using the egeria_list_glossaries tool.
 [Calls egeria_list_glossaries with url, server_name, user_id, user_pass]
@@ -278,7 +278,7 @@ Output: Available glossaries:
 
 **Why this matters**: The convenience tools are wrappers around `dr_egeria_run_block`. They need your connection details to work:
 - `url`: Your Egeria platform URL
-- `server_name`: Your view server name (e.g., `qs-view-server`)
+- `server_name`: Your view server name (e.g., `fs-view-server`)
 - `user_id`: Your Egeria username
 - `user_pass`: Your Egeria password
 
