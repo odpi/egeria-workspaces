@@ -78,6 +78,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The READMEs describe what the start scripts do now**: which images are built, which are downloaded, how the Egeria build is chosen, and where the secrets come from.
 
 ### Fixed
+- **The Portal guides give the right ports and addresses**, quickstart and freshstart, and say which environment has each tool.
 - **The Resource Locator says in plain words when Egeria refuses a change**, quickstart and freshstart: a description, or a proposed or withdrawn meaning. Egeria's own message is under **Details**.
 - **The Overview counts a server survey that couldn't open every database as completed**, quickstart and freshstart, and says how many there were. It used to count it as "unknown outcome", so its results were left out.
 - **Proposing a glossary term as a meaning works again in the Resource Locator**, quickstart and freshstart, for resources and for columns. The page sent a property that Egeria doesn't accept on that link, so Egeria refused every proposal.
