@@ -109,6 +109,8 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
   password is a strong one before you start.
 - **MCP clients need the new token.** The token that used to be published is refused. Each stack makes its own on the
   first start; read `MCP_ACCESS_TOKEN` from the stack's `.env` ([#914](https://github.com/odpi/egeria-workspaces/pull/914)).
+- **Airflow**: if you already run it, back up its database before you upgrade. Airflow 3.4.1 updates the database at its
+  first start.
 - **Superset**: if you already run it, replacing its old secret key means entering its stored database passwords again.
   See the [Superset README](compose-configs/optional-associated-runtimes/superset-compose/README.md).
 - **Resource Explorer's roles come from Egeria**, from the groups `ResourceExplorerAdmins` and
@@ -118,7 +120,8 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
 - **The Curation Coverage tile looks for Resource Explorer on port 8810.** If yours runs somewhere else, set
   `RESOURCE_EXPLORER_API_URL` in `compose-configs/egeria-quickstart/.env`.
 - **If you run `dr_egeria` in your own scripts**, it now ends with an error code when a command fails.
-- **Dr.Egeria's link commands need both ends.** If one is missing, the command says which, and sends nothing.
+- **Sixteen more of Dr.Egeria's link commands need both ends**, such as Link Team Membership, Attach Tag and Add Member to
+  Collection. If one is missing, the command says which, and sends nothing.
 - **Governance Measurements in Dr.Egeria has new attributes**, the ones Egeria 6.4 accepts: counts, values, flags, dates, and the
   start and end of the data collection. In older documents, Governance Measurements is read as the values.
 - **If you build the Call Dr. Egeria plugin**, run `npm ci` first; its dependencies are no longer in the repository
