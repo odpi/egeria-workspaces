@@ -15,7 +15,7 @@ RUN pip install --no-cache-dir \
     apache-airflow-providers-postgres \
     apache-airflow-providers-apache-kafka \
     "confluent-kafka>=2.16.2" \
-    "pyegeria>=6.1.16" \
+    "pyegeria>=6.3.20" \
     unitycatalog \
     --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.13.txt"
 
