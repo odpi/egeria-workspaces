@@ -224,6 +224,11 @@ their names. To update one with a Dr.Egeria command, give its **Qualified Name**
 
 The portal authenticates directly against Egeria's `POST /api/token` endpoint, issues a short-lived JWT session cookie, and delegates all account management to the Egeria SecurityOfficer API. New accounts are created with status `CREDENTIALS_EXPIRED`, which forces a password change on first login.
 
+**A sign-in lasts 2 hours**, for administrators too. To change it, set `bearerTokenTimeout` (a number of hours) in
+`runtime-volumes/freshstart-platform-data/freshstart.application.properties` and restart Egeria, which ends the current
+sign-ins. For more than 2 hours, also set `JWT_EXPIRY_USER_SECONDS` in the Portal's `environment` in
+`egeria-freshstart.yaml`. With Helm, the file is `charts/egeria-platform/files/freshstart/application.properties`.
+
 The portal admin role is controlled by the `EGERIA_ADMIN_USERS` environment variable in `egeria-freshstart.yaml` — a comma-separated list of Egeria user IDs that receive portal admin access. Default is `bootstrap`.
 
 Administrators can edit reference data lists in the Portal. To let other people do so without making them administrators, set `EGERIA_LIST_EDITORS` in `.env` to their Egeria user IDs, separated by commas, and start the Portal container again. It is empty by default.

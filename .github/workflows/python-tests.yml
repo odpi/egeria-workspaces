@@ -208,6 +208,10 @@ jobs:
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_e64_cards_js.py
         pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_e64_cards_js.py
 
+    - name: How long a sign-in lasts
+      run: |
+        pytest tests/test_sign_in_length.py
+
     - name: The owner on an information supply chain's page, stored by name or as a GUID (both stacks)
       run: |
         (cd compose-configs/egeria-quickstart/PyegeriaWebHandler && pytest tests/test_supply_chain_owner.py)
