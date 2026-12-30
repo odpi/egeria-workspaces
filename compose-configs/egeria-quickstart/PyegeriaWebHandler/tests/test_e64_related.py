@@ -120,11 +120,18 @@ def test_requested_for_maps_relationship_types_to_lists():
     assert {"associatedDecisions", "decisionOutcomes"} <= req and "inputsToDecision" not in req
 
 
+def test_generic_relationships_skip_the_6_4_lists():
+    from common_serialize import _generic_relationships
+    term = element("t-1", knownLocations=[rel("KnownLocation", "kl-1", "loc-1", el_type="Location")],
+                   **{k: [rel("Outcome", "o-" + k, "dec-1", el_type="Decision")] for k in e64.E64_LISTS})
+    got = set(_generic_relationships(term))
+    assert "knownLocations" in got and not got & set(e64.E64_LISTS)
+
+
 def test_generic_relationships_leave_the_6_4_lists_to_the_panel():
     # read-back S2: a card that renders E64RelatedPanel (here the Statement of Applicability card) does not
     # list the 14 Egeria 6.4 keys again in its generic Relationships block; other keys are untouched.
-    import soa_handler
-    from common_serialize import _generic_relationships
+    soa_handler = pytest.importorskip("soa_handler", reason="freshstart has no Statements of Applicability")
     soa = element("soa-1", "StatementOfApplicability", ("AuthoredReferenceable", "Referenceable"),
                   associatedDecisions=[rel("Outcome", "o-1", "dec-1", el_type="Decision", el_props={"displayName": "Adopt"})],
                   workedOnByProjects=[rel("ProjectTarget", "pt-1", "proj-1", el_type="Project")],
@@ -132,7 +139,6 @@ def test_generic_relationships_leave_the_6_4_lists_to_the_panel():
     rels = soa_handler._serialize_detail(soa)["relationships"]
     assert "knownLocations" in rels
     assert not set(rels) & set(e64.E64_LISTS)
-    assert not set(_generic_relationships(soa)) & set(e64.E64_LISTS)
 
 
 def test_a_404_on_a_6_4_platform_is_an_error_not_needs_6_4(client):

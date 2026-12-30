@@ -14212,7 +14212,7 @@ function DecisionDetail({ detail, onNavigateToElement }) {
 
 var DECISIONS_VIEW_CFG = {
   listUrl: '/api/decisions', detailUrl: function(g) { return '/api/decisions/' + encodeURIComponent(g); },
-  noun: 'Decision', nounPlural: 'Decisions', empty: 'No decisions exist yet.', Detail: DecisionDetail,
+  noun: 'Decision', nounPlural: 'Decisions', empty: 'No decisions to show yet. To record one, run the Dr.Egeria command Create Decision. Its template is in Egeria Explorer: open Dr. Egeria and look in Governance Officer.', Detail: DecisionDetail,
   sideKey: 'DecisionsView.sideW',
   subtitle: function(s) { return [s.disposition, s.contentStatus].filter(Boolean).join(' · '); },
 };

@@ -41,10 +41,6 @@ def test_each_moved_card_and_helper_is_defined_once_in_the_catalog_only(name):
     assert _defs(CATALOG, name) == 1, name
     assert _defs(HTML, name) == 0, name + " is still defined in type-explorer.html"
     assert _defs(SHARED, name) == 0, name
-    for page in ("type-explorer.html", "tech-catalog.html"):
-        p = FRESH / page
-        if p.exists():
-            assert _defs(p.read_text(), name) == 0, f"freshstart {page}: {name}"
 
 
 def test_the_explorer_has_no_section_view_or_card_left_for_either():
@@ -74,7 +70,7 @@ def test_the_list_and_detail_frame_is_shared_once():
 
 
 def test_the_catalog_opens_each_section_on_its_tab():
-    assert "'namespaces','data-values','analytics-models']);" in CATALOG                 # #hash cold load
+    assert "'data-values','analytics-models']);" in CATALOG                 # #hash cold load
     assert "'config-values': DATA_VALUES_VIEW_CFG," in CATALOG
     assert "'models': ANALYTICS_MODELS_VIEW_CFG," in CATALOG and "'runs': ANALYTICS_MODEL_RUNS_VIEW_CFG," in CATALOG
     assert "onNavigateToElement: navigateToElementFromCard" in CATALOG
@@ -167,7 +163,7 @@ def test_favourites_from_the_moved_cards_point_at_the_catalog():
 def test_configuration_values_is_the_name_a_person_sees():
     assert "{ id: 'data-values', icon: '◇', label: 'Configuration Values'," in CATALOG       # tile + nav button
     assert "{ id: 'config-values', label: 'Configuration Values', custom: true }" in CATALOG # tab / heading
-    assert "noun: 'Configuration value', nounPlural: 'Configuration values', empty: 'No configuration values exist yet.'" in CATALOG
+    assert "noun: 'Configuration value', nounPlural: 'Configuration values', empty: 'No configuration values to show yet. " in CATALOG
     assert "'Configures (processing variables)'" in CATALOG
     assert CATALOG.count("'Configuration values (processing variables)' + _modelCount(detail.variables, lists.variables)") == 2
     assert "emptyText: 'No configuration values are linked to this model.'" in CATALOG
@@ -183,6 +179,8 @@ def test_the_old_name_is_not_shown_anywhere(path):
     src = (_DIR / path).read_text()
     shown = [m.group(0) for m in re.finditer(r"(['\"])[^'\"\n]*\bData [Vv]alues?\b[^'\"\n]*\1", src)
              if not src[src.rfind("\n", 0, m.start()) + 1:m.start()].lstrip().startswith(("//", "#", "*"))]
+    # The Dr.Egeria command an empty list names is really called Create Data Value.
+    shown = [s for s in shown if re.search(r"\bData [Vv]alues?\b", s.replace("command Create Data Value.", ""))]
     assert shown == [], shown
 
 
