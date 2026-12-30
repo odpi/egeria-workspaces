@@ -28,7 +28,8 @@ export EGERIA_MERMAID_FOLDER='/home/jovyan/work/mermaid_graphs'
 export EGERIA_ROOT_PATH='/home/jovyan'
 export DR_EGERIA_INBOX_PATH='loading-bay/dr-egeria-inbox'
 export DR_EGERIA_OUTBOX_PATH='distribution-hub/dr-egeria-outbox'
-export EGERIA_LOCAL_QUALIFIER='CocoPharma'
+# Freshstart's Jupyter runs this file too, and sets its own.
+export EGERIA_LOCAL_QUALIFIER="${EGERIA_LOCAL_QUALIFIER:-CocoPharma}"
 export EGERIA_USER='erinoverview'
 export EGERIA_USER_PASSWORD='secret'
 export PYEGERIA_ROOT_PATH='/home/jovyan'

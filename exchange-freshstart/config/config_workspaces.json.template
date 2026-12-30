@@ -1,5 +1,6 @@
 {
   "Environment": {
+    "Organization Name": "My Organisation",
     "Egeria Kafka Endpoint": "localhost:9194",
     "Egeria Jupyter": true,
     "Dr.Egeria Outbox": "distribution-hub/dr-egeria-outbox",
@@ -39,7 +40,7 @@
   },
   "User Profile": {
     "Egeria Home Glossary Name": "Egeria-Markdown",
-    "Egeria Local Qualifier": "PDR",
+    "Egeria Local Qualifier": "My Organisation",
     "Egeria Home Collection": "MyHome"
   }
 }

@@ -18,19 +18,43 @@ HTTPS_PORT_VAL=""
 [[ -f .env.ssl ]] && HTTPS_PORT_VAL="$(grep -E '^HTTPS_PORT=' .env.ssl | head -n1 | cut -d= -f2- || true)"
 [[ -z "$HTTPS_PORT_VAL" ]] && HTTPS_PORT_VAL="7843"
 
+# EGERIA_ORG_NAME: the site's name. The Portal shows it, and new items' qualified names start with it. As the Portal does,
+# take it from application.properties first; else an exported value, else the one in .env, which this script rewrites.
+_plain() {   # a value as written in .env or application.properties, without its quotes or the comment after it
+  local v="$1"
+  v="${v#"${v%%[![:space:]]*}"}"
+  case "$v" in
+    \"*) v="${v#\"}"; v="${v%%\"*}" ;;
+    \'*) v="${v#\'}"; v="${v%%\'*}" ;;
+    *)   v="${v%%[[:space:]]#*}" ;;
+  esac
+  printf '%s' "${v%"${v##*[![:space:]]}"}"
+}
+APP_PROPS="../../runtime-volumes/freshstart-platform-data/freshstart.application.properties"
+ORG_NAME=""
+[[ -f "$APP_PROPS" ]] && ORG_NAME="$(sed -n 's/^[[:space:]]*platform\.organization\.name[[:space:]]*=//p' "$APP_PROPS" | head -n1)"
+ORG_NAME="$(_plain "$ORG_NAME")"
+[[ -z "$ORG_NAME" ]] && ORG_NAME="${EGERIA_ORG_NAME:-}"
+[[ -z "$ORG_NAME" && -f .env ]] && ORG_NAME="$(_plain "$(sed -n 's/^EGERIA_ORG_NAME=//p' .env | head -n1)")"
+if [[ "$ORG_NAME" == *[\"\\\$\`]* ]]; then
+  echo "[gen-env.sh] STOP: the organisation name can't contain a double quote, a backslash, a dollar sign or a backtick." >&2
+  exit 1
+fi
+
 if [[ ! -f "$EXCHANGE_CONFIG_TEMPLATE" ]]; then
   echo "[gen-env.sh] WARNING: template not found at ${EXCHANGE_CONFIG_TEMPLATE}; skipping config generation" >&2
 else
   cp "$EXCHANGE_CONFIG_TEMPLATE" "$EXCHANGE_CONFIG_JSON"
   if command -v python3 >/dev/null 2>&1; then
     # Substitute HOST_FQDN for localhost/127.0.0.1 and inject fs-* service names.
-    python3 - "$EXCHANGE_CONFIG_JSON" "$HOST_FQDN" "$HTTPS_PORT_VAL" <<'PY'
+    python3 - "$EXCHANGE_CONFIG_JSON" "$HOST_FQDN" "$HTTPS_PORT_VAL" "$ORG_NAME" <<'PY'
 import json
 import sys
 
 path = sys.argv[1]
 host = sys.argv[2]
 https_port = sys.argv[3]
+org_name = sys.argv[4]
 
 def rewrite(obj):
     if isinstance(obj, dict):
@@ -58,6 +82,9 @@ if isinstance(env, dict):
     env["Egeria Kafka Endpoint"] = "host.docker.internal:9194"
     port_suffix = "" if https_port == "443" else f":{https_port}"
     env["Pyegeria Publishing Root"] = f"https://{host}{port_suffix}/dr-egeria-outbox"
+    if org_name:
+        env["Organization Name"] = org_name
+        new_data["User Profile"]["Egeria Local Qualifier"] = org_name
 
 tmp_path = path + ".tmp"
 with open(tmp_path, "w", encoding="utf-8") as f:
@@ -193,6 +220,7 @@ EGERIA_MEM_LIMIT=${EGERIA_MEM_LIMIT_VAL}
 CONFIG_JSON="${CONFIG_JSON_ESCAPED}"
 DEMO_DB_PASSWORD=${DEMO_DB_PASSWORD_VAL}
 EOF
+[[ -n "$ORG_NAME" ]] && printf 'EGERIA_ORG_NAME="%s"\n' "$ORG_NAME" >> "$TMP_ENV"
 printf 'JWT_SECRET=%s\n' "$JWT_SECRET_VAL" >> "$TMP_ENV"
 printf 'MCP_ACCESS_TOKEN=%s\n' "$MCP_ACCESS_TOKEN_VAL" >> "$TMP_ENV"
 if [[ -n "$EGERIA_ADMIN_CALLER_PASSWORD_VAL" ]]; then

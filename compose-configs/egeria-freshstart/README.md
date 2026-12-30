@@ -209,6 +209,14 @@ Optional:
 EGERIA_ORG_NAME=My Organisation   # shown in portal header and login page
 ```
 
+**Choose this name before you create anything.** The qualified names of new items start with it, for example
+`My Organisation::Decision::Move-to-the-new-site`. `./fresh-start-local` keeps it in `.env`. If
+`platform.organization.name` is set in the platform's `application.properties`, that is the name used instead.
+
+If you change the name later, or your items were made when names started `Coco Pharmaceuticals::`, existing items keep
+their names. To update one with a Dr.Egeria command, give its **Qualified Name** or **GUID**. With only a Display Name,
+Dr.Egeria looks for the new name, doesn't find it, and creates a second item.
+
 ### How it works
 
 The portal authenticates directly against Egeria's `POST /api/token` endpoint, issues a short-lived JWT session cookie, and delegates all account management to the Egeria SecurityOfficer API. New accounts are created with status `CREDENTIALS_EXPIRED`, which forces a password change on first login.
