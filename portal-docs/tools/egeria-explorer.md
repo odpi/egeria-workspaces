@@ -53,6 +53,7 @@ The full set of element-category browsers — most support search, filtering, cr
 | **Duplicate Review** | Candidate duplicate elements paired via PeerDuplicateLink pending steward review, and already-consolidated elements with the sources they absorbed |
 | **Perspectives & Questions** | Governance perspectives (viewpoints held by actors) and the Questions they must address |
 | **Governance Definitions** | Governance drivers, policies, and controls, with relationships between definitions |
+| **Decisions** | Decisions and what they rest on: disposition, importance and status, review and expiry dates (marked when overdue), the elements assessed, and what the decision led to. Needs Egeria 6.4; in both Quickstart and Freshstart |
 | **Projects** | Projects and their hierarchies, distinguished by classification (Campaign, StudyProject, PersonalProject, Task, etc.) |
 | **Informal Tags** | Informal tags applied across the metadata ecosystem — public/private filter, jump to any tagged element |
 | **Context Events** | TimeKeeper-managed events — planned/actual dates, durations, effects, dependent/related event relationships |
@@ -302,7 +303,7 @@ Every change is saved in Egeria under your own name.
 
 | To | Do this |
 |---|---|
-| Make a list | Press **New list** on the left, give it a name and press **Create list** |
+| Make a list | Press **+ New list**, beside **Refresh**, give it a name and press **Create list** |
 | Add an entry | Open the list and press **Add entry**. Only the value is needed. It is added at the end, as a draft; in a list that was never put in order, by name |
 | Change an entry | Press **Edit** beside it |
 | Change the name, description or status of the list | Press **Edit list** |
@@ -321,7 +322,8 @@ There are three differences:
 **There is no delete.** A deprecated entry stays in the list with your reason, so that people can still see what older data means.
 Egeria still accepts a deprecated value.
 
-**Lists that came from a content pack** can only be viewed. The page names the pack.
+**Lists that came from a content pack or another server** can only be viewed. The page says so, and names the pack. To make your own, use
+**+ New list**.
 
 **If somebody else changed the entry after you opened it,** your change isn't saved. Press **Cancel** to see theirs, then try again.
 

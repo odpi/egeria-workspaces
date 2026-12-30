@@ -177,10 +177,15 @@ def test_what_was_not_made_here_is_view_only(egeria, api, origin, words):
         element["elementHeader"]["origin"] = origin
     seen = api.get(f"{ROOT}/lists/list").json()
     assert seen["list"]["source"] == words and not seen["list"]["canEdit"] and not seen["canAdd"] and not seen["canOrder"]
+    came_from = "a content pack" if origin == PACK else "another server"
+    assert seen["note"] == f"This list came from {came_from}, so it can't be changed here. To make your own, use New list."
     assert change(api, "a", description="x").status_code == 403
     assert api.post(f"{ROOT}/lists/list/entries", json={"preferredValue": "d"}).status_code == 403
     assert api.put(f"{ROOT}/lists/list/order", json={"seen": ["a", "b", "c"], "wanted": ["c", "b", "a"]}).status_code == 403
     assert egeria.sent == []
+    del api.headers["X-Egeria-Token"]                               # someone who may not edit is told only where it came from
+    seen = api.get(f"{ROOT}/lists/list").json()
+    assert seen["note"] == "" and seen["list"]["source"] == words
 
 
 def test_no_status_is_shown_as_none_and_a_leftover_reason_only_on_a_retired_entry(egeria, api):

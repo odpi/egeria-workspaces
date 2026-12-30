@@ -41,6 +41,11 @@ SHARED_FLOOR = {
     "egeria_feedback_handler.py",
     "valid_value_editor_handler.py",
     "static/reference-data-editor.js",
+    "common_serialize.py",
+    "e64_handler.py",
+    "analytics_models_handler.py",
+    "tests/test_e64_cards_js.py",
+    "tests/test_catalog_config_models_js.py",
 }
 
 

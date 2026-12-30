@@ -41,6 +41,8 @@ RETIRED = "DEPRECATED"
 REASON = "retiredReason"            # the key in additionalProperties; the type has no property for it
 TEXTS = ("displayName", "description", "preferredValue", "scope", "usage")
 NO_NEW_VALUES = "This property came from another server, so new values can't be added here."
+PACK_LIST = "This list came from a content pack, so it can't be changed here. To make your own, use New list."
+OTHER_LIST = "This list came from another server, so it can't be changed here. To make your own, use New list."
 NOT_AN_EDITOR = "you aren't one of the people who may change reference data in this Portal."
 
 
@@ -217,6 +219,17 @@ def _plain_property(props: dict) -> bool:
     return bool(props.get("identifier")) and props.get("qualifiedName") == f"{VALUE_NAME}:{props['identifier']}-"
 
 
+def _note(element: dict, can_add: bool) -> str:
+    """Why someone who may edit can't here. Nothing when they can."""
+    if can_add:
+        return ""
+    if _is_property(element):
+        return NO_NEW_VALUES
+    if _type(element) != LIST_TYPE or _ours(_header(element)):
+        return ""
+    return PACK_LIST if _from_pack(_header(element)) else OTHER_LIST
+
+
 def _answer(element: dict, editor: bool) -> dict:
     whole = _element(element, editor)
     entries = [{k: v for k, v in e.items() if not k.startswith("_")} for e in _entries(element, editor)]
@@ -225,7 +238,7 @@ def _answer(element: dict, editor: bool) -> dict:
     can_add = ours or (editor and is_property and _from_pack(_header(element)))
     return {"list": whole, "entries": entries, "statuses": list(STATUSES), "property": (props.get("identifier") or "") if is_property else "",
             "canAdd": can_add and (not is_property or _plain_property(props)), "canOrder": ours and len(entries) > 1,
-            "note": NO_NEW_VALUES if editor and is_property and not can_add else ""}
+            "note": _note(element, can_add) if editor else ""}
 
 
 def _our_list(store: Egeria, guid: str, what: str, adding: bool = False) -> dict:

@@ -86,8 +86,13 @@ four places, not two.
 `solution_architect_handler.py` (three read-only async routes, the async factories, the `boundaries` field on blueprint and component detail) and
 `type-explorer.html` (the Boundaries tab, the "Member of boundary" links, the in-app navigation) were changed with the same patch in each env's own copy;
 neither file is in `shared-portal-files.txt`. The only differences are in the tests: freshstart's `test_solution_boundary_js.py` inlines the stub React
-(freshstart has no `test_e64_cards_js.py`), and freshstart has no `test_graph_keys.py` route-count pin or `capture_boundary_fixtures.py`. Apply future
+(written before freshstart had `test_e64_cards_js.py`), and freshstart has no `test_graph_keys.py` route-count pin or `capture_boundary_fixtures.py`. Apply future
 changes to both copies of both files.
+
+**Decisions, Configuration Values, and Models and Runs (Egeria 6.4): the same feature in both environments, no intended difference.**
+`e64_handler.py`, `analytics_models_handler.py`, `common_serialize.py` and the tests that run the cards are in `shared-portal-files.txt`. The parts in
+`type-explorer.html`, `tech-catalog.html`, `pyegeria_handler.py` and `static/type-nav-map.json` are in each env's own copy, because those files differ elsewhere on
+purpose. `tests/test_egeria_6_4_tabs_both_portals.py` compares them and fails on any difference. Apply changes to both copies.
 
 ---
 

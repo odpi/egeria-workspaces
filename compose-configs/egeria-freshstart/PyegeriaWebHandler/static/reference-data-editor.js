@@ -7,7 +7,8 @@
  *
  *   ReferenceDataListEditor({ guid, onChanged })   the list's entries in order, with the forms
  *   ReferenceDataListEditor({ property, onChanged, onRead })   the same for the allowed values of a property
- *   ReferenceDataNewList({ onCreated })            a button that creates a list; nothing for those who can't
+ *   ReferenceDataNewList({ onCreated }, refresh)    a button that creates a list, beside the Refresh button it is given; its form
+ *                                                  takes a line of its own. Those who can't create a list get Refresh alone
  */
 
 var RD_API = '/api/valid-value-editor';
@@ -168,11 +169,12 @@ function ReferenceDataListEditor({ guid, property, onChanged, onRead }) {
       !property && React.createElement('span', { style: { fontSize: 11, color: 'var(--dim)' } }, 'List: ' + rdStatusName(list.contentStatus)),
       list.source && React.createElement('span', { style: { fontSize: 11, color: 'var(--dim)' } }, list.source + (anyEdit ? '. Your own values can be changed.' : '. View only.')),
       free && data.canAdd && button(property ? 'Add value' : 'Add entry', function() { open('new'); }),
+      !property && data.note && React.createElement('span', { role: 'note', style: { fontSize: 12 } }, data.note),
       free && data.canOrder && button('Change order', function() { setProblem(''); setSaid(''); setOrder(seen); }),
       free && list.canEdit && button('Edit list', function() { open('list', list); })),
     list.retired && list.retiredReason && React.createElement('div', { style: { fontSize: 12, marginBottom: 6 } }, 'Deprecated: ' + list.retiredReason),
     said && React.createElement('div', { role: 'status', style: { fontSize: 12, color: 'var(--dim)', marginBottom: 6 } }, said),
-    data.note && React.createElement('div', { style: { fontSize: 12, color: 'var(--dim)', marginBottom: 6 } }, data.note),
+    property && data.note && React.createElement('div', { style: { fontSize: 12, color: 'var(--dim)', marginBottom: 6 } }, data.note),
     readErr && _feedbackProblem(readErr),
     edit && rdForm(edit.kind, edit.form, function(one) { setEdit(function(was) { return Object.assign({}, was, { form: Object.assign({}, was.form, one) }); }); },
                    data.statuses, edit.opened, busy, problem, save, stop, !!property,
@@ -203,7 +205,8 @@ function ReferenceDataListEditor({ guid, property, onChanged, onRead }) {
             })))));
 }
 
-function ReferenceDataNewList({ onCreated }) {
+// Goes in a row that wraps (display: flex, flexWrap: wrap), so that the form can be as wide as the row.
+function ReferenceDataNewList({ onCreated, children }) {
   var creds = _useFeedbackCreds();
   var _c = React.useState(false), can = _c[0],     setCan = _c[1];
   var _f = React.useState(null),  form = _f[0],    setForm = _f[1];
@@ -216,8 +219,10 @@ function ReferenceDataNewList({ onCreated }) {
       .then(function(d) { if (!cancelled) setCan(!!d.canCreate); }).catch(function() {});       // unknown: no button
     return function() { cancelled = true; };
   }, [creds && creds.token]);
-  if (!can) return null;
-  if (!form) return React.createElement('button', { type: 'button', className: 'btn-sm', onClick: function() { setForm({ displayName: '', description: '' }); setProblem(''); } }, 'New list');
+  if (!can) return children || null;
+  if (!form) return React.createElement('div', { style: { display: 'flex', gap: 6 } },
+    React.createElement('button', { type: 'button', className: 'btn-sm', onClick: function() { setForm({ displayName: '', description: '' }); setProblem(''); } }, '+ New list'),
+    children);
   function create() {
     setBusy(true); setProblem('');
     rdSend('POST', '/lists', creds, form, 'Couldn\u2019t create the list')
@@ -225,7 +230,7 @@ function ReferenceDataNewList({ onCreated }) {
       .catch(function(e) { setProblem(e.message); })
       .finally(function() { setBusy(false); });
   }
-  return React.createElement('div', { role: 'group', 'aria-label': 'New list' },
+  return React.createElement(React.Fragment, null, children, React.createElement('div', { role: 'group', 'aria-label': 'New list', style: { flex: '1 0 100%' } },
     rdLabel('Name of the new list', React.createElement('input', { type: 'text', value: form.displayName, disabled: busy, style: RD_FIELD,
       onChange: function(e) { setForm({ displayName: e.target.value, description: form.description }); } }), 'It can be changed later.'),
     rdLabel('Description', React.createElement('textarea', { rows: 2, value: form.description, disabled: busy, style: RD_FIELD,
@@ -233,5 +238,5 @@ function ReferenceDataNewList({ onCreated }) {
     React.createElement('div', { style: { display: 'flex', gap: 8 } },
       React.createElement('button', { type: 'button', className: 'btn-sm', disabled: busy || !form.displayName.trim(), onClick: create }, busy ? 'Creating\u2026' : 'Create list'),
       React.createElement('button', { type: 'button', className: 'btn-sm', disabled: busy, onClick: function() { setForm(null); } }, 'Cancel')),
-    _feedbackProblem(problem));
+    _feedbackProblem(problem)));
 }

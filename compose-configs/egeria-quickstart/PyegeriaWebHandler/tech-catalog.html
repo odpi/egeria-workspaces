@@ -4657,7 +4657,7 @@ function DataValueDetail({ detail, onNavigateToElement }) {
 
 var DATA_VALUES_VIEW_CFG = {
   listUrl: '/api/data-values', detailUrl: function(g) { return '/api/data-values/' + encodeURIComponent(g); },
-  noun: 'Configuration value', nounPlural: 'Configuration values', empty: 'No configuration values exist yet.', Detail: DataValueDetail,
+  noun: 'Configuration value', nounPlural: 'Configuration values', empty: 'No configuration values to show yet. To add one, run the Dr.Egeria command Create Data Value. Its template is in Egeria Explorer: open Dr. Egeria and look in Data Engineer.', Detail: DataValueDetail,
   sideKey: 'DataValuesView.sideW',
   subtitle: function(s) { return [s.typeName === 'LiteralDataValue' ? 'literal' : '', s.dataType, s.dataFormat].filter(Boolean).join(' · '); },
 };
@@ -4765,12 +4765,12 @@ function AnalyticsModelRunDetail({ detail, onNavigateToElement }) {
 
 var ANALYTICS_MODELS_VIEW_CFG = {
   listUrl: '/api/analytics-models', detailUrl: function(g) { return '/api/analytics-models/' + encodeURIComponent(g); },
-  noun: 'Model', nounPlural: 'Models', empty: 'No analytics models are catalogued yet.', Detail: AnalyticsModelDetail,
+  noun: 'Model', nounPlural: 'Models', empty: 'No analytics models to show yet. To add one, run the Dr.Egeria command Create Analytic Model Element. Its template is in Egeria Explorer: open Dr. Egeria and look in Asset Maker.', Detail: AnalyticsModelDetail,
   sideKey: 'AnalyticsModelsView.sideW', subtitle: modelListSubtitle,
 };
 var ANALYTICS_MODEL_RUNS_VIEW_CFG = {
   listUrl: '/api/analytics-model-runs', detailUrl: function(g) { return '/api/analytics-model-runs/' + encodeURIComponent(g); },
-  noun: 'Model run', nounPlural: 'Model runs', empty: 'No model runs are catalogued yet.', Detail: AnalyticsModelRunDetail,
+  noun: 'Model run', nounPlural: 'Model runs', empty: 'No model runs to show yet. To add one, run the Dr.Egeria command Create Analytic Model Run Element. Its template is in Egeria Explorer: open Dr. Egeria and look in Asset Maker.', Detail: AnalyticsModelRunDetail,
   sideKey: 'AnalyticsModelRunsView.sideW', subtitle: modelRunListSubtitle,
 };
 

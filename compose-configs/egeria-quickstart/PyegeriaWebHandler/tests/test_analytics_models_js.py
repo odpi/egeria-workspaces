@@ -201,7 +201,7 @@ def test_models_section_is_wired():
     assert ("  'analytics-models': [\n    { id: 'models', label: 'Models', custom: true },\n"
             "    { id: 'runs',   label: 'Model runs', custom: true },\n  ],") in CATALOG
     assert "'models': ANALYTICS_MODELS_VIEW_CFG," in CATALOG and "'runs': ANALYTICS_MODEL_RUNS_VIEW_CFG," in CATALOG
-    assert "'namespaces','data-values','analytics-models']);" in CATALOG
+    assert "'data-values','analytics-models']);" in CATALOG
     assert "onNavigateToElement: navigateToElementFromCard" in CATALOG
     # The Explorer still links to models and runs (they open in The Catalog)
     assert "if (item.typeName === 'DeployedAnalyticsModel' || superTypes.indexOf('DeployedAnalyticsModel') !== -1) return true;" in HTML

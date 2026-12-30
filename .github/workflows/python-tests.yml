@@ -198,6 +198,18 @@ jobs:
     - name: Egeria 6.4 cards in the Explorer and The Catalog
       run: |
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_e64_cards_js.py
+        pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_e64_cards_js.py
+
+    - name: Comments and ratings, with why a rating was refused, and the Obsidian plugin's MCP token
+      run: |
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_egeria_feedback.py
+        pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_po82_mcp_token.py
+
+    - name: Decisions, Configuration Values, and Models and Runs are the same in both Portals
+      run: |
+        pytest tests/test_egeria_6_4_tabs_both_portals.py
+        (cd compose-configs/egeria-quickstart/PyegeriaWebHandler && pytest tests/test_e64_decisions.py tests/test_e64_data_values.py tests/test_e64_related.py tests/test_analytics_models.py tests/test_analytics_models_js.py tests/test_catalog_config_models_js.py)
+        (cd compose-configs/egeria-freshstart/PyegeriaWebHandler && pytest tests/test_e64_decisions.py tests/test_e64_data_values.py tests/test_e64_related.py tests/test_analytics_models.py tests/test_analytics_models_js.py tests/test_catalog_config_models_js.py)
 
     - name: The Overview counts a server survey that could not open every database as completed (both stacks)
       run: |

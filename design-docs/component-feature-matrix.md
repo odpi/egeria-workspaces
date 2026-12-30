@@ -50,6 +50,7 @@ each time.
 | BusinessCapabilityDetail | ✅ | ✅ | |
 | NoteLogDetail | ✅ | ✅ | |
 | GovDefDetail | ✅ | ✅ | |
+| DecisionDetail | ✅ | ✅ | Egeria 6.4; the same code in both, compared by `tests/test_egeria_6_4_tabs_both_portals.py` |
 | ProjectDetail | ✅ (fixed 2026-07-22) | ✅ (bare `RawJsonViewer`, not the shared bundle) | Has its own richer per-kind color-coded classification badges (`ProjectKindBadge`) shown always-visible at the top — kept as-is (genuinely useful summary). The properties-table "Classification Details" section below was previously always-open; now wrapped in `Collapsible`/`defaultOpen:false` for consistency with every other view. |
 | TypeDetail / ClassifDetail / RelDetail / ReportSpecDetail | N/A | N/A | Type-system / report-spec definitions, not element instances — no `elementHeader`/classifications concept applies |
 

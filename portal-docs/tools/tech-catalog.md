@@ -17,6 +17,8 @@ Access it from the portal tile or directly at `/catalog`.
 | **APIs** | Deployed API definitions | APIs |
 | **Processes** | Running software components, actions, and governance action process definitions | Software Components, Actions, Governance Processes |
 | **Discovery & Analysis** | Survey run results and the individual findings (annotations) they produced | Survey Reports, Annotations |
+| **Models and Runs** | Analytics models and each run of them, with its parameters, results and signature. In both Quickstart and Freshstart. The links to decisions and configuration values need Egeria 6.4 | Models, Model runs |
+| **Configuration Values** | Values that configure a process, model or run, such as a threshold, and what uses each one. Needs Egeria 6.4; in both Quickstart and Freshstart | Configuration Values |
 | **Technology Types** | Egeria's registered technology classifications | Types list, Hierarchy |
 | **Glossary** | Business terms, folders, and their relationships — a term's detail includes **"Where is this used?"**, listing every physical (schema column) and logical (Data Field) element assigned that term | Glossary terms |
 

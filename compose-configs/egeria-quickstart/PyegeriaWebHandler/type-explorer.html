@@ -616,7 +616,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
   <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
   <script>window.EGERIA_FOR_LINEAGE = true; window.EGERIA_FOR_LINEAGE_VISIBLE = false;  /* shown per-section by App */</script>
   <script src="/static/egeria-shared-ui.js?v=2026-12-30-not-recommended"></script>
-  <script src="/static/reference-data-editor.js?v=2026-12-24b"></script>
+  <script src="/static/reference-data-editor.js?v=2026-12-30"></script>
   <script src="/static/chart-render-guard.js?v=2026-12-02a"></script>
   <script src="/static/egeria-not-measured.js?v=2026-11-11a"></script>
   <script src="/static/egeria-table.js?v=2026-11-12a"></script>
@@ -4841,11 +4841,12 @@ function ReferenceDataView({ navGuid, onNavigateToElement }) {
   return React.createElement("div", { className: "body" },
     React.createElement("div", { className: "sidebar", style: { width: sideW } },
       React.createElement("div", { style: { padding: '10px 12px', borderBottom: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6 } },
-        React.createElement("div", { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
+        React.createElement("div", { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
           React.createElement("div", { style: { fontWeight: 600, fontSize: 12, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em' } },
             items.length + ' items · ' + rootNodes.length + ' sets'
           ),
-          React.createElement("button", { className: "btn-sm", onClick: function() { setAttempt(function(a) { return a + 1; }); } }, "↻ Refresh")
+          React.createElement(ReferenceDataNewList, { onCreated: reread },
+            React.createElement("button", { className: "btn-sm", onClick: function() { setAttempt(function(a) { return a + 1; }); } }, "↻ Refresh"))
         ),
         React.createElement("input", {
           type: "search", placeholder: "Filter…", value: search,
@@ -4855,8 +4856,7 @@ function ReferenceDataView({ navGuid, onNavigateToElement }) {
         React.createElement("label", { style: { display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--dim)', cursor: 'pointer', userSelect: 'none' } },
           React.createElement("input", { type: "checkbox", checked: inclTempl, onChange: function(e) { setInclTempl(e.target.checked); }, style: { cursor: 'pointer', accentColor: 'var(--accent)' } }),
           "Include templates"
-        ),
-        React.createElement(ReferenceDataNewList, { onCreated: reread })
+        )
       ),
       React.createElement("div", { className: "tree-scroll" },
         rootNodes.map(function(root) {
@@ -14212,7 +14212,7 @@ function DecisionDetail({ detail, onNavigateToElement }) {
 
 var DECISIONS_VIEW_CFG = {
   listUrl: '/api/decisions', detailUrl: function(g) { return '/api/decisions/' + encodeURIComponent(g); },
-  noun: 'Decision', nounPlural: 'Decisions', empty: 'No decisions exist yet.', Detail: DecisionDetail,
+  noun: 'Decision', nounPlural: 'Decisions', empty: 'No decisions to show yet. To record one, run the Dr.Egeria command Create Decision. Its template is in Egeria Explorer: open Dr. Egeria and look in Governance Officer.', Detail: DecisionDetail,
   sideKey: 'DecisionsView.sideW',
   subtitle: function(s) { return [s.disposition, s.contentStatus].filter(Boolean).join(' · '); },
 };

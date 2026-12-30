@@ -26,3 +26,15 @@ demo_db_access.py
 egeria_feedback_handler.py
 valid_value_editor_handler.py
 static/reference-data-editor.js
+# Egeria 6.4: decisions, configuration values, analytics models and their runs
+common_serialize.py
+e64_handler.py
+analytics_models_handler.py
+tests/e64_fixtures.py
+tests/test_e64_cards_js.py
+tests/test_e64_decisions.py
+tests/test_e64_data_values.py
+tests/test_e64_related.py
+tests/test_analytics_models.py
+tests/test_analytics_models_js.py
+tests/test_catalog_config_models_js.py

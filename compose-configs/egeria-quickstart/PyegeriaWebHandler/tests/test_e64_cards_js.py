@@ -8,6 +8,7 @@ import json
 import re
 import shutil
 import subprocess
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -201,18 +202,41 @@ def test_decisions_section_is_wired():
     assert "section: 'decisions'," in HTML                                        # home-page card
     assert "{ id: 'decisions'," in HTML                                           # nav menu
     assert "section === 'decisions'\n      ? React.createElement(DecisionsView" in HTML   # render switch
-    assert HTML.count("'statements-of-applicability','decisions'") == 2           # valid hashes + isActive
+    assert HTML.count("'decisions','naming-vocabulary'") == 2           # valid hashes + isActive
     assert "if (typeName === 'Decision' || superTypes.indexOf('Decision') !== -1) { onNavigateToDecision(guid); return; }" in HTML
     assert "if (item.typeName === 'Decision' || superTypes.indexOf('Decision') !== -1) return true;" in HTML
     assert "'Decision':        { color:" in HTML                                  # DD_TYPE_NAV
+
+
+class _InlineScripts(HTMLParser):
+    """The text of each <script> with no src."""
+
+    def __init__(self):
+        super().__init__()
+        self.scripts, self._inline = [], False
+
+    def handle_starttag(self, tag, attrs):
+        self._inline = tag == "script" and "src" not in dict(attrs)
+        if self._inline:
+            self.scripts.append("")
+
+    def handle_endtag(self, tag):
+        self._inline = False
+
+    def handle_data(self, data):
+        if self._inline:
+            self.scripts[-1] += data
 
 
 def test_the_page_parses():
     node = shutil.which("node")
     if not node:
         pytest.skip("node not available")
-    scripts = re.findall(r"<script(?:(?!src)[^>])*>(.*?)</script>", HTML, re.S)
-    r = subprocess.run([node, "--check", "-"], input="\n".join(scripts), capture_output=True, text=True, timeout=60)
+    page = _InlineScripts()
+    page.feed(HTML)
+    page.close()
+    assert any("function App(" in s for s in page.scripts)
+    r = subprocess.run([node, "--check", "-"], input="\n".join(page.scripts), capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr[:2000]
 
 
@@ -349,10 +373,13 @@ def test_the_related_panel_is_on_every_explorer_card_and_the_catalogs():
     # the panel. In The Catalog: the asset cards (3) and the Configuration Value card fetch it; the Models and
     # Runs card frame renders the same rows (E64RelatedRows) from its own graph read instead, without the lists
     # it shows in its own sections (S2).
-    assert panels == 22 and comments == 22
+    # Four of quickstart's cards are for sections freshstart doesn't have (this file runs in both).
+    qs_only = sum(f"function {c}(" in HTML for c in ("ExternalReferenceDetail", "ExternalIdentifierDetail", "AgreementDetail", "SoaDetail"))
+    assert qs_only in (0, 4)
+    assert panels == comments == 18 + qs_only
     assert HTML.count("E64RelatedRows, { data: detail.related") == 0
     tc = CATALOG
-    assert tc.count("React.createElement(E64RelatedPanel, { guid: item.guid })") == 3
+    assert tc.count("React.createElement(E64RelatedPanel, { guid: item.guid })") == (3 if "function NamespaceDetail(" in tc else 2)
     assert tc.count("React.createElement(E64RelatedPanel, { guid: detail.guid") == 1
     assert tc.count("React.createElement(E64RelatedRows, { data: detail.related") == 1
     assert "E64UI.isLinkable = _elementIsLinkable;" in HTML
