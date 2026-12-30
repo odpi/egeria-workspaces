@@ -9,7 +9,7 @@ The freshstart deployment is isolated from quickstart and uses:
 
 - Egeria platform on `8443`
 - Jupyter on `7888`
-- Apache web on `7885`
+- Apache web, which serves the Portal, on `7843` (HTTPS); `7885` redirects to it
 - FastAPI handler on `7800`
 
 Kafka (`9192/9193/9194`), PostgreSQL (`5442`), and the OpenLineage proxy (`6000/6001`) are shared infrastructure services managed from
@@ -74,21 +74,22 @@ Every run installs the latest pyegeria release from PyPI into freshstart-pyegeri
 ./fresh-start-local --refresh-pyegeria          # force the pyegeria layer to rebuild even if the version is unchanged
 ```
 
-If you prefer to run Docker Compose manually from this directory, use:
+If you prefer to run Docker Compose manually, run `./fresh-start-local` once first: it writes the `.env` file, the
+certificate, the shared services and the network that these commands need. Then, from this directory, use:
 
 ```bash
 docker compose -f egeria-freshstart.yaml build --pull
-docker compose -f egeria-freshstart.yaml -f egeria-freshstart-local.yaml -f egeria-freshstart-docker.yaml up -d
+docker compose --env-file .env --env-file .env.ssl -f egeria-freshstart.yaml -f egeria-freshstart-local.yaml -f egeria-freshstart-ssl.yaml -f egeria-freshstart-docker.yaml up -d
 ```
 
 For the multi-host overlay:
 
 ```bash
 docker compose -f egeria-freshstart.yaml build --pull
-docker compose -f egeria-freshstart.yaml -f egeria-freshstart-cluster.yaml -f egeria-freshstart-docker.yaml up -d
+docker compose --env-file .env --env-file .env.ssl -f egeria-freshstart.yaml -f egeria-freshstart-cluster.yaml -f egeria-freshstart-ssl.yaml -f egeria-freshstart-docker.yaml up -d
 ```
 
-`egeria-freshstart-docker.yaml` makes Jupyter wait for the Egeria platform to report healthy. Leave it out
+`egeria-freshstart-ssl.yaml` publishes the Portal's HTTPS port, 7843, and takes the certificate folder from `.env.ssl`. `egeria-freshstart-docker.yaml` makes Jupyter wait for the Egeria platform to report healthy. Leave it out
 with Podman: podman-compose 1.5.0 blocks indefinitely on `service_healthy`.
 
 ### Podman

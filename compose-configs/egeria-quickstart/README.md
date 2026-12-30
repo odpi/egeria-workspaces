@@ -8,7 +8,7 @@ it easy to get a stack running quickly. This deployment configures and starts:
 
 * Egeria on port 9443 and will automatically start the default servers.
 * Jupyter is deployed using port 8888 so as not to interfere with other jupyter servers
-* Apache Web Server on port 8885 and configured with `httpd.conf`.
+* Apache Web Server on port 8843 (HTTPS), which serves the Portal and is configured with `httpd.conf`. Port 8885 redirects to it.
 
 Kafka, PostgreSQL, and the OpenLineage proxy are provided by the shared infra stack in `compose-configs/shared-infra`.
 
@@ -359,38 +359,37 @@ To access jupyter, open a browser to `http://localhost:8888`. At the password pr
 
 ## Advanced: Manual Docker Compose
 
-If you prefer to run Docker Compose manually instead of using the root scripts, from this directory you can run:
+If you prefer to run Docker Compose manually instead of using the root scripts, run `./quick-start-local` once first. It writes the `.env` file, the certificate, the shared services and the network that these commands need. Then, from this directory, for a single machine:
 
 ```bash
-docker compose -f egeria-quickstart.yaml build --pull
-docker compose -f egeria-quickstart.yaml up -d
-```
-
-For the local overlay (host-gateway mappings):
-
-```bash
-docker compose \
+docker compose --env-file .env --env-file .env.ssl \
   -f egeria-quickstart.yaml \
   -f egeria-quickstart-local.yaml \
+  -f egeria-quickstart-ssl.yaml \
   build --pull
 
-docker compose \
+docker compose --env-file .env --env-file .env.ssl \
   -f egeria-quickstart.yaml \
   -f egeria-quickstart-local.yaml \
+  -f egeria-quickstart-ssl.yaml \
   up -d
 ```
+
+`.env.ssl` holds the certificate folder that `egeria-quickstart-ssl.yaml` needs. That file publishes the Portal's HTTPS port, 8843. Without it, nothing answers there, and port 8885 redirects to an address that doesn't work.
 
 For the multi-host overlay (external Kafka listeners / FQDN):
 
 ```bash
-docker compose \
+docker compose --env-file .env --env-file .env.ssl \
   -f egeria-quickstart.yaml \
   -f egeria-quickstart-cluster.yaml \
+  -f egeria-quickstart-ssl.yaml \
   build --pull
 
-docker compose \
+docker compose --env-file .env --env-file .env.ssl \
   -f egeria-quickstart.yaml \
   -f egeria-quickstart-cluster.yaml \
+  -f egeria-quickstart-ssl.yaml \
   up -d
 ```
 
@@ -469,7 +468,7 @@ On a `127.0.0.1` bind, `https://<HOST_FQDN>:8843` is refused even on the same ma
 
 This environment includes support for processing Markdown files containing Dr. Egeria commands. This is primarily intended for use with Obsidian but can be used by any MCP client.
 
-The `PyegeriaWebHandler` service (host port 8800 direct / 8885 via Apache) provides both a REST API and a **Model Context Protocol (MCP)** server for interacting with Dr. Egeria.
+The `PyegeriaWebHandler` service provides both a REST API and a **Model Context Protocol (MCP)** server for interacting with Dr. Egeria. The REST API answers on host port 8800 and through the Portal on 8843; the MCP server only on 8800 (`http://localhost:8800/sse`), on the machine itself.
 
 - **Obsidian Plugins**: Use the **Call Dr. Egeria** plugin. It's MCP-based (over SSE) with a "Content-First" architecture that eliminates Docker permission issues. See the [Obsidian Plugins README](../../obsidian-plugins/call-dr-egeria/README.md) for details.
 - **MCP Server**: The backend exposes Dr. Egeria commands as MCP tools via both **SSE (HTTP)** and **stdio**. This allows integration with assistants like Claude Desktop or any MCP-compatible environment.
