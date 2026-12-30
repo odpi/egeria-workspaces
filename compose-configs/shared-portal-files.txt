@@ -39,3 +39,7 @@ tests/test_analytics_models.py
 tests/test_analytics_models_js.py
 tests/test_catalog_config_models_js.py
 tests/test_supply_chain_owner.py
+# Dr.Egeria: a run's settings, output and result file belong to that run
+run_output.py
+dr_egeria_md.py
+tests/test_dr_egeria_runs.py

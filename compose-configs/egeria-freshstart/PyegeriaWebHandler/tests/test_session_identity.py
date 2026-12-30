@@ -135,18 +135,14 @@ def test_a_request_cannot_change_the_portals_platform(egeria, monkeypatch):
 
     import demo_config
     import pyegeria_handler as handler
-    before = dict(os.environ)
-    try:
-        req = handler.ProcessRequest(input_file="none.md", environment_key="e", user_profile_key="p", user_id="u",
-                                     user_pass="own", environment={"Egeria Platform URL": "https://other.test:9443"})
-        assert handler._apply_request_configuration(req)[2] == "https://other.test:9443"     # this run only
-        assert os.environ["EGERIA_PLATFORM_URL"] == fake.PLATFORM
-        monkeypatch.setattr(demo_config, "SERVER_MANAGED_AUTH", False)
-        handler._apply_request_configuration(req)
-        assert os.environ["EGERIA_PLATFORM_URL"] == "https://other.test:9443"                # as before
-    finally:
-        os.environ.clear()
-        os.environ.update(before)
+    before, other = dict(os.environ), "https://other.test:9443"
+    req = handler.ProcessRequest(input_file="none.md", environment_key="e", user_profile_key="p", user_id="u",
+                                 user_pass="own", environment={"Egeria Platform URL": other})
+    config = handler._run_configuration(req)
+    assert (config.platform_url, config.platforms) == (other, ())           # this run only
+    monkeypatch.setattr(demo_config, "SERVER_MANAGED_AUTH", False)
+    assert handler._run_configuration(req).platforms == (other,)
+    assert dict(os.environ) == before
 
 
 # ── changes come from the Portal's own page ───────────────────────────────────

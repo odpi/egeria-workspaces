@@ -11,11 +11,10 @@
 from __future__ import annotations
 
 import asyncio
-import io
 import os
 import tempfile
+import uuid
 from pathlib import Path
-from contextlib import redirect_stdout, redirect_stderr
 from datetime import datetime
 from typing import Optional
 
@@ -96,31 +95,12 @@ server = MCPServer(
 # already a no-op for stdio; nothing to replace it with here.
 
 
-def _run_and_capture(func, *args, **kwargs) -> str:
-    """Run a callable capturing both stdout and stderr and return the combined text."""
-    stdout_buf = io.StringIO()
-    stderr_buf = io.StringIO()
-    with redirect_stdout(stdout_buf), redirect_stderr(stderr_buf):
-        try:
-            func(*args, **kwargs)
-        except SystemExit:
-            # in case click tries to exit
-            pass
-        except Exception as e:
-            # Let exceptions be reflected on stderr capture
-            import traceback
-            traceback.print_exc()
-    out = stdout_buf.getvalue()
-    err = stderr_buf.getvalue()
-    return (out + ("\n" if out and err else "") + err).strip()
-
-
 def _write_block_to_inbox(markdown_block: str) -> str:
     """Write the provided markdown block to the configured inbox and return the relative file name.
     We create a unique file name with timestamp to avoid clashes.
     """
     ts = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    file_name = f"mcp-{ts}.md"
+    file_name = f"mcp-{ts}-{uuid.uuid4().hex[:8]}.md"
     inbox_dir = os.path.join(
         os.environ.get("EGERIA_ROOT_PATH", "/"),
         os.environ.get("EGERIA_INBOX_PATH", "dr-egeria-inbox"),
@@ -265,11 +245,11 @@ async def dr_egeria_run_block(
     # The temporary file we just wrote is the ACTUAL input source.
     # We use its absolute path to bypass any environment-based path resolution in the processor.
     # This is critical when the client (e.g. Obsidian) is remote and sends content via MCP.
-    effective_input_file = os.path.join(
+    effective_input_file = os.path.abspath(os.path.join(
         os.environ.get("EGERIA_ROOT_PATH", "/"),
         os.environ.get("EGERIA_INBOX_PATH", "dr-egeria-inbox"),
         file_name,
-    )
+    ))
 
     final_output_folder = output_folder or ""
     final_outbox_path = outbox_path or os.environ.get("EGERIA_OUTBOX_PATH", "dr-egeria-outbox")
@@ -278,10 +258,6 @@ async def dr_egeria_run_block(
     # because the backend doesn't write the file. We just need to find the input file
     # to process it.
 
-    # Always ensure the environment matches basic platform settings
-    os.environ["EGERIA_ROOT_PATH"] = "/"
-    os.environ["EGERIA_INBOX_PATH"] = "."
-    
     # Await the async processors directly. This tool already runs on the MCP server's event
     # loop, and the sync wrappers call asyncio.run(), which a running loop rejects now that
     # pyegeria (6.2.16+) no longer applies nest_asyncio.

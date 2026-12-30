@@ -191,6 +191,11 @@ def default_platform_url() -> str:
     return os.environ.get("EGERIA_PLATFORM_URL") or _DEFAULT_PLATFORM_URL
 
 
+# The platforms one Dr.Egeria run's request named, on a Portal without sign-in (pyegeria_handler sets it for that
+# run only). A context variable, so another request at the same moment doesn't see it.
+_run_platforms: ContextVar[tuple] = ContextVar("dr_egeria_run_platforms", default=())
+
+
 def allowed_platform_urls() -> set:
     """Normalized platform URLs the Portal's own credentials may go to: the configured platform URLs plus
     the comma-separated PORTAL_ALLOWED_PLATFORM_URLS. Read from the environment on every call."""
@@ -198,6 +203,7 @@ def allowed_platform_urls() -> set:
     if not os.environ.get("EGERIA_PLATFORM_URL"):
         raw.append(_DEFAULT_PLATFORM_URL)
     raw += (os.environ.get("PORTAL_ALLOWED_PLATFORM_URLS") or "").split(",")
+    raw += _run_platforms.get()
     return {n for n in (normalize_platform_url(u) for u in raw) if n}
 
 

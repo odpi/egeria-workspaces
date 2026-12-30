@@ -16,7 +16,7 @@ Endpoints:
 from egeria_auth import service_password  # PO-45: no built-in service password
 import os
 import re
-import tempfile
+import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
@@ -251,9 +251,8 @@ def _build_markdown_block(title: str, params: dict, directive: str = "display") 
 def _write_and_execute(markdown_block: str, directive: str, ident: "DrEgeriaIdentity") -> dict:
     """Write block to temp inbox file, execute, return structured result dict.
 
-    Captures output from two sources:
-    1. The outbox directory — V2 processors write the annotated document there.
-    2. The per-command result dicts from dispatch_batch (message field fallback).
+    The answer holds only what this run returned or printed. It names a result file only when the run itself does:
+    the outbox is shared, so a new file there may be another run's.
     """
     import dr_egeria_md
 
@@ -263,13 +262,7 @@ def _write_and_execute(markdown_block: str, directive: str, ident: "DrEgeriaIden
     os.makedirs(inbox_dir,  exist_ok=True)
     os.makedirs(outbox_dir, exist_ok=True)
 
-    file_path = os.path.join(inbox_dir, f"explorer-{ts}.md")
-
-    # Snapshot outbox before so we can detect the newly-written result file
-    try:
-        before_files = set(os.listdir(outbox_dir))
-    except OSError:
-        before_files = set()
+    file_path = os.path.join(inbox_dir, f"explorer-{ts}-{uuid.uuid4().hex[:8]}.md")
 
     with open(file_path, "w", encoding="utf-8") as f:
         f.write(markdown_block)
@@ -299,26 +292,6 @@ def _write_and_execute(markdown_block: str, directive: str, ident: "DrEgeriaIden
             os.remove(file_path)
         except OSError:
             pass
-
-    # Detect newly-written outbox file (V2 processors write the annotated document there)
-    try:
-        after_files = set(os.listdir(outbox_dir))
-        new_files = after_files - before_files
-    except OSError:
-        new_files = set()
-
-    if new_files:
-        newest = max(new_files, key=lambda f: os.path.getmtime(os.path.join(outbox_dir, f)))
-        out_path = os.path.join(outbox_dir, newest)
-        raw["output_file"] = newest
-        raw["output_file_path"] = out_path
-        # If the in-memory output is empty or just the echoed input, prefer the outbox file
-        if not raw.get("output", "").strip():
-            try:
-                with open(out_path, encoding="utf-8") as fh:
-                    raw["output"] = fh.read()
-            except OSError:
-                pass
 
     return raw
 
