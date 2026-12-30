@@ -309,12 +309,12 @@ function later() { return new Promise(function(r) { setTimeout(r, 5); }); }
 """
 
 
-def widget(answers, steps):
+def widget(answers, steps, base=HERE):
     """Run `steps` (JavaScript, an async body that pushes to `out`) against the shared script. `answers`: [status, body] in turn."""
     node = shutil.which("node")
     if not node:
         pytest.skip("node is not installed")
-    src = (HERE / "static" / "egeria-shared-ui.js").read_text()
+    src = (base / "static" / "egeria-shared-ui.js").read_text()
     js = HARNESS + src + f"\nvar ANSWERS = {json.dumps(answers)};\n" + RUN + \
         "(async function() { var out = [];\n" + steps + "\nconsole.log('RESULT' + JSON.stringify(out)); })();"
     done = subprocess.run([node, "-"], input=js, capture_output=True, text=True, timeout=60)
@@ -416,6 +416,30 @@ def test_the_star_names_are_egerias(base):
 def test_the_lowest_rating_is_read_back(egeria):
     egeria.ratings[0]["properties"]["starRating"] = "NOT_RECOMMENDED"
     assert fb._star_int(egeria.ratings[0]) == 0
+    assert fb._ratings_info(egeria, "g1", "peter") == (None, 1, 0, 1)
+
+
+def test_not_recommended_is_counted_beside_the_average(egeria):
+    egeria.ratings.append({"elementHeader": {"versions": {"createdBy": "erin"}}, "properties": {"starRating": "NOT_RECOMMENDED"}})
+    assert fb._ratings_info(egeria, "g1", "erin") == (4.0, 2, 0, 1)      # the average is of the stars given
+
+
+RATED = {"likes_count": 0, "my_like": False, "likes_error": "", "my_rating": None, "ratings_error": "", "canWrite": True}
+
+
+@pytest.mark.parametrize("base", [HERE, FRESH], ids=["quickstart", "freshstart"])
+@pytest.mark.parametrize("answer, seen, title", [
+    ({"avg_rating": None, "ratings_count": 1, "my_rating": 0, "not_recommended": 1}, ["Not recommended"], "Change your rating"),
+    ({"avg_rating": None, "ratings_count": 2, "not_recommended": 2}, ["Not recommended (2)"], "Rate this"),
+    ({"avg_rating": 4.0, "ratings_count": 3, "not_recommended": 1}, ["★★★★☆", "(2)", "Not recommended (1)"], "Rate this"),
+    ({"avg_rating": 4.0, "ratings_count": 1, "not_recommended": 0}, ["★★★★☆"], "Rate this"),
+    ({"avg_rating": None, "ratings_count": 0, "not_recommended": 0}, ["Rate ★"], "Rate this"),
+])
+def test_not_recommended_is_said_in_words(base, answer, seen, title):
+    steps = DRAW.replace("PROPS", SIGNED).replace("EgeriaCommentsSection", "EgeriaFeedbackWidget") + \
+        "out = [text(t), find(t, function(n) { return n.props.title; }).map(function(n) { return n.props.title; })];"
+    words, titles = widget([[200, {**RATED, **answer}]], steps, base)
+    assert words[words.index("|") + 1:] == seen and title in titles
 
 
 @pytest.mark.parametrize("base", [HERE, FRESH], ids=["quickstart", "freshstart"])

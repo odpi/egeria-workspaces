@@ -80,6 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The READMEs describe what the start scripts do now**: which images are built, which are downloaded, how the Egeria build is chosen, and where the secrets come from.
 
 ### Fixed
+- **The Portal shows a rating of "not recommended"**, quickstart and freshstart. Before, it said "Rate ★", as if there were no rating. The average is of the ratings with stars, and the others are counted beside it.
 - **My Egeria shows text in square brackets as typed**, with pyegeria 6.3.20.
 - **The Portal guides give the right ports and addresses**, quickstart and freshstart, and say which environment has each tool.
 - **The READMEs and the other guides give the right ports, addresses and links**, quickstart and freshstart. The commands for starting with Docker Compose by hand now include HTTPS, which the Portal needs.

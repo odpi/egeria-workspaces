@@ -2012,6 +2012,9 @@ function EgeriaFeedbackWidget({ guid, creds: ownCreds, readOnly: askedReadOnly }
   var avgStars = avgRating !== null
     ? '★'.repeat(Math.round(avgRating)) + '☆'.repeat(5 - Math.round(avgRating))
     : null;
+  // A rating of "not recommended" has no stars, so it is said in words.
+  var notRecommended = feedbackData.not_recommended || 0;
+  var starred = (feedbackData.ratings_count || 0) - notRecommended;
 
   var starPicker = showRate
     ? React.createElement('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 1, marginLeft: 4 } },
@@ -2040,13 +2043,15 @@ function EgeriaFeedbackWidget({ guid, creds: ownCreds, readOnly: askedReadOnly }
   var ratingDisplay = !showRate
     ? React.createElement('span', {
         onClick: function() { if (!readOnly) setShowRate(true); },
-        title: readOnly ? 'Sign in to rate' : (feedbackData.my_rating ? 'Change your rating' : 'Rate this'),
+        title: readOnly ? 'Sign in to rate' : (feedbackData.my_rating != null ? 'Change your rating' : 'Rate this'),
         style: { cursor: readOnly ? 'default' : 'pointer' }
       },
-        avgStars
+        avgStars || notRecommended
         ? React.createElement(React.Fragment, null,
-            React.createElement('span', { style: { color: '#f59e0b', letterSpacing: '0.05em' } }, avgStars),
-            feedbackData.ratings_count > 1 && React.createElement('span', { style: { color: 'var(--dim)', fontSize: 10, marginLeft: 3 } }, '(' + feedbackData.ratings_count + ')')
+            avgStars && React.createElement('span', { style: { color: '#f59e0b', letterSpacing: '0.05em' } }, avgStars),
+            avgStars && starred > 1 && React.createElement('span', { style: { color: 'var(--dim)', fontSize: 10, marginLeft: 3 } }, '(' + starred + ')'),
+            notRecommended > 0 && React.createElement('span', { style: { color: 'var(--muted)', fontSize: 11, marginLeft: avgStars ? 6 : 0 } },
+              'Not recommended' + (avgStars || notRecommended > 1 ? ' (' + notRecommended + ')' : ''))
           )
         : React.createElement('span', { style: { color: 'var(--muted)', fontSize: 11 } }, readOnly ? 'No ratings' : 'Rate ★')
       )
