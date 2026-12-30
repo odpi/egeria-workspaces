@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Teams in My Egeria**, with pyegeria 6.3.20: find, create, join and leave teams. A team's leaders manage its members, roles and place in the hierarchy, and can delete it. Each team has a blog and comments.
 - **The Catalog links to the Resource Locator**, quickstart and freshstart. The page of a folder, file, database or data set, and each table in a database schema, has a link to its page in the Resource Locator, with its meaning, tags and notes. The Resource Locator's links to The Catalog now look like links.
 - **Edit reference data lists in Egeria Explorer**, quickstart and freshstart. Create a list; add, change and order its entries; set a status; and deprecate an entry with the reason. For administrators and the people named in the new `EGERIA_LIST_EDITORS` setting, which is empty by default. Lists from a content pack can only be viewed. The allowed values of a property are edited in the same way, under Valid Values
 - **Menus show the status of a value**, quickstart and freshstart. The level menu for a classification no longer offers draft, proposed or deprecated levels, except one that is in use. Menus for searching keep every value and mark those
@@ -48,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **Airflow 3.4.1** in `optional-associated-runtimes/airflow-marquez/`, and its image now gets a current pyegeria: the minimum versions in its Dockerfile were not being applied. Airflow updates its database at the next start.
 - **The Portals, My Egeria, Jupyter, Airflow and the Dagster and Prefect examples need pyegeria 6.3.20**, quickstart and freshstart. Rebuild the images to get it.
+- **The Dr.Egeria templates match pyegeria 6.3.20.** Governance Measurements has the attributes Egeria 6.4 accepts, Create Solution Role no longer offers three that Egeria doesn't have, and sixteen link templates now mark both ends as required.
 - **Freshstart Admin's Reset Pw** asks for confirmation on a digital account, and isn't offered for the account the Portal itself uses, whose password is changed from the sign-in page's **Set new password** (the README has the steps). **Create user** refuses a user ID that already has an account. The **Audit** page's Users tab, in quickstart and freshstart, warns in the same way before it sets **Credentials expired** on a digital account.
 - **`quick-start-local` and `fresh-start-local` build each image they start on every run**, a cached `docker compose build`, instead of starting any existing local image with the same name. A machine that already had the images kept running them after an update, so a new Egeria pin or pyegeria floor never reached it. An unchanged image is a quick cache hit. `--no-build` keeps the old behaviour (only a missing image is built). Airflow's image is built the same way when Airflow is turned on. The function is now one shared file, `compose-configs/shared-infra/service-image.sh`.
 - **My Egeria runs on pyegeria 6.3.15**, so a project's leaders can run their projects from it: edit, record progress, manage members and project roles, delete. The My Egeria docs page lists what it offers and says it runs as the persona the portal was set up with, not the signed-in portal user (Change User switches).
@@ -78,6 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The READMEs describe what the start scripts do now**: which images are built, which are downloaded, how the Egeria build is chosen, and where the secrets come from.
 
 ### Fixed
+- **My Egeria shows text in square brackets as typed**, with pyegeria 6.3.20.
 - **The Portal guides give the right ports and addresses**, quickstart and freshstart, and say which environment has each tool.
 - **The Resource Locator says in plain words when Egeria refuses a change**, quickstart and freshstart: a description, or a proposed or withdrawn meaning. Egeria's own message is under **Details**.
 - **The Overview counts a server survey that couldn't open every database as completed**, quickstart and freshstart, and says how many there were. It used to count it as "unknown outcome", so its results were left out.

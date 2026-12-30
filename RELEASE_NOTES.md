@@ -43,6 +43,7 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
   ([#911](https://github.com/odpi/egeria-workspaces/pull/911)). On an Egeria 6.3 platform, these say that they need 6.4.
 - **The Resource Locator's Popular tile** is ranked by how much each resource is really used ([#935](https://github.com/odpi/egeria-workspaces/pull/935), [#944](https://github.com/odpi/egeria-workspaces/pull/944)).
 - **My Egeria** lets a project's leaders run their projects from it ([#1021](https://github.com/odpi/egeria-workspaces/pull/1021)).
+- **My Egeria has teams**: find, create, join and leave them, set who does what, and share a blog and comments.
 
 ## The Portal is steadier and safer
 
@@ -117,6 +118,9 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
 - **The Curation Coverage tile looks for Resource Explorer on port 8810.** If yours runs somewhere else, set
   `RESOURCE_EXPLORER_API_URL` in `compose-configs/egeria-quickstart/.env`.
 - **If you run `dr_egeria` in your own scripts**, it now ends with an error code when a command fails.
+- **Dr.Egeria's link commands need both ends.** If one is missing, the command says which, and sends nothing.
+- **Governance Measurements in Dr.Egeria has new attributes**, the ones Egeria 6.4 accepts: counts, values, flags, dates, and the
+  start and end of the data collection. In older documents, Governance Measurements is read as the values.
 - **If you build the Call Dr. Egeria plugin**, run `npm ci` first; its dependencies are no longer in the repository
   ([#969](https://github.com/odpi/egeria-workspaces/pull/969)).
 - **Developers use uv, not Poetry**: run `uv sync` in the repository root ([#1009](https://github.com/odpi/egeria-workspaces/pull/1009)).
