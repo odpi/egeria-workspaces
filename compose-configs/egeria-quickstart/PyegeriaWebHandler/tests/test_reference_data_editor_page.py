@@ -191,8 +191,26 @@ def test_the_note_of_the_server_is_shown():
 NEW_LIST = "CredContext.value = null;\nvar made = [], W = ReferenceDataNewList, P = { onCreated: function(g) { made.push(g); } };\n"
 
 
-def test_the_new_list_button_is_only_for_those_who_can():
-    look = NEW_LIST + "draw(W, P); await later(); var t = draw(W, P); out = button(t, 'New list').length;"
-    assert page([[200, {"signedIn": True, "canCreate": True}]], look, "") == 1
-    assert page([[200, {"signedIn": False, "canCreate": False}]], look, "") == 0
-    assert page([[500, {}]], look, "") == 0
+def test_why_a_list_cant_be_changed_is_said_where_add_entry_would_be():
+    where = """var row = find(t, function(n) { return n.kids && n.kids.some(function(k) { return k && k.kids && /^Entries|^Values/.test(k.kids[0]); }); })[0];
+out = [text(row).join(' '), text(t).join(' ').split('Not here, because.').length - 1, button(t, 'Add entry').length];"""
+    noted = {**a_list(False, "From a content pack: Coco"), "note": "Not here, because."}
+    row, times, add = page([[200, noted]], where)
+    assert "Not here, because." in row and times == 1 and add == 0
+    row, times, _ = page([[200, noted]], where, START.replace("guid: 'l1',", "property: 'shade',"))
+    assert "Not here, because." not in row and times == 1                   # a property's note stays under the row
+
+
+def test_the_new_list_button_is_only_for_those_who_can_and_refresh_is_for_everyone():
+    look = NEW_LIST.replace("P = {", "P = { children: React.createElement('button', {}, 'Refresh'),") + """draw(W, P); await later(); var t = draw(W, P);
+out = find(t, function(n) { return n.type === 'button'; }).map(function(b) { return [b.kids[0], b.props.className || '']; });"""
+    assert page([[200, {"signedIn": True, "canCreate": True}]], look, "") == [["+ New list", "btn-sm"], ["Refresh", ""]]
+    assert page([[200, {"signedIn": False, "canCreate": False}]], look, "") == [["Refresh", ""]]
+    assert page([[500, {}]], look, "") == [["Refresh", ""]]
+
+
+def test_the_new_list_form_is_as_wide_as_the_column_and_refresh_stays():
+    look = NEW_LIST.replace("P = {", "P = { children: React.createElement('button', {}, 'Refresh'),") + """draw(W, P); await later(); var t = draw(W, P);
+button(t, '+ New list')[0].props.onClick(); t = draw(W, P); var form = find(t, function(n) { return n.props.role === 'group'; })[0];
+out = [form.props.style.flex, t.kids.indexOf(form) > 0, button(t, 'Refresh').length, button(form, 'Create list').length, button(form, 'Refresh').length];"""
+    assert page([[200, {"signedIn": True, "canCreate": True}]], look, "") == ["1 0 100%", True, 1, 1, 0]

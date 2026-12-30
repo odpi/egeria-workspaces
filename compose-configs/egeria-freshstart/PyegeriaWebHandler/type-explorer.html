@@ -66,6 +66,12 @@
     .search-input { width: 100%; background: rgba(20,32,52,.8); border: 1px solid var(--border);
                     border-radius: 5px; padding: 5px 8px; color: var(--text);
                     font-family: ui-monospace, monospace; font-size: 12px; }
+    .btn-sm { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 4px;
+              border: 1px solid var(--border); background: rgba(20,32,52,.8); color: var(--text);
+              font: inherit; font-size: 11px; font-weight: 400; line-height: 1.4; cursor: pointer; white-space: nowrap; }
+    .btn-sm:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .btn-sm:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .btn-sm:disabled { opacity: .5; cursor: default; }
     .stats { padding: 5px 10px; border-bottom: 1px solid rgba(26,45,72,.5);
              display: flex; gap: 14px; font-size: 10px; color: var(--dim); }
     .tree-scroll { flex: 1; overflow-y: auto; overflow-x: auto; padding: 4px 0; }
@@ -142,6 +148,7 @@
     :root.light .sidebar      { background: var(--panel); }
     :root.light .search-wrap  { background: var(--panel); }
     :root.light .search-input { background: var(--hover); }
+    :root.light .btn-sm       { background: var(--panel); }
     :root.light .area-select option { background: var(--panel); }
     :root.light tr.own-row td { background: rgba(37,99,235,.05); }
     :root.light .rel-card     { background: var(--card); }
@@ -594,7 +601,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
   <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
   <script>window.EGERIA_FOR_LINEAGE = true; window.EGERIA_FOR_LINEAGE_VISIBLE = false;  /* shown per-section by App */</script>
   <script src="/static/egeria-shared-ui.js?v=2026-12-30-not-recommended"></script>
-  <script src="/static/reference-data-editor.js?v=2026-12-24b"></script>
+  <script src="/static/reference-data-editor.js?v=2026-12-30"></script>
   <script src="/static/chart-render-guard.js?v=2026-12-02a"></script>
   <script>"use strict";
 
@@ -3582,11 +3589,12 @@ function ReferenceDataView({ navGuid, onNavigateToElement }) {
   return React.createElement("div", { className: "body" },
     React.createElement("div", { className: "sidebar", style: { width: sideW } },
       React.createElement("div", { style: { padding: '10px 12px', borderBottom: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6 } },
-        React.createElement("div", { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
+        React.createElement("div", { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 } },
           React.createElement("div", { style: { fontWeight: 600, fontSize: 12, color: 'var(--dim)', textTransform: 'uppercase', letterSpacing: '0.06em' } },
             items.length + ' items · ' + rootNodes.length + ' sets'
           ),
-          React.createElement("button", { className: "btn-sm", onClick: function() { setAttempt(function(a) { return a + 1; }); } }, "↻ Refresh")
+          React.createElement(ReferenceDataNewList, { onCreated: reread },
+            React.createElement("button", { className: "btn-sm", onClick: function() { setAttempt(function(a) { return a + 1; }); } }, "↻ Refresh"))
         ),
         React.createElement("input", {
           type: "search", placeholder: "Filter…", value: search,
@@ -3596,8 +3604,7 @@ function ReferenceDataView({ navGuid, onNavigateToElement }) {
         React.createElement("label", { style: { display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--dim)', cursor: 'pointer', userSelect: 'none' } },
           React.createElement("input", { type: "checkbox", checked: inclTempl, onChange: function(e) { setInclTempl(e.target.checked); }, style: { cursor: 'pointer', accentColor: 'var(--accent)' } }),
           "Include templates"
-        ),
-        React.createElement(ReferenceDataNewList, { onCreated: reread })
+        )
       ),
       React.createElement("div", { className: "tree-scroll" },
         rootNodes.map(function(root) {

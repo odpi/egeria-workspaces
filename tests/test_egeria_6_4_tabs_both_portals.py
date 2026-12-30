@@ -2,6 +2,7 @@
 
 Each environment has its own type-explorer.html and tech-catalog.html, which differ on purpose elsewhere, so the pages can't be
 mirrored whole (compose-configs/shared-portal-files.txt). These tests compare the pieces of the pages that make up the three tabs.
+They also compare the Reference Data view and its buttons.
 The server modules and the tests that run the cards are in that list, so they are already kept identical.
 
 Fix a failure by making the same change in the other environment's page.
@@ -29,6 +30,9 @@ PIECES = [
     ("type-explorer.html", "which types a row can link to", "  if (item.typeName === 'Decision' ||", "  // "),
     ("type-explorer.html", "links from other cards", "    if (typeName === 'Decision' ||", "    // ValidValueDefinition"),
     ("type-explorer.html", "links from data design", "    // Egeria 6.4 (odpi/egeria#9463): routed through", "  };"),
+    ("type-explorer.html", "the small buttons", "    .btn-sm { display", "cursor: default; }"),
+    ("type-explorer.html", "the small buttons in the light theme", "    :root.light .btn-sm ", "\n"),
+    ("type-explorer.html", "the Reference Data view", "function ReferenceDataView(", "\n}\n"),
     ("tech-catalog.html", "the cards and their lists", "// ── Configuration Values and Models and Runs (moved here", "var SECTION_TABS = {"),
     ("tech-catalog.html", "the tabs of each section", "  'data-values': [\n", "  surveys: [\n"),
     ("tech-catalog.html", "showing a tab", "          : CATALOG_E64_TAB_CFG[currentTab.id]\n", "          : null)"),
