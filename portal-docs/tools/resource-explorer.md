@@ -60,7 +60,7 @@ If Resource Explorer runs somewhere else, set both in `compose-configs/egeria-qu
 
 How to deploy, configure and run Resource Explorer (and Egeria Advisor) in the QuickStart demo
 configuration or natively on a Mac or Linux developer machine:
-[compose-configs/optional-associated-runtimes/trellis/DEPLOYING-TRELLIS.md](../../compose-configs/optional-associated-runtimes/trellis/DEPLOYING-TRELLIS.md).
+[compose-configs/optional-associated-runtimes/trellis/DEPLOYING-TRELLIS.md](https://github.com/odpi/egeria-workspaces/blob/main/compose-configs/optional-associated-runtimes/trellis/DEPLOYING-TRELLIS.md).
 
 ---
 

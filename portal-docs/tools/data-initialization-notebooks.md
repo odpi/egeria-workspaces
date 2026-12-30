@@ -261,7 +261,7 @@ Put a `_batch.json` in the folder, anywhere under `coco-workbooks` that is not a
 
 It appears as its own batch on the next page load, switched off (`defaultEnabled: false`) and manual only, since it has no canary.
 
-A folder that sits inside an existing Coco batch can't become a separate batch by scanning: the parent batch already owns it. To give such a folder its own batch, add a symlink to it in `dr-egeria-inbox`, as was done for `Coco - 1. Data Field Naming` (see [Give a nested folder its own batch](../../DR_EGERIA_AUTO_LOADING_GUIDE.md#give-a-nested-folder-its-own-batch)).
+A folder that sits inside an existing Coco batch can't become a separate batch by scanning: the parent batch already owns it. To give such a folder its own batch, add a symlink to it in `dr-egeria-inbox`, as was done for `Coco - 1. Data Field Naming` (see [Give a nested folder its own batch](https://github.com/odpi/egeria-workspaces/blob/main/DR_EGERIA_AUTO_LOADING_GUIDE.md#give-a-nested-folder-its-own-batch)).
 
 ### Recipe: Dr.Egeria files and notebooks in one folder
 
@@ -384,5 +384,5 @@ The notebook creates without checking first. Make it look up before creating, or
 
 - [Data Initialization](data-initialization.md): the admin panel
 - [Manifest and ordering file specs](data-initialization-manifests.md): every `_batch.json` field
-- [Automatically Loading Dr.Egeria Files — User Guide](../../DR_EGERIA_AUTO_LOADING_GUIDE.md): recipes for Dr.Egeria folders
+- [Automatically Loading Dr.Egeria Files — User Guide](https://github.com/odpi/egeria-workspaces/blob/main/DR_EGERIA_AUTO_LOADING_GUIDE.md): recipes for Dr.Egeria folders
 - [Jupyter](jupyter.md): the Jupyter environment the Coco workbooks are written for

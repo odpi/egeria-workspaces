@@ -9,7 +9,7 @@ Create `compose-configs/egeria-freshstart/.env` with this line:
 EGERIA_ADMIN_CALLER_PASSWORD=<the password of the EGERIA_ADMIN_CALLER_ID account>
 ```
 
-`./fresh-start-local` fills in the other settings. The account is `bootstrap` unless you change it. The [Freshstart README](../../compose-configs/egeria-freshstart/README.md) gives its first password and says what to do when you change it.
+`./fresh-start-local` fills in the other settings. The account is `bootstrap` unless you change it. The [Freshstart README](https://github.com/odpi/egeria-workspaces/blob/main/compose-configs/egeria-freshstart/README.md) gives its first password and says what to do when you change it.
 
 `EGERIA_ADMIN_CALLER_PASSWORD` is the Portal's own Egeria account password. It has no default: without it the stack refuses to start, rather than signing in with a well-known password. `./fresh-start-local` never makes one up, because freshstart has real users. It keeps the value in `.env` (or an exported one) across runs, and never prints it.
 

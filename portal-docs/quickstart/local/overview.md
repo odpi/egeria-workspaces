@@ -40,7 +40,7 @@ The script handles everything:
 - Starts Egeria, pyegeria-web, Jupyter, Apache, and Obsidian
 - Waits for Egeria to become healthy (JVM typically takes 2–5 min)
 
-Open the portal at **https://\<your-hostname\>:8843** or **https://localhost:8843** (self-signed by default — accept the browser warning once; see [`docs/SECURITY-CONFIGURATION.md`](../../../docs/SECURITY-CONFIGURATION.md) at the repo root for using a real certificate). The plain-HTTP port (8885) 301-redirects to the HTTPS one.
+Open the portal at **https://\<your-hostname\>:8843** or **https://localhost:8843** (self-signed by default — accept the browser warning once; see [`docs/SECURITY-CONFIGURATION.md`](https://github.com/odpi/egeria-workspaces/blob/main/docs/SECURITY-CONFIGURATION.md) at the repo root for using a real certificate). The plain-HTTP port (8885) 301-redirects to the HTTPS one.
 
 ---
 

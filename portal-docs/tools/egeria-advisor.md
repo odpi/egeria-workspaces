@@ -40,7 +40,7 @@ Portal's user straight in; otherwise the Advisor asks for a login.
 
 How to deploy, configure and run the Advisor (and Resource Explorer) in the QuickStart demo
 configuration or natively on a Mac or Linux developer machine:
-[compose-configs/optional-associated-runtimes/trellis/DEPLOYING-TRELLIS.md](../../compose-configs/optional-associated-runtimes/trellis/DEPLOYING-TRELLIS.md).
+[compose-configs/optional-associated-runtimes/trellis/DEPLOYING-TRELLIS.md](https://github.com/odpi/egeria-workspaces/blob/main/compose-configs/optional-associated-runtimes/trellis/DEPLOYING-TRELLIS.md).
 
 ---
 
