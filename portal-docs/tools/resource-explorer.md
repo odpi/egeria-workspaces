@@ -18,8 +18,8 @@ The tile links to the URL configured in the QuickStart `.env`:
 EGERIA_RESOURCE_EXPLORER_URL=http://localhost:8810/
 ```
 
-Use the box's hostname instead of `localhost` when the browser runs elsewhere on the LAN. Note that
-`./quick-start-local` regenerates `.env` and does not yet carry this key over; re-add it after a run.
+Use the box's hostname instead of `localhost` when the browser runs elsewhere on the LAN.
+`./quick-start-local` regenerates `.env` and keeps this value.
 
 A login is required (any QuickStart demo user). With `EGERIA_ADVISOR_SSO_SECRET` set on the
 QuickStart side and the same value as `TRELLIS_PORTAL_SECRET` on the Resource Explorer side, the

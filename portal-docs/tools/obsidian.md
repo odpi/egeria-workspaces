@@ -11,7 +11,7 @@ The portal Obsidian tile offers three paths depending on your setup:
 | Scenario | How it opens |
 |---|---|
 | `obsidian_vault_url` set in Admin → Config | Launches your local Obsidian app via `obsidian://` |
-| Container available (lock free) | Opens the browser-based Obsidian at port 3000/3001 |
+| Container available (lock free) | Opens Obsidian in the browser: port 8860 or 8861, or the portal's own address in demo mode |
 | Container in use | Shows "in use" status and a **Browse on GitHub** fallback |
 
 ---
@@ -36,13 +36,13 @@ No install needed. The Quickstart stack automatically starts an Obsidian desktop
 
 | From | URL | Notes |
 |------|-----|-------|
-| On the server itself | `http://localhost:3000` | `localhost` is a secure context — WebRTC works |
-| Remote, local mode | `https://<HOST_FQDN>:3001` | Self-signed cert — accept the browser warning once |
-| Remote, demo mode | `https://<HOST_FQDN>:3001` | Real TLS cert (from `CERT_DIR`) — no browser warning |
+| On the server itself, local mode | `http://localhost:8860` | `localhost` is a secure context — WebRTC works |
+| Another machine, local mode | `http://localhost:8860`, through an SSH tunnel: `ssh -L 8860:localhost:8860 <host>` | Ports 8860 and 8861 answer only on the server itself, also with `--lan` |
+| Demo mode | `https://<HOST_FQDN>/obsidian/` | Opened from the portal tile. It uses the portal's certificate, and there is no separate port |
 
-The portal tile picks the right URL automatically. You never need to type the port manually.
+To open the ports to other machines in local mode, export both `OBSIDIAN_BIND_ADDR` and `OBSIDIAN_PASSWORD` before you run `quick-start-local`. Without a password, anyone who reaches the port can use the desktop. Then use `https://<HOST_FQDN>:8861` and accept its self-signed certificate.
 
-> **Why port 3000 does not work remotely:** Selkies uses WebRTC for video streaming. Browsers only allow WebRTC in a *secure context* — either `https://` or `localhost`. Accessing `http://<hostname>:3000` from any non-localhost machine gives a black screen with a "needs a secure connection" error.
+> **Why port 8860 does not work by machine name:** Selkies uses WebRTC for video streaming. Browsers only allow WebRTC in a *secure context* — either `https://` or `localhost`. Accessing `http://<hostname>:8860` from any non-localhost machine gives a black screen with a "needs a secure connection" error.
 
 ### Vault
 
@@ -69,8 +69,9 @@ In demo mode the portal also writes your persona's Egeria credentials into the p
 
 | Where Obsidian is running | URL to use |
 |---|---|
-| Local Obsidian, same machine as Docker | `http://localhost:8000/sse` |
-| Local Obsidian, different machine on LAN | `http://<host-ip>:8000/sse` |
+| Local Obsidian, same machine as Quickstart | `http://localhost:8800/sse` |
+| Local Obsidian, same machine as Freshstart | `http://localhost:7800/sse` |
+| Local Obsidian, another machine | `http://localhost:8800/sse`, through an SSH tunnel: `ssh -L 8800:localhost:8800 <host>`. Quickstart's port 8800 answers only on the server itself |
 | Containerised Obsidian (Selkies) | `http://pyegeria-web:8000/sse` |
 
 ### Settings
@@ -122,8 +123,8 @@ This means you don't need to manually configure the plugin when switching person
 
 | Symptom | Resolution |
 |---|---|
-| Black screen / "needs a secure connection" on port 3000 | Use `http://localhost:3000` (on the server) or `https://<HOST_FQDN>:3001` (remote) — Selkies/WebRTC requires a secure context |
-| Self-signed cert warning on port 3001 | Local mode only — click Advanced → Proceed to accept once. In demo mode the real cert is used and no warning appears. |
+| Black screen / "needs a secure connection" on port 8860 | Use `http://localhost:8860`, on the server or through an SSH tunnel — Selkies/WebRTC requires a secure context |
+| Self-signed cert warning on port 8861 | Local mode only — accept it once. In demo mode Obsidian opens at the portal's own address and uses its certificate. |
 | Vault selector appears on first open | Expected one-time step — click **Open** to confirm `/config/vaults`. The selection persists in `runtime-volumes/obsidian-config/` for all subsequent restarts. |
 | 403 Forbidden in Dr. Egeria plugin | MCP Access Token mismatch — check plugin settings vs `MCP_ACCESS_TOKEN` env var |
 | Connection refused in Dr. Egeria plugin | `quickstart-pyegeria-web` container not running |

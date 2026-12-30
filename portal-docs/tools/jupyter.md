@@ -2,7 +2,13 @@
 
 Jupyter Lab provides interactive Python notebooks for Egeria API exploration, data science work, and hands-on learning.
 
-Access it from the portal tile or directly at `http://localhost:7888/?token=egeria`.
+Open it from the portal tile, or directly:
+
+| Environment | Address |
+|---|---|
+| Quickstart | `http://localhost:8888/?token=egeria` |
+| Quickstart in demo mode | from the portal tile only |
+| Freshstart | `http://localhost:7888/?token=egeria` |
 
 ---
 
@@ -15,6 +21,8 @@ The notebooks are pre-loaded with the Egeria Python client (`pyegeria`). The wor
 ```
 egeria
 ```
+
+In demo mode there is no token to type: the portal signs you in when you open the tile.
 
 ---
 
@@ -40,6 +48,8 @@ egeria = EgeriaTech(
     user_pwd="secret"
 )
 ```
+
+This is for Quickstart. In Freshstart the platform is on port 8443 and the view server is `fs-view-server`; sign in as a user you created there.
 
 ---
 

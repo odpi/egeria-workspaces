@@ -29,13 +29,14 @@ Answers are saved to `compose-configs/egeria-quickstart/.env.demo` (mode 600, gi
 
 | Service           | URL |
 |-------------------|-----|
-| Portal (HTTP)     | `http://<HOST_FQDN>:8085` |
+| Portal (HTTP)     | `http://<HOST_FQDN>:8885` (redirects to HTTPS) |
 | Portal (HTTPS)    | `https://<HOST_FQDN>` (port 443, or `HTTPS_PORT`) |
 | Login             | `https://<HOST_FQDN>/login` |
-| JupyterHub        | `http://<HOST_FQDN>:7888` (password: `egeria`) |
 | Egeria platform   | `https://<HOST_FQDN>:9443` |
-| Obsidian (local)  | `http://localhost:3000` |
-| Obsidian (remote) | `https://<HOST_FQDN>:3001` (self-signed cert — accept once) |
+| Jupyter           | `https://<HOST_FQDN>/jupyter/`, opened from its Portal tile |
+| Obsidian          | `https://<HOST_FQDN>/obsidian/`, opened from its Portal tile |
+
+Jupyter and Obsidian have no ports of their own in demo mode. Each opens only for the person who holds its session in the Portal.
 
 ---
 
@@ -73,7 +74,7 @@ The containerised Obsidian instance is shared among all demo users. The portal m
 
 See [Obsidian session management](obsidian-sessions.md) for full details.
 
-For Obsidian access from remote browsers, use `https://<HOST_FQDN>:3001` (self-signed cert). See [Obsidian](../../tools/obsidian.md) for why port 3000 does not work remotely.
+Obsidian opens at `https://<HOST_FQDN>/obsidian/`, on the Portal's own port and certificate. The address works only while you hold the session, so open it from the tile.
 
 ---
 
