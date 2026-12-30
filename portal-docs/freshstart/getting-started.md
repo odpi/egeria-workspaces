@@ -4,17 +4,12 @@
 
 ## 1. Configure your environment
 
-```bash
-cd compose-configs/egeria-freshstart
-cp .env.example .env
+Create `compose-configs/egeria-freshstart/.env` with this line:
 ```
-
-Edit `.env`:
-```
-HOST_FQDN=localhost
-KAFKA_BOOTSTRAP_SERVERS=localhost:9194
 EGERIA_ADMIN_CALLER_PASSWORD=<the password of the EGERIA_ADMIN_CALLER_ID account>
 ```
+
+`./fresh-start-local` fills in the other settings. The account is `bootstrap` unless you change it. The [Freshstart README](../../compose-configs/egeria-freshstart/README.md) gives its first password and says what to do when you change it.
 
 `EGERIA_ADMIN_CALLER_PASSWORD` is the Portal's own Egeria account password. It has no default: without it the stack refuses to start, rather than signing in with a well-known password. `./fresh-start-local` never makes one up, because freshstart has real users. It keeps the value in `.env` (or an exported one) across runs, and never prints it.
 
@@ -24,20 +19,23 @@ EGERIA_ADMIN_CALLER_PASSWORD=<the password of the EGERIA_ADMIN_CALLER_ID account
 
 ## 2. Start the stack
 
+From the top of the repository:
+
 ```bash
-docker compose -f egeria-freshstart.yaml up -d
+./fresh-start-local
 ```
 
-Egeria takes 2–3 minutes to initialise. Check readiness:
-```bash
-curl -k https://localhost:9443/open-metadata/platform-services/users/garygeeke/server-platform/origin
-```
+The script waits until Egeria is ready, then prints the addresses. Egeria's own address is `https://localhost:8443`.
 
 ---
 
 ## 3. Open the portal
 
-**http://localhost:8086**
+**https://localhost:7843**
+
+The certificate is self-signed by default, so accept the browser warning once. `http://localhost:7885` redirects here.
+
+Sign in as `bootstrap` the first time, then create accounts for your team under **Admin → Egeria Users**.
 
 ---
 
@@ -48,9 +46,9 @@ from pyegeria import EgeriaTech
 
 egeria = EgeriaTech(
     view_server="fs-view-server",
-    platform_url="https://localhost:9443",
-    user_id="garygeeke",
-    user_pwd="secret"
+    platform_url="https://localhost:8443",
+    user_id="<your user ID>",
+    user_pwd="<your password>"
 )
 
 # Check the platform is running
@@ -62,15 +60,16 @@ print(egeria.get_platform_origin())
 ## 5. Connect Dr. Egeria
 
 In Obsidian (or via the MCP plugin), set:
-- **MCP Server URL:** `http://localhost:8000/sse`
-- **Egeria Platform URL:** `https://host.docker.internal:9443`
+- **MCP Server URL:** `http://localhost:7800/sse`
+- **MCP Access Token:** the value of `MCP_ACCESS_TOKEN` in `compose-configs/egeria-freshstart/.env`
+- **Egeria Platform URL:** `https://host.docker.internal:8443`
 - **View Server:** `fs-view-server`
-- **User ID / Password:** `garygeeke` / `secret`
+- **User ID / Password:** your own Egeria account
 
 ---
 
 ## Next steps
 
-- Explore the [Type System](http://localhost:8086/egeria-explorer) to understand the open metadata model
+- Explore the [Type System](https://localhost:7843/egeria-explorer) to understand the open metadata model
 - Create your first [glossary term](../tools/dr-egeria/templates-basic.md) using Dr. Egeria
 - Browse the [Jupyter workbooks](../tools/jupyter.md) for API examples

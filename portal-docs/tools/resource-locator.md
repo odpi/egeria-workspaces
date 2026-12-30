@@ -6,7 +6,7 @@ Every term the page shows has a small **?** beside it: hover over it, or tab to 
 
 Open it from the portal tile (🛒 Resource Locator) or directly at `/resource-locator`. The older address, `/resource-browser`, still works, so existing bookmarks and favourites keep working. Links inside the app stay on whichever address you opened.
 
-> **Quickstart only.** The Resource Locator is part of the QuickStart Portal.
+> **In Quickstart and Freshstart.** This page describes the Quickstart version. Freshstart has an earlier one: it still uses the older name for [working sets](#working-sets), and it doesn't have data lenses, the data scope editor or the **?** help.
 
 ---
 
