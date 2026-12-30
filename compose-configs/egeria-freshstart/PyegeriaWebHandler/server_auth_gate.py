@@ -80,17 +80,32 @@ def _is_public(path: str) -> bool:
 
 SIGN_IN_WORDS = "Authentication required"
 SIGN_IN_AGAIN_WORDS = "Your sign-in has expired. Sign in again."
+SIGN_IN_ENDED_HEADER = "X-Portal-Sign-In"       # "ended": static/sign-in-ended.js then shows the words on the open page
+
+
+def is_api_path(path: str) -> bool:
+    return path.startswith(_API_PREFIXES)
+
+
+def _sign_in_again() -> JSONResponse:
+    return JSONResponse(status_code=401, content={"detail": SIGN_IN_AGAIN_WORDS}, headers={SIGN_IN_ENDED_HEADER: "ended"})
+
+
+async def send_sign_in_again(send) -> None:
+    r = _sign_in_again()
+    await send({"type": "http.response.start", "status": r.status_code, "headers": r.raw_headers})
+    await send({"type": "http.response.body", "body": r.body})
 
 
 def _refusal(scope) -> Optional[str]:
     """None when the caller is signed in; otherwise what to tell them."""
-    from demo_auth_handler import get_current_user, sign_in_ended
+    from demo_auth_handler import get_current_user, session_ran_out, sign_in_ended
     try:
         user = get_current_user(Request(scope))
     except HTTPException:       # PO-46b: no usable signing key, so no session can be trusted (fails closed)
         user = None
     if user is None:
-        return SIGN_IN_WORDS
+        return SIGN_IN_AGAIN_WORDS if session_ran_out(Request(scope)) else SIGN_IN_WORDS
     return SIGN_IN_AGAIN_WORDS if sign_in_ended(user) else None
 
 
@@ -110,8 +125,8 @@ class ServerAuthGateMiddleware:
 
         path = scope["path"]
         response: Optional[object]
-        if path.startswith(_API_PREFIXES):
-            response = JSONResponse(status_code=401, content={"detail": words})
+        if is_api_path(path):
+            response = _sign_in_again() if words == SIGN_IN_AGAIN_WORDS else JSONResponse(status_code=401, content={"detail": words})
         else:
             response = RedirectResponse(url="/login", status_code=302)
             # A stale or forged cookie is no session: clear it so the sign-in page starts clean.

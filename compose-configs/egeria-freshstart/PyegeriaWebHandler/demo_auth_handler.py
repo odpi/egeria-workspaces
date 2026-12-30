@@ -260,6 +260,13 @@ def _make_jwt(user_id: str, role: str, display_name: str, egeria_token: str) -> 
     )
 
 
+def _set_session_cookie(response: Response, portal_token: str, role: str) -> None:
+    """The browser keeps the cookie a day longer than the session lasts, so that a page left open can be told that the
+    sign-in has expired, rather than that there is none."""
+    exp = JWT_EXPIRY_ADMIN_SEC if role == "admin" else JWT_EXPIRY_USER_SEC
+    response.set_cookie("demo_token", portal_token, httponly=True, samesite="lax", max_age=exp + 24 * 3600)
+
+
 def _decode_jwt(token: str) -> dict:
     return jwt.decode(token, _signing_key(), algorithms=[JWT_ALGORITHM])
 
@@ -308,11 +315,26 @@ def get_current_user(request: Request, db=None) -> Optional[CurrentUser]:
 
 
 def sign_in_ended(user: CurrentUser) -> bool:
-    """Whether the Egeria token this session was given has ended (or is missing). The Portal cannot renew it, and
+    """Whether the Egeria token this session was given has ended, was refused by the platform, or is missing. The Portal cannot renew it, and
     never acts for the person with another account, so they have to sign in again. A session may outlast its token:
     an administrator's lasts longer."""
-    from egeria_auth import _token_expired
-    return not user.egeria_token or _token_expired(user.egeria_token)
+    from egeria_auth import _token_expired, token_refused
+    return not user.egeria_token or _token_expired(user.egeria_token) or token_refused(user.egeria_token)
+
+
+def session_ran_out(request: Request) -> bool:
+    """Whether the request carries a session of this Portal whose time is up (the browser keeps the cookie longer, see
+    _set_session_cookie). It is never a sign-in; it only decides what to tell the person."""
+    token = _portal_token_from_request(request)
+    if not token:
+        return False
+    try:
+        _decode_jwt(token)
+    except jwt.ExpiredSignatureError:
+        return True
+    except (PyJWTError, HTTPException):
+        return False
+    return False
 
 
 def require_user(request: Request) -> CurrentUser:
@@ -451,8 +473,7 @@ async def login(request: Request, req: LoginRequest, response: Response):
     egeria_token = text.strip()
     role = "admin" if req.user_id in EGERIA_ADMIN_USERS else "user"
     portal_token = _make_jwt(req.user_id, role, req.user_id, egeria_token)
-    exp = JWT_EXPIRY_ADMIN_SEC if role == "admin" else JWT_EXPIRY_USER_SEC
-    response.set_cookie("demo_token", portal_token, httponly=True, samesite="lax", max_age=exp)
+    _set_session_cookie(response, portal_token, role)
     return {"message": "Login successful", "role": role, "display_name": req.user_id}
 
 
@@ -469,8 +490,7 @@ async def change_password(request: Request, req: ChangePasswordRequest, response
     egeria_token = text.strip()
     role = "admin" if req.user_id in EGERIA_ADMIN_USERS else "user"
     portal_token = _make_jwt(req.user_id, role, req.user_id, egeria_token)
-    exp = JWT_EXPIRY_ADMIN_SEC if role == "admin" else JWT_EXPIRY_USER_SEC
-    response.set_cookie("demo_token", portal_token, httponly=True, samesite="lax", max_age=exp)
+    _set_session_cookie(response, portal_token, role)
     return {"message": "Password changed successfully", "role": role}
 
 

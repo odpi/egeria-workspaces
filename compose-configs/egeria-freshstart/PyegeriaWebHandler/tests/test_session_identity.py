@@ -8,12 +8,17 @@ Server-managed sign-in (SERVER_MANAGED_AUTH): every request a signed-in person m
     caller in its answers (session_egeria.py): each is served only what Egeria gave them, saved and background
     results included, and the Portal's own account is used only where PORTAL_ACCOUNT_ROUTES says so, and why;
   - a change that rests on the session cookie comes from a page of this Portal;
-  - when the person's Egeria token has ended, they sign in again;
+  - when the person's Egeria token has ended, or Egeria no longer accepts it, they are told to sign in again, on an open page too;
   - changing a zone's members takes an administrator;
   - without server-managed sign-in nothing changes.
 """
+import json
+import re
+import shutil
+import subprocess
 import sys
 import time
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -231,13 +236,113 @@ def test_a_token_egeria_refuses_is_never_replaced_by_another_sign_in(client, ege
     assert r.status_code >= 400 and egeria.sign_ins == [] and _users(egeria) == set()
 
 
-def test_a_401_clears_the_session_only_when_the_platform_refuses_the_token(client, egeria):
-    egeria.refuse.add(PETER)              # e.g. the platform restarted
-    r = _as(client, fake.session(PETER), "GET", "/api/types")
-    assert r.status_code == 401 and 'demo_token=""' in r.headers.get("set-cookie", "")
-    egeria.refuse.clear()                 # a 401 about something else: the sign-in stays
-    r = _as(client, fake.session(PETER), "GET", READ, params={"url": "https://elsewhere.test"})
-    assert r.status_code == 401 and "set-cookie" not in r.headers
+AGAIN = (401, {"detail": "Your sign-in has expired. Sign in again."}, "ended")
+
+
+def _said(r):
+    return r.status_code, r.json(), r.headers.get("X-Portal-Sign-In")
+
+
+@pytest.mark.parametrize("role", ["user", "admin"])
+def test_after_a_restart_an_open_page_is_told_to_sign_in_again(client, egeria, role):
+    cookie = fake.session(PETER, role)
+    assert _as(client, cookie, "GET", READ).status_code == 200
+    egeria.refuse.add(PETER)              # a restarted platform refuses every token it issued before
+    for _ in range(2):                    # and again when the person presses Refresh a second time
+        for url in ("/api/data-values", READ, "/api/types/names"):      # these answer 401, 500 and 502 themselves
+            assert _said(_as(client, cookie, "GET", url)) == AGAIN, url
+    assert _as(client, cookie, "GET", "/api/auth/me").json()["authenticated"] is False
+    page = _as(client, cookie, "GET", "/egeria-explorer")
+    assert page.status_code == 302 and page.headers["location"] == "/login" and 'demo_token=""' in page.headers["set-cookie"]
+    assert egeria.sign_ins == []
+
+
+def test_no_route_that_fails_shows_egerias_refusal(client, egeria, monkeypatch):
+    import egeria_auth
+    import pyegeria_handler as handler
+    from server_auth_gate import _is_public, is_api_path
+    egeria.refuse.add(PETER)
+    wrong, failed = [], 0
+    for method, route, url, query, body in fake.requests_of(handler.app):
+        if _is_public(url) or not is_api_path(url) or route in OWN_PASSWORD_ROUTES:
+            continue
+        if (method, route) == ("POST", "/api/demo/config"):            # writes a file in the container, never asks Egeria
+            continue
+        monkeypatch.setattr(egeria_auth, "_REFUSED_TOKENS", {})        # each route finds out for itself
+        r = _as(client, fake.session(PETER, "admin"), method, url, OWN_PAGE, params=query,
+                **({"json": body} if body is not None else {}))
+        if r.status_code >= 400:
+            failed += 1
+            if r.status_code != 401 or _said(r) != AGAIN:
+                wrong.append(f"{method} {route}: {r.status_code} {r.text[:80]}")
+    assert failed > 100 and wrong == []
+
+
+def test_a_failure_about_something_else_leaves_the_sign_in_alone(client, egeria):
+    cookie = fake.session(PETER)
+    r = _as(client, cookie, "GET", READ, params={"url": "https://elsewhere.test"})
+    assert r.status_code == 401 and "different platform" in r.json()["detail"] and "X-Portal-Sign-In" not in r.headers
+    r = _as(client, cookie, "GET", "/api/audit/relationships", params={"type": "NoSuchType"})
+    assert r.status_code == 400 and "NoSuchType" in r.json()["detail"]
+    assert _as(client, cookie, "GET", READ).status_code == 200
+
+
+def test_one_persons_ended_sign_in_leaves_the_others_alone(client, egeria):
+    egeria.refuse.add(PETER)
+    assert _said(_as(client, fake.session(PETER), "GET", READ)) == AGAIN
+    assert _as(client, fake.session(GARY), "GET", READ).status_code == 200
+
+
+def test_a_session_whose_own_time_is_up_says_so_too(client, egeria):
+    """An ordinary user's session and their Egeria token both last 2 hours; the cookie stays a day longer so the page can say why."""
+    assert _said(_as(client, fake.session(PETER, life=timedelta(seconds=-5)), "GET", READ)) == AGAIN
+    for cookie in (None, "not-a-session", fake.session(PETER, life=timedelta(seconds=-5))[:-3] + "abc"):
+        assert _said(_as(client, cookie, "GET", READ)) == (401, {"detail": "Authentication required"}, None)
+    r = client.post("/api/auth/login", json={"user_id": PETER, "password": "pw"})
+    assert r.status_code == 200 and f"Max-Age={(2 + 24) * 3600}" in r.headers["set-cookie"]
+    assert egeria.calls == []
+
+
+# ── what the open page shows ──────────────────────────────────────────────────
+
+_NOTICE = """
+var added = [], handlers = {};
+function El(t) { this.t = t; this.c = []; this.style = {}; this.setAttribute = function(k, v) { this[k] = v; }; this.appendChild = function(x) { this.c.push(x); }; }
+var document = { body: null, createElement: function(t) { return new El(t); }, createTextNode: function(s) { return { textContent: s }; },
+                 addEventListener: function(n, f) { handlers[n] = f; } };
+var body = { appendChild: function(x) { added.push(x); } };
+var answers = [[200, null], [401, null], [500, null], [401, 'ended'], [401, 'ended']], seen = [];
+var window = { fetch: function() { var a = answers.shift(); return Promise.resolve({ status: a[0], headers: { get: function(n) { return n === 'X-Portal-Sign-In' ? a[1] : null; } } }); } };
+"""
+
+
+def test_the_open_page_shows_the_words_once_with_a_link(tmp_path):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not available")
+    js = (_HERE.parent / "static" / "sign-in-ended.js").read_text(encoding="utf-8")
+    run = _NOTICE + js + js + """
+(async function() {
+  for (var i = 0; i < 3; i++) { seen.push((await window.fetch('/x')).status); }
+  var before = added.length;
+  await window.fetch('/x');                       // the page has no body yet: shown once it has
+  var early = added.length; document.body = body; handlers.DOMContentLoaded();
+  await window.fetch('/x');
+  console.log(JSON.stringify({ seen: seen, before: before, early: early, n: added.length, role: added[0].role,
+    text: added[0].c.map(function(x) { return x.textContent; }).join(''), href: added[0].c[1].href }));
+})();"""
+    r = subprocess.run([node, "-e", run], capture_output=True, text=True, timeout=20)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == {"seen": [200, 401, 500], "before": 0, "early": 0, "n": 1, "role": "alert",
+                                    "text": "Your sign-in has expired. Sign in again.", "href": "/login"}
+
+
+def test_every_signed_in_page_loads_the_notice_first():
+    pages = [p for p in sorted(_HERE.parent.glob("*.html")) if "/static/app-bar.js" in p.read_text(encoding="utf-8")]
+    assert len(pages) >= 10
+    for p in pages:
+        scripts = re.findall(r'<script src="/static/([\w-]+\.js)\?v=', p.read_text(encoding="utf-8"))
+        assert scripts[:2] == ["app-bar.js", "sign-in-ended.js"] and scripts.count("sign-in-ended.js") == 1, p.name
 
 
 # ── zones ─────────────────────────────────────────────────────────────────────

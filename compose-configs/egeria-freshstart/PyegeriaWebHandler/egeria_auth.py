@@ -19,6 +19,7 @@ set here propagates into the endpoint coroutine — mirroring MCPTokenMiddleware
 in pyegeria_handler.py.
 """
 import base64
+import hashlib
 import json
 import os
 import time
@@ -592,19 +593,46 @@ def _from_portal_page(headers: dict) -> bool:
     return bool(origin) and origin == headers.get(b"host", b"").strip().lower()
 
 
-def _forget_refused_session(send, token: str):
-    """`send`, which also clears the session cookie when a route answers 401 and the platform itself no longer
-    accepts `token` (a restarted platform ends every token it issued). The next page load is then the sign-in page.
-    A 401 for any other reason leaves the session alone."""
+# Session tokens the platform has refused, by hash: a restarted platform ends every token it issued, before the token's own
+# end time. In this process only; another one learns it from its own next failed answer.
+_REFUSED_TOKENS: dict = {}
+_REFUSED_KEPT_SEC = 8 * 24 * 3600      # longer than any Portal session
+
+
+def _token_key(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def token_refused(token: Optional[str]) -> bool:
+    return bool(token) and _token_key(token) in _REFUSED_TOKENS
+
+
+def _note_refused_token(token: str) -> None:
+    now = time.time()
+    for key in [k for k, until in _REFUSED_TOKENS.items() if until < now]:
+        del _REFUSED_TOKENS[key]
+    _REFUSED_TOKENS[_token_key(token)] = now + _REFUSED_KEPT_SEC
+
+
+def _end_refused_session(send, token: str, path: str):
+    """`send`, which looks at a route's failed answers: when the platform itself no longer accepts `token`, the sign-in has
+    ended (demo_auth_handler.sign_in_ended), and an API path answers so, whatever the route made of Egeria's refusal.
+    A failure for any other reason goes through as it is and leaves the session alone."""
+    from server_auth_gate import is_api_path, send_sign_in_again
+    replaced = False
+
     async def wrapped(message):
-        if message["type"] == "http.response.start" and message["status"] == 401:
+        nonlocal replaced
+        if replaced:
+            return
+        if message["type"] == "http.response.start" and message["status"] >= 400:
             from demo_auth_handler import _platform_accepts_token
-            if not await _platform_accepts_token(token):
-                from starlette.responses import Response
-                gone = Response()
-                gone.delete_cookie("demo_token")
-                cleared = [(k, v) for k, v in gone.raw_headers if k == b"set-cookie"]
-                message = {**message, "headers": [*(message.get("headers") or ()), *cleared]}
+            if token_refused(token) or not await _platform_accepts_token(token):
+                _note_refused_token(token)
+                if is_api_path(path):
+                    replaced = True
+                    await send_sign_in_again(send)
+                    return
         await send(message)
     return wrapped
 
@@ -645,8 +673,7 @@ class EgeriaTokenMiddleware:
             if token:
                 scope = {**scope, "headers": [*(h for h in scope["headers"] if h[0] != b"x-egeria-token"),
                                               (b"x-egeria-token", token.encode("latin-1"))]}
-                if by_cookie:
-                    send = _forget_refused_session(send, token)
+                send = _end_refused_session(send, token, scope["path"])
         refusal = (_query_platform_refusal(scope.get("query_string") or b"", token, fetch_site, sent)
                    or _query_named_user_refusal(scope.get("query_string") or b"", token))
         if refusal is not None:

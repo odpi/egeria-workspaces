@@ -90,6 +90,7 @@ def install(monkeypatch, egeria):
     monkeypatch.setattr(demo_config, "DEMO_MODE", False)
     monkeypatch.setattr(demo_config, "SERVER_MANAGED_AUTH", True)
     monkeypatch.setattr(egeria_auth, "_TOKEN_PLATFORMS", {})
+    monkeypatch.setattr(egeria_auth, "_REFUSED_TOKENS", {})
     import demo_auth_handler
     monkeypatch.setattr(demo_auth_handler, "_TOKEN_CHECK_URL",
                         f"{PLATFORM}/open-metadata/platform-services/server-platform/origin")
