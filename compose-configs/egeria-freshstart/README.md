@@ -79,17 +79,17 @@ certificate, the shared services and the network that these commands need. Then,
 
 ```bash
 docker compose -f egeria-freshstart.yaml build --pull
-docker compose --env-file .env --env-file .env.ssl -f egeria-freshstart.yaml -f egeria-freshstart-local.yaml -f egeria-freshstart-ssl.yaml -f egeria-freshstart-docker.yaml up -d
+docker compose -f egeria-freshstart.yaml -f egeria-freshstart-local.yaml -f egeria-freshstart-ssl.yaml -f egeria-freshstart-docker.yaml up -d
 ```
 
 For the multi-host overlay:
 
 ```bash
 docker compose -f egeria-freshstart.yaml build --pull
-docker compose --env-file .env --env-file .env.ssl -f egeria-freshstart.yaml -f egeria-freshstart-cluster.yaml -f egeria-freshstart-ssl.yaml -f egeria-freshstart-docker.yaml up -d
+docker compose -f egeria-freshstart.yaml -f egeria-freshstart-cluster.yaml -f egeria-freshstart-ssl.yaml -f egeria-freshstart-docker.yaml up -d
 ```
 
-`egeria-freshstart-ssl.yaml` publishes the Portal's HTTPS port, 7843, and takes the certificate folder from `.env.ssl`. `egeria-freshstart-docker.yaml` makes Jupyter wait for the Egeria platform to report healthy. Leave it out
+`egeria-freshstart-ssl.yaml` publishes the Portal's HTTPS port, 7843, and takes the certificate folder from `.env`, which Docker Compose reads by itself. `egeria-freshstart-docker.yaml` makes Jupyter wait for the Egeria platform to report healthy. Leave it out
 with Podman: podman-compose 1.5.0 blocks indefinitely on `service_healthy`.
 
 ### Podman

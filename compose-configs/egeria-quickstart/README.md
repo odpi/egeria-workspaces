@@ -362,31 +362,31 @@ To access jupyter, open a browser to `http://localhost:8888`. At the password pr
 If you prefer to run Docker Compose manually instead of using the root scripts, run `./quick-start-local` once first. It writes the `.env` file, the certificate, the shared services and the network that these commands need. Then, from this directory, for a single machine:
 
 ```bash
-docker compose --env-file .env --env-file .env.ssl \
+docker compose \
   -f egeria-quickstart.yaml \
   -f egeria-quickstart-local.yaml \
   -f egeria-quickstart-ssl.yaml \
   build --pull
 
-docker compose --env-file .env --env-file .env.ssl \
+docker compose \
   -f egeria-quickstart.yaml \
   -f egeria-quickstart-local.yaml \
   -f egeria-quickstart-ssl.yaml \
   up -d
 ```
 
-`.env.ssl` holds the certificate folder that `egeria-quickstart-ssl.yaml` needs. That file publishes the Portal's HTTPS port, 8843. Without it, nothing answers there, and port 8885 redirects to an address that doesn't work.
+Docker Compose reads `.env` by itself; it holds the certificate folder that `egeria-quickstart-ssl.yaml` needs. `egeria-quickstart-ssl.yaml` publishes the Portal's HTTPS port, 8843. Without it, nothing answers there, and port 8885 redirects to an address that doesn't work.
 
 For the multi-host overlay (external Kafka listeners / FQDN):
 
 ```bash
-docker compose --env-file .env --env-file .env.ssl \
+docker compose \
   -f egeria-quickstart.yaml \
   -f egeria-quickstart-cluster.yaml \
   -f egeria-quickstart-ssl.yaml \
   build --pull
 
-docker compose --env-file .env --env-file .env.ssl \
+docker compose \
   -f egeria-quickstart.yaml \
   -f egeria-quickstart-cluster.yaml \
   -f egeria-quickstart-ssl.yaml \
