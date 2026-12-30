@@ -11,7 +11,7 @@ COPY --chown=airflow:0 requirements.txt .
 
 # Quoted: unquoted, the shell reads ">=" as a redirect and the minimum version is lost.
 RUN pip install --no-cache-dir \
-    "apache-airflow-providers-openlineage>=2.21.0" \
+    "apache-airflow-providers-openlineage>=2.21.2" \
     apache-airflow-providers-postgres \
     apache-airflow-providers-apache-kafka \
     "confluent-kafka>=2.16.2" \
