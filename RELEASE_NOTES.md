@@ -39,8 +39,9 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
 
 - **Solution boundaries and roles** have their own tabs on the Solution Architect page, with who holds each role
   ([#923](https://github.com/odpi/egeria-workspaces/pull/923), [#928](https://github.com/odpi/egeria-workspaces/pull/928)). New Dr.Egeria templates create boundaries ([#927](https://github.com/odpi/egeria-workspaces/pull/927)).
-- **Decisions** appear in Egeria Explorer, and **Configuration Values** and **Models and Runs** in The Catalog
-  ([#911](https://github.com/odpi/egeria-workspaces/pull/911)). On an Egeria 6.3 platform, these say that they need 6.4.
+- **Decisions** appear in Egeria Explorer, and **Configuration Values** and **Models and Runs** in The Catalog, in both
+  Quickstart and Freshstart ([#911](https://github.com/odpi/egeria-workspaces/pull/911)). An empty list names the Dr.Egeria
+  command that adds the first one. On an Egeria 6.3 platform, whatever needs 6.4 says so.
 - **The Resource Locator's Popular tile** is ranked by how much each resource is really used ([#935](https://github.com/odpi/egeria-workspaces/pull/935), [#944](https://github.com/odpi/egeria-workspaces/pull/944)).
 - **My Egeria** lets a project's leaders run their projects from it ([#1021](https://github.com/odpi/egeria-workspaces/pull/1021)).
 - **My Egeria has teams**: find, create, join and leave them, set who does what, and share a blog and comments.

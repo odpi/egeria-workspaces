@@ -53,6 +53,7 @@ The full set of element-category browsers — most support search, filtering, cr
 | **Duplicate Review** | Candidate duplicate elements paired via PeerDuplicateLink pending steward review, and already-consolidated elements with the sources they absorbed |
 | **Perspectives & Questions** | Governance perspectives (viewpoints held by actors) and the Questions they must address |
 | **Governance Definitions** | Governance drivers, policies, and controls, with relationships between definitions |
+| **Decisions** | Decisions and what they rest on: disposition, importance and status, review and expiry dates (marked when overdue), the elements assessed, and what the decision led to. Needs Egeria 6.4; in both Quickstart and Freshstart |
 | **Projects** | Projects and their hierarchies, distinguished by classification (Campaign, StudyProject, PersonalProject, Task, etc.) |
 | **Informal Tags** | Informal tags applied across the metadata ecosystem — public/private filter, jump to any tagged element |
 | **Context Events** | TimeKeeper-managed events — planned/actual dates, durations, effects, dependent/related event relationships |
