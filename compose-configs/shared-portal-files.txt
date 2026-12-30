@@ -38,3 +38,4 @@ tests/test_e64_related.py
 tests/test_analytics_models.py
 tests/test_analytics_models_js.py
 tests/test_catalog_config_models_js.py
+tests/test_supply_chain_owner.py

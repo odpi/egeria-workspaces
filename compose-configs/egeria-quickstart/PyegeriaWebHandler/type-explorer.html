@@ -10040,7 +10040,8 @@ function ISCDetail({ data, detail, onNavigateToElement }) {
     React.createElement("div", { style: { marginBottom: 20 } },
       React.createElement(GenericPropertiesTable, { item: src, priority: ['scope', 'versionIdentifier', 'lifecycleStatus', 'status'] })
     ),
-    structural.owner && structural.owner.guid && React.createElement(RelationshipSection, { title: "Owner", items: [structural.owner], onNavigateToElement: onNavigateToElement }),
+    // An owner stored by name has no guid (isc_handler.py): the plain row shows it as text, with no link.
+    structural.owner && (structural.owner.guid || structural.owner.displayName) && React.createElement(RelationshipSection, { title: "Owner", items: [structural.owner], onNavigateToElement: onNavigateToElement, Row: structural.owner.guid ? null : RelatedElementRowBase }),
     React.createElement(RelationshipSection, { title: "Segments", items: structural.segments, onNavigateToElement: onNavigateToElement }),
     React.createElement(RelationshipSection, { title: "Implementations", items: structural.implementations, onNavigateToElement: onNavigateToElement }),
     // All other relationships (CollectionMembership, SupplyTo, …) with cross-links.
