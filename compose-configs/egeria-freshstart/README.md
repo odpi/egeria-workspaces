@@ -214,8 +214,11 @@ EGERIA_ORG_NAME=My Organisation   # shown in portal header and login page
 `platform.organization.name` is set in the platform's `application.properties`, that is the name used instead.
 
 If you change the name later, or your items were made when names started `Coco Pharmaceuticals::`, existing items keep
-their names. To update one with a Dr.Egeria command, give its **Qualified Name** or **GUID**. With only a Display Name,
-Dr.Egeria looks for the new name, doesn't find it, and creates a second item.
+their names. To update one with a Dr.Egeria command, give its **Qualified Name**:
+
+- With the Qualified Name, the item is updated and keeps its name.
+- With the GUID but no Qualified Name, the item is updated and its qualified name changes to start with the new name.
+- With only a Display Name, Dr.Egeria looks for the new name, doesn't find it, and creates a second item.
 
 ### How it works
 

@@ -80,6 +80,10 @@ spec:
             - {name: EGERIA_ADMIN_CALLER_ID, value: bootstrap}
             - {name: EGERIA_USER_SECRETS_PATH, value: /secrets/user-directory.omsecrets}
             - {name: APPLICATION_PROPERTIES_PATH, value: /platform/application.properties}
+            # The site's name, and what new items' qualified names start with. Unset, pyegeria uses its sample company.
+            {{- range list "EGERIA_ORG_NAME" "EGERIA_ORGANIZATION_NAME" "EGERIA_LOCAL_QUALIFIER" }}
+            - {name: {{ . }}, value: {{ $v.organizationName | default "My Organisation" | quote }}}
+            {{- end }}
             {{- end }}
             {{- with $v.extraEnv }}
             {{- toYaml . | nindent 12 }}

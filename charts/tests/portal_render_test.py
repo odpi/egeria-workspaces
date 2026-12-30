@@ -204,6 +204,18 @@ def main():
         np = kind(ds, "NetworkPolicy", "r1-portal")[0]
         sources = [f["podSelector"]["matchLabels"].get("app.kubernetes.io/name") for r in np["spec"]["ingress"] for f in r["from"]]
         check(tag + ": the Portal's NetworkPolicy admits only portal-web and the canary", sorted(sources) == ["portal-canary", "portal-web"])
+    # new items are named after the site, not after pyegeria's sample company
+    names = ("EGERIA_ORG_NAME", "EGERIA_ORGANIZATION_NAME", "EGERIA_LOCAL_QUALIFIER")
+    fresh = DEMO + BASE + ["--set", "environment=freshstart"]
+    compose = open(os.path.join(os.path.dirname(ROOT), "compose-configs/egeria-freshstart/egeria-freshstart.yaml")).read()
+    default = compose.split("${EGERIA_ORG_NAME:-", 1)[1].split("}", 1)[0]
+    for given, used in (([], default), (["--set", "organizationName=Dan's Site"], "Dan's Site")):
+        e = env_of(kind(renders(fresh + given), "Deployment", "r1-portal")[0], "portal")
+        check("freshstart: the site's name is %s for the Portal and for new items" % used, [e.get(n, {}).get("value") for n in names] == [used] * 3)
+    e = env_of(kind(renders(DEMO + BASE + ["--set", "organizationName=X"]), "Deployment", "r1-portal")[0], "portal")
+    check("quickstart: the names are left to the image", not [n for n in names if n in e])
+    for name in names:
+        refuses("freshstart: extraEnv may not set " + name, fresh + ["--set", "extraEnv[0].name=" + name, "--set", "extraEnv[0].value=x"], ["extraEnv", name])
     # extraEnv cannot override what the chart owns
     for name in ("EGERIA_ROOT_PATH", "DEMO_MODE", "SERVER_MANAGED_AUTH", "JWT_SECRET", "EGERIA_USER_PASSWORD", "DEMO_DB_PATH", "DEMO_DB_HOST", "DEMO_DB_URL"):
         refuses("extraEnv may not set " + name, DEMO + BASE + ["--set", "extraEnv[0].name=" + name, "--set", "extraEnv[0].value=x"], ["extraEnv", name])
