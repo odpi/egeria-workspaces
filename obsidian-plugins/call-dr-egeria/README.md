@@ -3,7 +3,7 @@
 **Call Dr. Egeria** is the Obsidian plugin for interacting with Dr. Egeria via the **Model Context Protocol (MCP)** over SSE. It sends the active note to the backend for processing, validation, or display, and writes the result directly back into your vault.
 
 For full setup and configuration details see the primary guide:
-👉 **[Configuring and Using the Call Dr. Egeria Obsidian Plugin](../../Configuring%20and%20Using%20the%20Call%20Dr.%20Egeria%20Obsidian%20Plugin.md)**
+👉 **[Configuring and Using the Call Dr. Egeria Obsidian Plugin](../../docs/Configuring%20and%20Using%20the%20Call%20Dr.%20Egeria%20Obsidian%20Plugin.md)**
 
 ## Key Features
 
@@ -34,8 +34,8 @@ npm run build
 | Command | Target | MCP URL default |
 |---|---|---|
 | `npm run deploy:coco` | `coco-workbooks` vault (container use) | `http://pyegeria-web:8000/sse` |
-| `npm run deploy:coco:local` | `coco-workbooks` vault (local/native use) | `http://localhost:8000/sse` |
-| `npm run deploy:work` | `work/Work-Obsidian` vault | `http://localhost:8000/sse` |
+| `npm run deploy:coco:local` | `coco-workbooks` vault (local/native use) | none written: the plugin's own, `http://localhost:8800/sse` |
+| `npm run deploy:work` | `work/Work-Obsidian` vault | none written: the plugin's own, `http://localhost:8800/sse` |
 
 `deploy:coco` writes `data.json` defaults only on a **fresh install** — existing user config is never overwritten.
 
@@ -45,9 +45,12 @@ After deploying, reload the plugin in Obsidian: **Settings → Community Plugins
 
 | Where Obsidian is running | MCP Server URL |
 |---|---|
-| Native, same machine as Docker | `http://localhost:8000/sse` |
-| Native, different machine on LAN | `http://<host-ip>:8000/sse` |
+| Native, same machine as Quickstart | `http://localhost:8800/sse` |
+| Native, same machine as Freshstart | `http://localhost:7800/sse` |
+| Native, another machine | `http://localhost:8800/sse`, through an SSH tunnel: `ssh -L 8800:localhost:8800 <host>` (Quickstart's port 8800 answers only on the server itself) |
 | Containerized (KasmVNC / quickstart) | `http://pyegeria-web:8000/sse` |
+
+The plugin starts with Quickstart's address, `http://localhost:8800/sse`. For Freshstart, change it to `http://localhost:7800/sse`. If you set up an older version of the plugin, check the address: it used port 8000.
 
 ## Configuration
 

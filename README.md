@@ -96,7 +96,7 @@ NO_CACHE=1 ./quick-start-local
 
 # pyegeria-web + jupyter install the latest pyegeria from PyPI on every run
 # (a cached no-op when it hasn't changed). To hold a specific release instead:
-./quick-start-local --pyegeria-version 6.3.19   # pin; persists across re-runs
+./quick-start-local --pyegeria-version 6.3.20   # pin; persists across re-runs
 ./quick-start-local --pyegeria-version latest   # clear the pin
 ./quick-start-local --no-refresh-pyegeria       # skip the check (e.g. offline)
 ```
@@ -390,13 +390,14 @@ Ports follow a consistent scheme so both environments can run simultaneously wit
 | Jupyter (notebook / debug) | **`8888`** / `8889` | **`7888`** / `7889` | `7888` / `5678` | password `egeria` |
 | pyegeria-web (FastAPI/MCP) | **`8800`** | **`7800`** | `8000` | |
 | my-egeria (`my-profile` TUI) | **`8820`** | *`7820`* (reserved) | `8020` | via Apache `/my-egeria/` |
-| ProjectExplorer | *`8830`* (planned) | *`7830`* (reserved) | tbd | see BACKLOG `PORT-7` |
+| Trellis: Resource Explorer / Egeria Advisor | `8810` / `8880` | — | same | optional runtime, one instance |
 | DataHub (UI / API) | **`8870`** / `8871` | *`7870` / `7871`* (unused) | `9002` / `8080` | optional runtime, one instance, `127.0.0.1` only |
 | Obsidian (web / https) | **`8860`** / `8861` | — | `3000` / `3001` | optional |
 | NATS (client / monitoring) | `4222` / `8222` | `4222` / `8222` | same | optional runtime, one instance, `127.0.0.1` only |
 | Shared Kafka | `9192`–`9194` | `9192`–`9194` | same | **fixed — shared-infra** |
 | Shared PostgreSQL | `5442` | `5442` | same | **fixed — shared-infra** |
 | Shared OpenLineage proxy | `6000` / `6001` | `6000` / `6001` | same | shared-infra |
+| Shared Kroki (diagrams) | `6002` | `6002` | `8000` | shared-infra |
 
 > Quickstart Jupyter uses `8888`, which is Jupyter's own default — it will collide only if you run another Jupyter server on the host. See `BACKLOG.md` → *Ports & Networking* for the full rationale.
 

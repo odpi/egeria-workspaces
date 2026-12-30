@@ -14,7 +14,7 @@ The `unity-coco` service in `uc-ui-compose.yaml` is configured to automatically 
 To start up the Unity Catalogs from this directory try:
 
 ```shell
-/usr/local/bin/docker compose -f uc-ui-compose.yaml -p unitycatalog-egeria up -d
+docker compose -f uc-ui-compose.yaml -p unitycatalog-egeria up -d
 ```
 
 License: CC BY 4.0, Copyright Contributors to the ODPi Egeria project.

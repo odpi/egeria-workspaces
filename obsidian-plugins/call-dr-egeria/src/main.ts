@@ -19,7 +19,7 @@ interface CallDrEgeriaSettings {
 const MCP_TOKEN_MISSING = "MCP Access Token is not set: copy MCP_ACCESS_TOKEN from your stack's .env (compose-configs/egeria-quickstart/.env or egeria-freshstart/.env) into this plugin's settings.";
 
 const DEFAULT_SETTINGS: CallDrEgeriaSettings = {
-    mcpUrl: "http://localhost:8000/sse",
+    mcpUrl: "http://localhost:8800/sse",
     // No default (PO-82): each stack generates its own MCP_ACCESS_TOKEN into its .env; copy it from there.
     // In demo mode the portal writes it into data.json when you take the Obsidian lock.
     mcpToken: "",
@@ -281,10 +281,10 @@ class CallDrEgeriaSettingTab extends PluginSettingTab {
         new Setting(containerEl)
             .setName("MCP Server URL")
             .setDesc("SSE endpoint of your Dr. Egeria MCP server. " +
-                "Local Obsidian (same machine as Docker): http://localhost:8000/sse — " +
+                "Local Obsidian (same machine as Docker): http://localhost:8800/sse for Quickstart, http://localhost:7800/sse for Freshstart — " +
                 "Containerized Obsidian (KasmVNC / quickstart): http://pyegeria-web:8000/sse")
             .addText(text => text
-                .setPlaceholder("http://localhost:8000/sse")
+                .setPlaceholder("http://localhost:8800/sse")
                 .setValue(this.plugin.settings.mcpUrl)
                 .onChange(async (value) => {
                     this.plugin.settings.mcpUrl = value;

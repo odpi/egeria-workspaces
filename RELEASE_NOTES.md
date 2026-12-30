@@ -8,7 +8,7 @@ This release helps you see how your data is laid out, and makes the Portal stead
 * **You can run it on Kubernetes or OpenShift**, with Helm charts.
 * **Updates reach you.** The start scripts now rebuild what changed on every run, so a new checkout is what you get.
 
-This release goes with **Egeria 6.4** and needs **pyegeria 6.3.19 or later**. For the changes to the Egeria platform
+This release goes with **Egeria 6.4** and needs **pyegeria 6.3.20 or later**. For the changes to the Egeria platform
 itself, see the [Egeria release notes](https://egeria-project.org/release-notes/latest/). Please read the
 [upgrade notes](#upgrade-notes) before you upgrade.
 
@@ -43,6 +43,7 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
   ([#911](https://github.com/odpi/egeria-workspaces/pull/911)). On an Egeria 6.3 platform, these say that they need 6.4.
 - **The Resource Locator's Popular tile** is ranked by how much each resource is really used ([#935](https://github.com/odpi/egeria-workspaces/pull/935), [#944](https://github.com/odpi/egeria-workspaces/pull/944)).
 - **My Egeria** lets a project's leaders run their projects from it ([#1021](https://github.com/odpi/egeria-workspaces/pull/1021)).
+- **My Egeria has teams**: find, create, join and leave them, set who does what, and share a blog and comments.
 
 ## The Portal is steadier and safer
 
@@ -108,6 +109,8 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
   password is a strong one before you start.
 - **MCP clients need the new token.** The token that used to be published is refused. Each stack makes its own on the
   first start; read `MCP_ACCESS_TOKEN` from the stack's `.env` ([#914](https://github.com/odpi/egeria-workspaces/pull/914)).
+- **Airflow**: if you already run it, back up its database before you upgrade. Airflow 3.4.1 updates the database at its
+  first start.
 - **Superset**: if you already run it, replacing its old secret key means entering its stored database passwords again.
   See the [Superset README](compose-configs/optional-associated-runtimes/superset-compose/README.md).
 - **Resource Explorer's roles come from Egeria**, from the groups `ResourceExplorerAdmins` and
@@ -117,6 +120,10 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
 - **The Curation Coverage tile looks for Resource Explorer on port 8810.** If yours runs somewhere else, set
   `RESOURCE_EXPLORER_API_URL` in `compose-configs/egeria-quickstart/.env`.
 - **If you run `dr_egeria` in your own scripts**, it now ends with an error code when a command fails.
+- **Sixteen more of Dr.Egeria's link commands need both ends**, such as Link Team Membership, Attach Tag and Add Member to
+  Collection. If one is missing, the command says which, and sends nothing.
+- **Governance Measurements in Dr.Egeria has new attributes**, the ones Egeria 6.4 accepts: counts, values, flags, dates, and the
+  start and end of the data collection. In older documents, Governance Measurements is read as the values.
 - **If you build the Call Dr. Egeria plugin**, run `npm ci` first; its dependencies are no longer in the repository
   ([#969](https://github.com/odpi/egeria-workspaces/pull/969)).
 - **Developers use uv, not Poetry**: run `uv sync` in the repository root ([#1009](https://github.com/odpi/egeria-workspaces/pull/1009)).

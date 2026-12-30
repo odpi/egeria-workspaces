@@ -53,7 +53,7 @@ The report spec **Resource Explorer - Curation Coverage** can be placed on a she
 - The Portal does not compute these numbers. It asks Resource Explorer, which runs the Analytic Library's `curation_coverage` routine, and shows RE's answer unchanged.
 - RE runs it **as you**. The sheet sends the persona you picked in this browser; the Portal signs you in to RE with it and keeps RE's session on the server. **Without a persona the tile says "choose a persona to see this"** and doesn't call RE at all.
 - When RE is not running, refuses the sign-in, or answers with an error, the tile says **not established** and gives the reason. It never shows zeros it did not measure.
-- The Portal finds RE at `RESOURCE_EXPLORER_API_URL`, default `http://host.docker.internal:8813`.
+- The Portal finds RE at `RESOURCE_EXPLORER_API_URL`, default `http://host.docker.internal:8810`.
 
 ---
 

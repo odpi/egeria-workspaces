@@ -1,26 +1,27 @@
 # Tools Overview
 
-The Egeria Workspaces portal includes several integrated tools for exploring, managing, and analysing your metadata environment. All tools are available in both the Quickstart and Freshstart environments.
+The Egeria Workspaces portal includes several integrated tools for exploring, managing, and analysing your metadata environment. Some are in both the Quickstart and Freshstart environments, and some are in Quickstart only: the table says which.
 
 ---
 
 ## Available tools
 
-| Tool | URL | Purpose |
-|---|---|---|
-| [Egeria Overview](egeria-overview.md) | `/egeria-overview` | Executive summary dashboard — scale, governance coverage, quality, AI-readiness, and trends, each tied to a business-value lens with drill-through |
-| [Tech Catalog](tech-catalog.md) | `/tech-catalog` | Search and browse technical assets — infrastructure, data stores, APIs, processes, and technology types — with schemas, context diagrams, and lineage |
-| [Egeria Explorer](egeria-explorer.md) | `/egeria-explorer` | Browse the type system, glossary terms, governance structures, digital products, information supply chains, external identifiers, and more — one tab per element category |
-| [Lineage Explorer](lineage-explorer.md) | `/lineage` | Trace data flow end-to-end; local and full lineage graphs, field-level mappings, time-travel queries, and information supply chain filtering |
-| [Egeria Audit](egeria-audit.md) | `/egeria-audit` | Review exceptions, certifications, and licenses in use across the metadata landscape, plus who has access to Egeria |
-| [Local Dashboards](local-dashboards.md) | `/local-dashboards` | User-authored reporting portal — compose custom dashboards from Egeria metadata and analytic trends using Dr.Egeria commands |
-| [Egeria Operations](egeria-operations.md) | `/egeria-operations` | Monitor and operate the Egeria runtime — servers, integration connectors, governance engines, and engine actions |
-| [Resource Explorer](resource-explorer.md) | `/resource-explorer` | Scout, assess, discover, and enrich resources *(preview — not yet enabled)* |
-| [My Egeria](my-egeria.md) | `/my-egeria/` | Textual (terminal-style) view of your own Egeria profile, roles, teams, and actions |
-| [Dr. Egeria](dr-egeria/overview.md) | `/dr-egeria` | Write Egeria commands as Markdown and send them from the portal or Obsidian to read and update metadata |
-| [Egeria Advisor](egeria-advisor.md) | `/advisor` | AI-powered guidance for navigating and querying your Egeria metadata environment |
-| [Jupyter Lab](jupyter.md) | port 7888 / 8888 | Interactive Python notebooks for data exploration and hands-on Egeria API work |
-| [Obsidian Vault](obsidian.md) | port 7860 / 8860 | Containerised Obsidian for vault-based note-taking and Dr. Egeria command authoring |
+| Tool | URL | Environment | Purpose |
+|---|---|---|---|
+| [Egeria Overview](egeria-overview.md) | `/egeria-overview` | Both | Executive summary dashboard — scale, governance coverage, quality, AI-readiness, and trends, each tied to a business-value lens with drill-through |
+| [Tech Catalog](tech-catalog.md) | `/tech-catalog` | Both | Search and browse technical assets — infrastructure, data stores, APIs, processes, and technology types — with schemas, context diagrams, and lineage |
+| [Egeria Explorer](egeria-explorer.md) | `/egeria-explorer` | Both | Browse the type system, glossary terms, governance structures, digital products, information supply chains, external identifiers, and more — one tab per element category |
+| [Lineage Explorer](lineage-explorer.md) | `/lineage` | Both | Trace data flow end-to-end; local and full lineage graphs, field-level mappings, time-travel queries, and information supply chain filtering |
+| [Egeria Audit](egeria-audit.md) | `/egeria-audit` | Both | Review exceptions, certifications, and licenses in use across the metadata landscape, plus who has access to Egeria |
+| [Local Dashboards](local-dashboards.md) | `/local-dashboards` | Quickstart | User-authored reporting portal — compose custom dashboards from Egeria metadata and analytic trends using Dr.Egeria commands |
+| [Egeria Operations](egeria-operations.md) | `/egeria-operations` | Both | Monitor and operate the Egeria runtime — servers, integration connectors, governance engines, and engine actions |
+| [Resource Locator](resource-locator.md) | `/resource-locator` | Both | Shop for resources: search, browse, read about one, keep working sets, and leave notes |
+| [Resource Explorer](resource-explorer.md) | from its tile | Quickstart | Scout, survey, publish and curate repositories, databases, file systems and open data. A separate service *(alpha)* |
+| [My Egeria](my-egeria.md) | `/my-egeria/` | Quickstart | Textual (terminal-style) view of your own Egeria profile, roles, teams, and actions |
+| [Dr. Egeria](dr-egeria/overview.md) | from Obsidian or an MCP client | Both | Write Egeria commands as Markdown and send them from the portal or Obsidian to read and update metadata |
+| [Egeria Advisor](egeria-advisor.md) | from its tile | Both | AI-powered guidance for navigating and querying your Egeria metadata environment. A separate service *(alpha)* |
+| [Jupyter Lab](jupyter.md) | port 8888 (Quickstart), 7888 (Freshstart) | Both | Interactive Python notebooks for data exploration and hands-on Egeria API work |
+| [Obsidian Vault](obsidian.md) | port 8860 | Quickstart | Containerised Obsidian for vault-based note-taking and Dr. Egeria command authoring. In Freshstart the tile opens your own Obsidian, or the vault on GitHub |
 
 ---
 

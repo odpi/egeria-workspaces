@@ -6,15 +6,18 @@ The Quickstart stack is a fully-configured Egeria environment pre-loaded with Co
 
 ## What's included
 
-| Service | Port | Purpose |
+| Service | Port on your machine | Purpose |
 |---|---|---|
+| Apache web server | 8843 (HTTPS); 8885 redirects to it | Portal, documentation, static content |
 | Egeria platform | 9443 | Metadata store and API server |
-| pyegeria-web | 8000 | FastAPI backend — Dr. Egeria MCP, portal API |
-| Apache web server | 8085 | Portal, documentation, static content |
-| Jupyter Lab | 7888 | Interactive Python notebooks |
-| Obsidian (container) | 3000 | Browser-based Obsidian via KasmVNC |
+| pyegeria-web | 8800 | FastAPI backend — Dr. Egeria MCP, portal API |
+| Jupyter Lab | 8888 | Interactive Python notebooks |
+| Obsidian (container) | 8860 (HTTP), 8861 (HTTPS) | Obsidian in the browser |
+| My Egeria | 8820 | Also in the Portal at `/my-egeria/` |
 | Shared PostgreSQL | 5442 | Metadata + demo auth database |
 | Kafka | 9194 | Event bus for Egeria integration daemons |
+
+These are the ports in local mode. In [demo mode](demo/overview.md) the Portal is on port 443, and Jupyter and Obsidian open only through the Portal.
 
 ---
 
@@ -33,9 +36,10 @@ The Quickstart stack is a fully-configured Egeria environment pre-loaded with Co
 ## Starting the stack
 
 ```bash
-cd compose-configs/egeria-quickstart
-docker compose -f egeria-quickstart.yaml up -d
+./quick-start-local
 ```
+
+Run it from the repository root, then open the Portal at `https://localhost:8843`. Plain `docker compose -f egeria-quickstart.yaml up` leaves out HTTPS, so nothing answers on 8843.
 
 Egeria takes approximately 2–3 minutes to fully initialise after startup. The platform healthcheck will turn green once it is ready.
 

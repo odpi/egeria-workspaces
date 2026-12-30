@@ -6,7 +6,7 @@ This stack brings up a complete local Delta Lake environment:
 - Spark 3.5.x (master + worker) pre-configured for Delta and S3A
 
 It is designed so you can access it from:
-- The egeria-quickstart Jupyter (running on host port 7888), or
+- The egeria-quickstart Jupyter (running on host port 8888), or
 - Local Python (PyCharm) on your Mac
 
 ## Prerequisites
@@ -44,7 +44,7 @@ docker compose up -d
 
 A default bucket `${S3_BUCKET}` (default `datalake`) is created automatically.
 
-## Using from egeria-quickstart Jupyter (port 7888)
+## Using from egeria-quickstart Jupyter (port 8888)
 Create a Python notebook and run either a local Spark session or connect to the standalone master. Both work.
 
 ### Option A — Local Spark session inside the Jupyter container

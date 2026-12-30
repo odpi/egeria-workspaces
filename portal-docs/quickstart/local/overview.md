@@ -8,7 +8,17 @@ Local mode runs the full Quickstart stack on your own machine for personal explo
 
 - Docker Desktop (Mac/Windows) or Docker Engine + Compose (Linux), or Podman with podman-compose
 - 8 GB RAM allocated to the container engine (16 GB recommended)
-- Ports 8085, 8000, 9443, 7888, 3000, 9194, 5442 available
+- These ports free on your machine:
+
+  | For | Ports |
+  |---|---|
+  | Portal | 8843, 8885, 8800 |
+  | Egeria | 9443, 5005 |
+  | Jupyter | 8888, 8889 |
+  | My Egeria | 8820 |
+  | Obsidian | 8860, 8861 |
+  | Shared services: PostgreSQL, Kafka, proxy, Kroki | 5442, 9192–9194, 6000–6002 |
+  | Unity Catalog, which starts by default | 8087, 8187, 3010, 3020 |
 
 ---
 
@@ -84,7 +94,7 @@ To use a different password, change it **together with the user directory**: the
 | Feature | Local | Demo |
 |---|---|---|
 | User registration / login | No — open access | Yes — email + password |
-| HTTPS / TLS | No | Yes (via `--demo` with your certs) |
+| HTTPS / TLS | Yes — port 8843, self-signed certificate by default | Yes — port 443, with your certificate |
 | Persona selection | Stored in browser (localStorage) | Stored per account |
 | Admin panel | Not needed | `/admin` |
 | Email notifications | Not needed | Requires Resend API key |
@@ -116,7 +126,7 @@ This stops the running stack, removes locally-built images, runs `git pull`, the
 ./quick-start-local --demo             # Enable demo mode (auth, HTTPS, SSL certs)
 ./quick-start-local --refresh-platform # Force pull of latest Egeria base image
 ./quick-start-local --no-build         # Start the images already here (default: a cached build of each, every run)
-./quick-start-local --pyegeria-version 6.3.19  # Pin pyegeria (default: latest from PyPI every run); `latest` clears
+./quick-start-local --pyegeria-version 6.3.20  # Pin pyegeria (default: latest from PyPI every run); `latest` clears
 ./quick-start-local --no-refresh-pyegeria      # Keep the pyegeria already in the images (e.g. offline)
 ./quick-start-local --help
 ```

@@ -8,9 +8,9 @@ Freshstart is a clean-slate Egeria environment for development and experimentati
 
 | Service | Port | Purpose |
 |---|---|---|
-| Egeria platform | 9443 | Metadata store and API server |
-| pyegeria-web | 8000 | FastAPI backend — Dr. Egeria MCP |
-| Apache web server | 8086 | Portal and documentation |
+| Apache web server | 7843 (HTTPS) | Portal and documentation. Port 7885 (HTTP) redirects here |
+| Egeria platform | 8443 | Metadata store and API server |
+| pyegeria-web | 7800 | FastAPI backend — Dr. Egeria MCP |
 | Jupyter Lab | 7888 | Interactive Python notebooks |
 | Shared PostgreSQL | 5442 | Metadata database |
 | Kafka | 9194 | Event bus |
@@ -31,12 +31,15 @@ Freshstart is a clean-slate Egeria environment for development and experimentati
 
 ## Starting the stack
 
+From the top of the repository:
+
 ```bash
-cd compose-configs/egeria-freshstart
-docker compose -f egeria-freshstart.yaml up -d
+./fresh-start-local
 ```
 
-Open the portal at **http://localhost:8086**.
+It needs one setting first: see [Getting started with Freshstart](getting-started.md).
+
+Open the portal at **https://localhost:7843**. The certificate is self-signed by default, so accept the browser warning once.
 
 ---
 

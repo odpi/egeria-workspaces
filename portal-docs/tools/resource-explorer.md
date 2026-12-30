@@ -1,8 +1,8 @@
 # Resource Explorer
 
-Resource Explorer scouts, surveys, publishes and curates software resources (GitHub repositories
-today) into Egeria, and answers questions about them. It runs as a separate service, like Egeria
-Advisor, and the Portal tile links to it.
+Resource Explorer scouts, surveys, publishes and curates resources into Egeria, and answers questions
+about them. It covers four kinds: **Git repositories, databases, file systems and open data**. It runs as
+a separate service, like Egeria Advisor, and the Quickstart Portal's tile links to it.
 
 > **Status: Alpha.** Resource Explorer is an active work in progress — features are still being
 > added and some will change. We are keen for feedback: what is useful, what is missing, and what
@@ -18,8 +18,8 @@ The tile links to the URL configured in the QuickStart `.env`:
 EGERIA_RESOURCE_EXPLORER_URL=http://localhost:8810/
 ```
 
-Use the box's hostname instead of `localhost` when the browser runs elsewhere on the LAN. Note that
-`./quick-start-local` regenerates `.env` and does not yet carry this key over; re-add it after a run.
+Use the box's hostname instead of `localhost` when the browser runs elsewhere on the LAN.
+`./quick-start-local` regenerates `.env` and keeps this value.
 
 A login is required (any QuickStart demo user). With `EGERIA_ADVISOR_SSO_SECRET` set on the
 QuickStart side and the same value as `TRELLIS_PORTAL_SECRET` on the Resource Explorer side, the
@@ -29,7 +29,7 @@ tile signs the Portal's user straight in.
 
 ## What a signed-in user does
 
-- **Add** a repository, **survey** it, and **publish** the survey into Egeria. The published asset
+- **Add** a resource, **survey** it, and **publish** the survey into Egeria. The published asset
   and its survey report are owned by the user who published them (Egeria Ownership). Published
   assets go to Egeria with no RE-imposed zone: RE leaves zoning to Egeria's own defaults. Draft
   versus accepted is a content status on the element, not a zone. The exception is work in a

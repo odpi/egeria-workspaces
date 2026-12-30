@@ -1177,7 +1177,7 @@ requires-dist = [
     { name = "nest-asyncio" },
     { name = "pandas", specifier = ">=2.2.3,<3" },
     { name = "pydantic" },
-    { name = "pyegeria", specifier = ">=6.3.19" },
+    { name = "pyegeria", specifier = ">=6.3.20" },
     { name = "pyjwt", specifier = ">=2.15.1" },
     { name = "pyspark", specifier = "==3.5.8" },
     { name = "python-multipart" },
@@ -3637,7 +3637,7 @@ sdist = { url = "https://files.pythonhosted.org/packages/a8/82/c339bf9513689755c
 
 [[package]]
 name = "pyegeria"
-version = "6.3.19"
+version = "6.3.20"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "altair" },
@@ -3676,9 +3676,9 @@ dependencies = [
     { name = "validators" },
     { name = "wcwidth" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/eb/b2/a517bc4a34ba77745908b3aabf9008a778100aa27abe941100cd0968eba2/pyegeria-6.3.19.tar.gz", hash = "sha256:6039d60584d477b28b162456e992cb8b1c98596763daefe097abb010844121d8", size = 4008084, upload-time = "2026-12-25T03:05:59.735Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/09/0a/5a102f5c638706f2eea3fa8c98f66520a2c514b9cc099282bd03661ad5ea/pyegeria-6.3.20.tar.gz", hash = "sha256:ee97267b274c7681cccaecf2b6d30c57d4fbb9f949541bf1af6f1b5067fb27a3", size = 4069299, upload-time = "2026-12-30T15:04:35.462Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/13/81/d0abb1ca81a21b05c30c5b93f3d3d0cb15c48de50ea453efd73d052fb3d1/pyegeria-6.3.19-py3-none-any.whl", hash = "sha256:9208b584e85ed8312a842a32c8920077136a4dcd84bf9751263a9bbf133d0093", size = 4140514, upload-time = "2026-12-25T03:05:57.427Z" },
+    { url = "https://files.pythonhosted.org/packages/53/05/ffdfc9ebb2ed589d5c939af23f8f1933b3d2d1e18b3b496dea61a2471a4c/pyegeria-6.3.20-py3-none-any.whl", hash = "sha256:50195cc4a657fe3bc351d986e8c4828396d005193d61aa87922273e591c004fb", size = 4178885, upload-time = "2026-12-30T15:04:33.165Z" },
 ]
 
 [[package]]

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-# Optimized for Airflow 3.3.2 | Toggleable OpenLineage (Marquez vs. Marquez+Egeria)
+# Optimized for Airflow 3.4.1 | Toggleable OpenLineage (Marquez vs. Marquez+Egeria)
 name: airflow-marquez
 
 x-airflow-common: &airflow-common
   build: .
-  image: airflow-egeria:3.3.1
+  image: airflow-egeria:3.4.1
   user: "${AIRFLOW_UID:-50000}:0"
   env_file:
     - .env

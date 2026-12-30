@@ -214,14 +214,16 @@ def _likes_info(client, guid: str, me: str) -> tuple[int, bool]:
     return len(elems), bool(me) and any(_created_by(e) == me for e in elems)
 
 
-def _ratings_info(client, guid: str, me: str) -> tuple[Optional[float], int, Optional[int]]:
-    """(avg_rating, count, my_rating_int). Raises when they can't be read."""
+def _ratings_info(client, guid: str, me: str) -> tuple[Optional[float], int, Optional[int], int]:
+    """(avg_rating, count, my_rating_int, not_recommended). Raises when they can't be read. The average is of the ratings
+    with stars; `not_recommended` counts the ones that say not recommended, which have none."""
     elems = _elements(client.get_attached_ratings(guid))
     if not elems:
-        return None, 0, None
-    stars = [s for e in elems if (s := _star_int(e)) is not None and s > 0]
+        return None, 0, None, 0
+    given = [_star_int(e) for e in elems]
+    stars = [s for s in given if s]
     my_rating = next((_star_int(e) for e in elems if me and _created_by(e) == me), None)
-    return (round(sum(stars) / len(stars), 1) if stars else None), len(elems), my_rating
+    return (round(sum(stars) / len(stars), 1) if stars else None), len(elems), my_rating, given.count(0)
 
 
 def _likes(client, guid: str, me: str) -> dict:
@@ -239,13 +241,15 @@ def _likes(client, guid: str, me: str) -> dict:
 def _ratings(client, guid: str, me: str) -> dict:
     """The ratings for the page, as _likes."""
     try:
-        avg, count, mine = _ratings_info(client, guid, me)
-        return {"avg_rating": avg, "ratings_count": count, "my_rating": mine, "ratings_error": ""}
+        avg, count, mine, not_recommended = _ratings_info(client, guid, me)
+        return {"avg_rating": avg, "ratings_count": count, "my_rating": mine, "not_recommended": not_recommended,
+                "ratings_error": ""}
     except Exception as exc:
         failed = _refuse("Couldn't read the ratings", exc)
         if failed.status_code == 401:
             raise failed
-        return {"avg_rating": None, "ratings_count": None, "my_rating": None, "ratings_error": failed.detail}
+        return {"avg_rating": None, "ratings_count": None, "my_rating": None, "not_recommended": None,
+                "ratings_error": failed.detail}
 
 
 # ── routes ─────────────────────────────────────────────────────────────────────
@@ -282,7 +286,7 @@ def set_rating(guid: str, req: RatingRequest, request: Request):
     client, caller = _open_to_change("Couldn't save your rating", request)
     # Egeria: one rating per user — remove then add to update
     try:
-        _, _, my_rating = _ratings_info(client, guid, caller.user)
+        _, _, my_rating, _ = _ratings_info(client, guid, caller.user)
         if my_rating is not None:
             client.remove_rating_from_element(guid)
     except Exception as exc:
