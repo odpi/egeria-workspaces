@@ -307,6 +307,14 @@ def get_current_user(request: Request, db=None) -> Optional[CurrentUser]:
         return None
 
 
+def sign_in_ended(user: CurrentUser) -> bool:
+    """Whether the Egeria token this session was given has ended (or is missing). The Portal cannot renew it, and
+    never acts for the person with another account, so they have to sign in again. A session may outlast its token:
+    an administrator's lasts longer."""
+    from egeria_auth import _token_expired
+    return not user.egeria_token or _token_expired(user.egeria_token)
+
+
 def require_user(request: Request) -> CurrentUser:
     user = get_current_user(request)
     if not user:
@@ -475,7 +483,7 @@ def logout(response: Response):
 @router.get("/api/auth/me")
 def get_me(request: Request):
     user = get_current_user(request)
-    if not user:
+    if not user or sign_in_ended(user):
         return JSONResponse({"authenticated": False, "demo_mode": DEMO_MODE, "server_managed_auth": SERVER_MANAGED_AUTH})
     return {
         "authenticated": True,

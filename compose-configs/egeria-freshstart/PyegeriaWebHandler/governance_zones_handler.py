@@ -18,8 +18,8 @@ helper convention).
 
 Endpoints:
   GET    /api/insights/zones                              → GovernanceZone definitions + usage counts (picker data)
-  POST   /api/zone-membership/{zone_identifier}/members    → add elements to a zone (bulk)
-  DELETE /api/zone-membership/{zone_identifier}/members    → remove elements from a zone (bulk)
+  POST   /api/zone-membership/{zone_identifier}/members    → add elements to a zone (bulk, admin-gated)
+  DELETE /api/zone-membership/{zone_identifier}/members    → remove elements from a zone (bulk, admin-gated)
 
 Structurally different from collections_handler.py's bulk membership endpoints,
 despite the similar shape: Collection membership is a real relationship
@@ -47,7 +47,7 @@ from egeria_auth import service_password  # PO-45: no built-in service password
 import os
 from typing import Optional
 
-from fastapi import APIRouter, Body, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from loguru import logger
 from pydantic import BaseModel
@@ -59,6 +59,14 @@ from egeria_error_mapping import describe_bulk_item_error
 router = APIRouter(tags=["governance-zones"])
 
 _DEFAULT_CAP = 500  # same ceiling used elsewhere in this codebase
+
+
+def _administrator(request: Request) -> None:
+    """403 unless the caller is a Portal administrator: a zone's members decide who may see those elements. The
+    check is the one the Operations and Audit pages use (a Portal with no sign-in of its own has no such role)."""
+    from demo_feedback_handler import _is_admin
+    if not _is_admin(request):
+        raise HTTPException(status_code=403, detail="Changing a zone's members requires an administrator.")
 
 
 def _classification_explorer(url=None, server=None, user_id=None, user_pwd=None):
@@ -200,7 +208,8 @@ class BulkZoneMembershipBody(PlatformBody):
     user_pwd: Optional[str] = None
 
 
-@router.post("/api/zone-membership/{zone_identifier}/members", summary="Add elements to a governance zone (bulk)")
+@router.post("/api/zone-membership/{zone_identifier}/members", summary="Add elements to a governance zone (bulk, admin only)",
+             dependencies=[Depends(_administrator)])
 def add_zone_members(zone_identifier: str, body: BulkZoneMembershipBody = Body(...)):
     try:
         ce = _classification_explorer(body.url, body.server, body.user_id, body.user_pwd)
@@ -229,7 +238,8 @@ def add_zone_members(zone_identifier: str, body: BulkZoneMembershipBody = Body(.
     return JSONResponse({"added": added, "failed": failed})
 
 
-@router.delete("/api/zone-membership/{zone_identifier}/members", summary="Remove elements from a governance zone (bulk)")
+@router.delete("/api/zone-membership/{zone_identifier}/members", summary="Remove elements from a governance zone (bulk, admin only)",
+               dependencies=[Depends(_administrator)])
 def remove_zone_members(zone_identifier: str, body: BulkZoneMembershipBody = Body(...)):
     try:
         ce = _classification_explorer(body.url, body.server, body.user_id, body.user_pwd)

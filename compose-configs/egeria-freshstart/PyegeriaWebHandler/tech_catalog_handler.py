@@ -2601,12 +2601,7 @@ def _fetch_detail(mgr, guid: str, section: Optional[str], as_of_time: Optional[s
 
 
 def _connection_maker_from_asset_maker(mgr):
-    """Create a ConnectionMaker sharing credentials from an existing AssetMaker.
-
-    NOTE: ConnectionMaker.__init__ calls check_connection() immediately, so we
-    must call create_egeria_bearer_token() (not set the token directly) to avoid
-    a 401 on that handshake.
-    """
+    """Create a ConnectionMaker sharing credentials/token from an existing AssetMaker."""
     from pyegeria import ConnectionMaker
     cm = ConnectionMaker(
         server_name=mgr.server_name,
@@ -2614,8 +2609,8 @@ def _connection_maker_from_asset_maker(mgr):
         user_id=mgr.user_id,
         user_pwd=mgr.user_pwd,
     )
-    check_client_platform(cm)
-    cm.create_egeria_bearer_token()
+    auth = (getattr(mgr, "headers", None) or {}).get("Authorization", "")
+    _apply_token(cm, auth[len("Bearer "):] if auth.startswith("Bearer ") else None)
     return cm
 
 

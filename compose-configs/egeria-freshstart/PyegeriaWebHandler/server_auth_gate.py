@@ -21,9 +21,10 @@ false value, which is the ungated local posture).
 
 "Signed in" is the rule freshstart already uses for /portal, /admin, /profile and PO-68's no-password
 /api/egeria-token: demo_auth_handler.get_current_user, i.e. a demo_token JWT (cookie, or Authorization:
-Bearer) signed with JWT_SECRET and not expired. Fails closed when no usable signing key is set (PO-46b /
-RK-24b: then no session can be trusted). An X-Egeria-Token header alone is NOT a Portal session (as on
-quickstart): it is what apply_token reuses after sign-in, not proof of one.
+Bearer) signed with JWT_SECRET and not expired, whose Egeria token has not ended either (sign_in_ended): the
+person's own token is what every route acts with (egeria_auth.EgeriaTokenMiddleware). Fails closed when no
+usable signing key is set (PO-46b / RK-24b: then no session can be trusted). An X-Egeria-Token header alone is
+NOT a Portal session (as on quickstart): it is what apply_token reuses after sign-in, not proof of one.
 
 The two deliberate differences from the quickstart twin:
   1. No edge-header exemption. Quickstart lets requests without X-Egeria-Edge through, as in-network
@@ -63,7 +64,9 @@ PUBLIC_PREFIXES = (
 )
 # The MCP transport: MCPTokenMiddleware gates it with the MCP access token, and its callers (the Obsidian
 # Dr.Egeria plugin) are machine clients with no Portal session. Freshstart's Apache does not proxy it.
-_MCP_SUFFIXES = ("/sse", "/messages")
+# Matched whole: these are the addresses the MCP app serves (mcp_server.sse_app, mounted at /).
+_MCP_PATHS = {"/sse", "/sse/", "/messages"}
+_MCP_PREFIX = "/messages/"
 
 # Paths that answer 401 JSON when unauthenticated; anything else is a page and is redirected to /login.
 _API_PREFIXES = ("/api/", "/dr-egeria/", "/openapi.json", "/docs", "/redoc")
@@ -72,15 +75,23 @@ _API_PREFIXES = ("/api/", "/dr-egeria/", "/openapi.json", "/docs", "/redoc")
 def _is_public(path: str) -> bool:
     if path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES):
         return True
-    return path.endswith(_MCP_SUFFIXES) or "/sse/" in path or "/messages/" in path
+    return path in _MCP_PATHS or path.startswith(_MCP_PREFIX)
 
 
-def _signed_in(scope) -> bool:
-    from demo_auth_handler import get_current_user
+SIGN_IN_WORDS = "Authentication required"
+SIGN_IN_AGAIN_WORDS = "Your sign-in has expired. Sign in again."
+
+
+def _refusal(scope) -> Optional[str]:
+    """None when the caller is signed in; otherwise what to tell them."""
+    from demo_auth_handler import get_current_user, sign_in_ended
     try:
-        return get_current_user(Request(scope)) is not None
+        user = get_current_user(Request(scope))
     except HTTPException:       # PO-46b: no usable signing key, so no session can be trusted (fails closed)
-        return False
+        user = None
+    if user is None:
+        return SIGN_IN_WORDS
+    return SIGN_IN_AGAIN_WORDS if sign_in_ended(user) else None
 
 
 class ServerAuthGateMiddleware:
@@ -89,14 +100,18 @@ class ServerAuthGateMiddleware:
 
     async def __call__(self, scope, receive, send):
         if (scope["type"] != "http" or not demo_config.SERVER_MANAGED_AUTH
-                or scope["method"] == "OPTIONS" or _is_public(scope["path"]) or _signed_in(scope)):
+                or scope["method"] == "OPTIONS" or _is_public(scope["path"])):
+            await self.app(scope, receive, send)
+            return
+        words = _refusal(scope)
+        if words is None:
             await self.app(scope, receive, send)
             return
 
         path = scope["path"]
         response: Optional[object]
         if path.startswith(_API_PREFIXES):
-            response = JSONResponse(status_code=401, content={"detail": "Authentication required"})
+            response = JSONResponse(status_code=401, content={"detail": words})
         else:
             response = RedirectResponse(url="/login", status_code=302)
             # A stale or forged cookie is no session: clear it so the sign-in page starts clean.

@@ -10,6 +10,10 @@ reuses it (``set_bearer_token``); otherwise it falls back to obtaining a fresh
 token from the client's configured ``user_id``/``user_pwd`` (env var or, during
 the migration, query param) — so this is fully backward-compatible.
 
+On a Portal with server-managed sign-in (SERVER_MANAGED_AUTH), a request without that header carries the
+signed-in person's own token, taken from their verified Portal session (see ``_session_token``), so a route
+never has to know which of the two it was.
+
 A standard ASGI middleware (not ``BaseHTTPMiddleware``) is used so the contextvar
 set here propagates into the endpoint coroutine — mirroring MCPTokenMiddleware
 in pyegeria_handler.py.
@@ -436,14 +440,15 @@ def _query_with_base_address(query_string: bytes) -> bytes:
     return query_string if fixed == pairs else urlencode(fixed).encode("latin-1")
 
 
-def _query_platform_refusal(query_string: bytes, token: Optional[str],
-                            fetch_site: Optional[str]) -> Optional[PlatformRefused]:
+def _query_platform_refusal(query_string: bytes, token: Optional[str], fetch_site: Optional[str],
+                            token_sent: Optional[bool] = None) -> Optional[PlatformRefused]:
     """The platform gate for a request's `url` query param(s), or None when there are none / all pass.
 
     A query string never carries a password (no route takes user_pwd from it), so a query `url` must be
     allow-listed or be the platform the presented token was minted for. Also refuses (403) a cross-site
     request with a `url` param and no X-Egeria-Token: browsers send Sec-Fetch-Site on every request, so a
-    page on another site cannot drive the Portal with a simple GET."""
+    page on another site cannot drive the Portal with a simple GET. `token_sent` is False when `token` came
+    from the session cookie, which the browser adds by itself."""
     from urllib.parse import parse_qsl
     if not query_string:
         return None
@@ -451,7 +456,8 @@ def _query_platform_refusal(query_string: bytes, token: Optional[str],
     urls = [v for k, v in parse_qsl(query_string.decode("latin-1"), keep_blank_values=True) if k == "url"]
     if not urls:
         return None
-    if not token and fetch_site is not None and fetch_site not in _SAME_SITE_FETCH:
+    sent = bool(token) if token_sent is None else token_sent
+    if not sent and fetch_site is not None and fetch_site not in _SAME_SITE_FETCH:
         return PlatformRefused(403, "Cross-site requests may not choose a platform.")
     try:
         for u in urls:
@@ -539,11 +545,79 @@ async def _send_json(send, status: int, body: dict) -> None:
     await send({"type": "http.response.body", "body": payload})
 
 
+# ── Server-managed sign-in: the session's own Egeria token ─────────────────────────────────────────
+# With SERVER_MANAGED_AUTH the person signs in to the Portal with their Egeria account, and the verified
+# session (demo_auth_handler.get_current_user) holds the token Egeria gave them. That token is used for any
+# request that brings no X-Egeria-Token of its own. It is not renewed: when it ends, so does the sign-in
+# (server_auth_gate answers "sign in again").
+PAGE_HEADER = b"x-portal-page"
+RELOAD_WORDS = "This change was not sent by a page of this Portal. Reload the page and try again."
+_READING = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def _session_token(scope) -> tuple:
+    """(token, whether the browser's cookie carried the session) for this request, or (None, False) when there
+    is no usable session, the path needs none, or the Portal does not manage sign-in."""
+    import demo_config
+    if not getattr(demo_config, "SERVER_MANAGED_AUTH", False):
+        return None, False
+    from server_auth_gate import _is_public
+    if _is_public(scope["path"]):
+        return None, False
+    from demo_auth_handler import get_current_user, sign_in_ended
+    from starlette.requests import Request
+    request = Request(scope)
+    try:
+        user = get_current_user(request)
+    except HTTPException:       # no usable signing key, so no session can be trusted (fails closed)
+        return None, False
+    if user is None or sign_in_ended(user):
+        return None, False
+    if token_platform(user.egeria_token) is None:      # signed in at the Portal's own platform, so only good there
+        bind_token_platform(user.egeria_token, default_platform_url())
+    return user.egeria_token, bool(request.cookies.get("demo_token"))
+
+
+def _from_portal_page(headers: dict) -> bool:
+    """Whether a page of this Portal sent the request. A browser sets Sec-Fetch-Site and Origin itself, so another
+    page cannot choose them, and it cannot send X-Portal-Page with the cookie (CORS allows no credentials).
+    Sec-Fetch-Site decides when present; browsers leave it out over plain http to a host other than localhost.
+    Origin then has to be the address the request was sent to."""
+    site = headers.get(b"sec-fetch-site")
+    if site is not None:
+        return site.strip().lower() == b"same-origin"
+    if headers.get(PAGE_HEADER, b"").strip() == b"1":
+        return True
+    origin = headers.get(b"origin", b"").strip().lower().partition(b"://")[2]
+    return bool(origin) and origin == headers.get(b"host", b"").strip().lower()
+
+
+def _forget_refused_session(send, token: str):
+    """`send`, which also clears the session cookie when a route answers 401 and the platform itself no longer
+    accepts `token` (a restarted platform ends every token it issued). The next page load is then the sign-in page.
+    A 401 for any other reason leaves the session alone."""
+    async def wrapped(message):
+        if message["type"] == "http.response.start" and message["status"] == 401:
+            from demo_auth_handler import _platform_accepts_token
+            if not await _platform_accepts_token(token):
+                from starlette.responses import Response
+                gone = Response()
+                gone.delete_cookie("demo_token")
+                cleared = [(k, v) for k, v in gone.raw_headers if k == b"set-cookie"]
+                message = {**message, "headers": [*(message.get("headers") or ()), *cleared]}
+        await send(message)
+    return wrapped
+
+
 class EgeriaTokenMiddleware:
     """Stash the X-Egeria-Token request header into a contextvar for the
     duration of the request so token-capable handlers can pick it up. Refuses,
     before the route runs, a request whose `url` query param names a platform
-    the Portal may not send credentials to (see _query_platform_refusal)."""
+    the Portal may not send credentials to (see _query_platform_refusal).
+
+    Without that header, under server-managed sign-in, the signed-in person's own token takes its place, in the
+    contextvar and as the header (some handlers read the header). A change that rests on the session cookie must
+    come from a page of this Portal (403 otherwise)."""
 
     def __init__(self, app):
         self.app = app
@@ -562,7 +636,18 @@ class EgeriaTokenMiddleware:
                 for_lineage = value.decode("latin-1").strip().lower() == "true"
             elif name == b"sec-fetch-site":
                 fetch_site = value.decode("latin-1").strip().lower()
-        refusal = (_query_platform_refusal(scope.get("query_string") or b"", token, fetch_site)
+        sent = token is not None
+        if not sent:
+            token, by_cookie = _session_token(scope)
+            if by_cookie and scope["method"] not in _READING and not _from_portal_page(dict(scope["headers"])):
+                await _send_json(send, 403, {"detail": RELOAD_WORDS})
+                return
+            if token:
+                scope = {**scope, "headers": [*(h for h in scope["headers"] if h[0] != b"x-egeria-token"),
+                                              (b"x-egeria-token", token.encode("latin-1"))]}
+                if by_cookie:
+                    send = _forget_refused_session(send, token)
+        refusal = (_query_platform_refusal(scope.get("query_string") or b"", token, fetch_site, sent)
                    or _query_named_user_refusal(scope.get("query_string") or b"", token))
         if refusal is not None:
             await _send_json(send, refusal.status_code, {"detail": refusal.detail})
