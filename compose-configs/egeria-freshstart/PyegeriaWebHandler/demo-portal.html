@@ -334,7 +334,7 @@ Promise.all([
     if (serverManaged && !me.authenticated) { window.location.href = '/login'; return; }
     if (!serverManaged) document.getElementById('logout-btn').style.display = 'none';
     document.title = orgName;
-    renderAppGrid(me.demo_mode, advisorRunning, platformCfg.advisor_url || '');
+    renderAppGrid(me.demo_mode, advisorRunning, platformCfg.advisor_url || '', !serverManaged || me.role === 'admin');
     refreshObsidianTile();
     setInterval(refreshObsidianTile, 30000);
     refreshJupyterTile();
@@ -358,7 +358,7 @@ Promise.all([
     _obsidianGithubUrl = (results[1] && results[1].obsidian_github_url) || '';
     var stored = _loadStored();
     _currentPersonaId = stored ? stored.id : null;
-    renderAppGrid(true, false, '');
+    renderAppGrid(true, false, '', true);
     refreshObsidianTile();
     setInterval(refreshObsidianTile, 30000);
     refreshJupyterTile();
@@ -453,7 +453,8 @@ function renderFavorites(favs) {
 }
 
 // ── App grid ──────────────────────────────────────────────────────────────────
-function renderAppGrid(demoMode, advisorRunning, advisorUrl) {
+// isAdmin: whether to show the Admin card, which only administrators can open.
+function renderAppGrid(demoMode, advisorRunning, advisorUrl, isAdmin) {
   var jupyterUrl = 'http://' + window.location.hostname + ':7888/?token=egeria';
   _jupUrl = jupyterUrl;
   advisorUrl = advisorUrl || ('http://' + window.location.hostname + ':7880/');
@@ -497,11 +498,11 @@ function renderAppGrid(demoMode, advisorRunning, advisorUrl) {
       url: advisorUrl, newTab: true, enabled: !demoMode, unavailable: !demoMode && !advisorRunning },
     // Remaining — docs, admin & API references
     { icon: '📚', name: 'Egeria Workspaces Documentation',
-      desc: 'User guides, tool reference, Dr. Egeria templates, Coco Pharmaceuticals scenarios, and admin docs.',
+      desc: 'User guides, tool reference, Dr. Egeria templates, tutorials, and admin docs.',
       url: '/docs/', newTab: true, enabled: true, isDoc: true },
     { icon: '⚙️', name: 'Admin',
-      desc: 'Manage the Obsidian session lock, view audit log, and add reservations.',
-      url: '/admin', newTab: false, enabled: !demoMode },
+      desc: 'Manage users, read feedback, choose how diagrams are drawn, run data initialization, and see the activity log.',
+      url: '/admin', newTab: false, enabled: !demoMode, hidden: !isAdmin },
     { icon: '📖', name: 'Egeria Documentation',
       desc: 'Official Egeria project documentation, guides, and community resources.',
       url: 'https://egeria.ai', newTab: true, enabled: true, isDoc: true },
@@ -535,7 +536,7 @@ function renderAppGrid(demoMode, advisorRunning, advisorUrl) {
       '<div class="app-desc">' + esc(a.desc) + '</div>' +
       action + '</div>';
   }
-  document.getElementById('app-grid').innerHTML = apps.filter(function(a) { return !a.isDoc; }).map(_renderTile).join('');
+  document.getElementById('app-grid').innerHTML = apps.filter(function(a) { return !a.isDoc && !a.hidden; }).map(_renderTile).join('');
   document.getElementById('doc-grid').innerHTML  = apps.filter(function(a) { return a.isDoc && !a.isApi; }).map(_renderTile).join('');
   document.getElementById('api-grid').innerHTML  = apps.filter(function(a) { return a.isApi; }).map(_renderTile).join('');
 }
