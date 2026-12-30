@@ -9,12 +9,13 @@ USER airflow
 
 COPY --chown=airflow:0 requirements.txt .
 
+# Quoted: unquoted, the shell reads ">=" as a redirect and the minimum version is lost.
 RUN pip install --no-cache-dir \
-    apache-airflow-providers-openlineage>=1.2.0 \
+    "apache-airflow-providers-openlineage>=2.21.0" \
     apache-airflow-providers-postgres \
     apache-airflow-providers-apache-kafka \
-    confluent-kafka>=2.0.2 \
-    pyegeria>=6.1.16 \
+    "confluent-kafka>=2.16.2" \
+    "pyegeria>=6.1.16" \
     unitycatalog \
     --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.13.txt"
 
