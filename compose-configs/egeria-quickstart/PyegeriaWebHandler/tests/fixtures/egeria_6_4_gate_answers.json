@@ -126,7 +126,7 @@
     "https://laz:9443",
     "6.3"
    ],
-   "words": "The Decisions list needs Egeria 6.4 (odpi/egeria#9463, process variables and decisions): the platform at https://laz:9443 runs Egeria 6.3. Nothing was sent to Egeria."
+   "words": "The Decisions list needs Egeria 6.4 (odpi/egeria#9463, configuration values and decisions): the platform at https://laz:9443 runs Egeria 6.3. Nothing was sent to Egeria."
   },
   {
    "args": [
@@ -134,7 +134,7 @@
     "https://laz:9443",
     ""
    ],
-   "words": "The Decision card needs Egeria 6.4 (odpi/egeria#9463, process variables and decisions): the platform at https://laz:9443 does not serve this request (HTTP 404), so nothing was changed."
+   "words": "The Decision card needs Egeria 6.4 (odpi/egeria#9463, configuration values and decisions): the platform at https://laz:9443 does not serve this request (HTTP 404), so nothing was changed."
   },
   {
    "args": [
@@ -142,7 +142,7 @@
     "",
     ""
    ],
-   "words": "This view needs Egeria 6.4 (odpi/egeria#9463, process variables and decisions): this platform does not serve this request (HTTP 404), so nothing was changed."
+   "words": "This view needs Egeria 6.4 (odpi/egeria#9463, configuration values and decisions): this platform does not serve this request (HTTP 404), so nothing was changed."
   }
  ]
 }

@@ -193,11 +193,10 @@ def test_the_backend_version_words_use_the_new_name():
 # Every string a person can see says "configuration values"; "processing variables" appears only as the
 # bracketed Egeria name after it, and "process variables" not at all.
 
-# egeria_6_4_support.py is left out: its needs-6.4 lead "(odpi/egeria#9463, process variables and decisions)"
-# is a vendored copy of pyegeria's egeria_6_4_gate.needs_6_4_words and must match it word for word
-# (tests/test_e64_gate.py); it changes in pyegeria first.
+# egeria_6_4_support.py's copy of the needs-6.4 sentence must also match pyegeria's word for word
+# (tests/test_e64_gate.py).
 _PV_FILES = ["type-explorer.html", "tech-catalog.html", "e64_handler.py", "analytics_models_handler.py",
-             "static/egeria-shared-ui.js"]
+             "egeria_6_4_support.py", "static/egeria-shared-ui.js"]
 
 
 def _shown_strings(src):
