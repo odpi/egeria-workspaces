@@ -508,8 +508,8 @@ services:
       - TZ=America/Chicago
       # Web-desktop login (HTTP basic auth in the image's nginx). An empty
       # OBSIDIAN_PASSWORD means NO login at all -- acceptable only while the
-      # ports below stay on 127.0.0.1. Export both in the shell before
-      # widening them (quick-start-local regenerates .env on every run).
+      # ports below stay on 127.0.0.1. Set both in .env before
+      # widening them (quick-start-local keeps them when it rewrites .env).
       - CUSTOM_USER=${OBSIDIAN_USER:-}
       - PASSWORD=${OBSIDIAN_PASSWORD:-}
     volumes:

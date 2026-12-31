@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.4] - 2027-01-01
+
+This release goes with Egeria 6.4 and needs pyegeria 6.4.0 or later. [RELEASE_NOTES.md](RELEASE_NOTES.md) summarizes the main changes.
+
 ### Added
 - **Decisions, Configuration Values, and Models and Runs in freshstart too**, as quickstart has them: Decisions in Egeria Explorer, the other two in The Catalog, and an element's Egeria 6.4 links on its existing card. On an Egeria 6.3 platform, whatever needs 6.4 says so. In both, an empty list now names the Dr.Egeria command that adds the first one and says where its template is. Tests compare the two Portals, so these tabs can't differ without a failure
 - **Teams in My Egeria**, with pyegeria 6.3.20: find, create, join and leave teams. A team's leaders manage its members, roles and place in the hierarchy, and can delete it. Each team has a blog and comments.
@@ -81,6 +85,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The READMEs describe what the start scripts do now**: which images are built, which are downloaded, how the Egeria build is chosen, and where the secrets come from.
 
 ### Fixed
+- **`quick-start-local` and `fresh-start-local` keep the settings you put in `.env`**, such as `EGERIA_LIST_EDITORS`. They rewrite the file on every run, and used to drop some of the settings that the compose files read.
 - **Folder surveys and the clinical trials deliveries work on a new Linux install.** The start scripts make every folder the containers mount, so Docker no longer creates them owned by root. An existing Linux install needs its ownership put right once: see the upgrade notes.
 - **A password you change right after a first install on Linux is kept**, quickstart and freshstart. The start scripts now let Egeria write to its user directory from the first start. Before, a changed password could be lost at the next restart. In quickstart, the next run of `./quick-start-local` still sets the passwords back to the shipped ones.
 - **The *Loading content packs* notebook works in Freshstart.** It now finds the metadata store itself, whatever your organisation is called.
@@ -456,6 +461,7 @@ Aligns with Egeria 6.2 and pyegeria 6.2.0. See [RELEASE_NOTES.md](RELEASE_NOTES.
 - **Digest Pinning Script Path Resolution**: Resolved `pin-latest-digest.sh` from the repository root in startup scripts when running with `--refresh-platform` ([`c55b721`](https://github.com/odpi/egeria-workspaces/commit/c55b7212)).
 - **Jupyter Pyegeria Installation Environment**: Documented and resolved the dual pyegeria install environment behavior in the Jupyter container ([`9bafc8b`](https://github.com/odpi/egeria-workspaces/commit/9bafc8b9)).
 
-[Unreleased]: https://github.com/odpi/egeria-workspaces/compare/v6.3...HEAD
+[Unreleased]: https://github.com/odpi/egeria-workspaces/compare/v6.4...HEAD
+[6.4]: https://github.com/odpi/egeria-workspaces/compare/v6.3...v6.4
 [6.3]: https://github.com/odpi/egeria-workspaces/compare/v6.2...v6.3
 [6.2]: https://github.com/odpi/egeria-workspaces/compare/v6.1...v6.2

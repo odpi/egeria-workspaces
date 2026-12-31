@@ -577,10 +577,10 @@ internet and used to run a cryptominer. Never expose it publicly.
 |----------|-----|-------|
 | On the server itself | `http://localhost:8860` | `localhost` is always a secure context — no cert needed |
 | Remote, via SSH tunnel (recommended) | `http://localhost:8860` | `ssh -L 8860:localhost:8860 <host>` first; still a secure context, no ports opened |
-| Remote, on a private network (e.g. Tailscale) | `https://<address>:8861` | Export `OBSIDIAN_BIND_ADDR=<that address>` **and** `OBSIDIAN_PASSWORD` (optionally `OBSIDIAN_USER`, default `abc`) before running `quick-start-local`; self-signed cert, accept the warning once |
+| Remote, on a private network (e.g. Tailscale) | `https://<address>:8861` | Set `OBSIDIAN_BIND_ADDR=<that address>` **and** `OBSIDIAN_PASSWORD` (optionally `OBSIDIAN_USER`, default `abc`) before running `quick-start-local`; self-signed cert, accept the warning once |
 | Demo mode | `https://<HOST_FQDN>/obsidian/` | Opened from the portal tile; no separate port |
 
-Set these in the shell, not in `.env` — `quick-start-local` regenerates `.env` on every run. Both
+Set these in `compose-configs/egeria-quickstart/.env`: `quick-start-local` keeps them when it rewrites the file. Both
 modes use the image's self-signed certificate: the demo overlay no longer mounts `CERT_DIR` into this
 container, so the site's private key is never readable from inside it.
 

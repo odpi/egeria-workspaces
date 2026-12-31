@@ -228,10 +228,12 @@ if [[ -n "$EGERIA_ADMIN_CALLER_PASSWORD_VAL" ]]; then
 else
   echo "[gen-env.sh] WARNING: EGERIA_ADMIN_CALLER_PASSWORD is not set. It is the password of the Egeria account the Portal acts as (EGERIA_ADMIN_CALLER_ID, \"bootstrap\" by default). Add EGERIA_ADMIN_CALLER_PASSWORD=<that password> to compose-configs/egeria-freshstart/.env, or export it; see the freshstart README, \"Required .env settings\"." >&2
 fi
-# JUPYTER_EGERIA_USER and JUPYTER_EGERIA_USER_PASSWORD: the account notebooks use, set here by the person who runs this
-# Freshstart. This script rewrites .env, so it carries the two lines over as they were written. Never printed.
+# Settings that people put in .env themselves: the compose file reads them, and nothing here or in the start scripts writes
+# them. This script rewrites .env, so it carries their lines over as they were written. Never printed.
+# tests/test_env_settings_kept.py compares this list with the compose file.
+_CARRIED_SETTINGS="EGERIA_ADMIN_CALLER_ID EGERIA_ADVISOR_URL EGERIA_BIND_IP EGERIA_JAVA_OPTS_APPEND EGERIA_LIST_EDITORS JUPYTER_EGERIA_USER JUPYTER_EGERIA_USER_PASSWORD PORTAL_DIAGRAM_RENDERER PORTAL_TRUSTED_PROXIES"
 if [[ -f .env ]]; then
-  grep -E '^JUPYTER_EGERIA_USER(_PASSWORD)?=' .env >> "$TMP_ENV" || true
+  grep -E "^[[:space:]]*(export[[:space:]]+)?(${_CARRIED_SETTINGS// /|})[[:space:]]*=" .env >> "$TMP_ENV" || true
 fi
 mv -f "$TMP_ENV" .env
 chmod 600 .env

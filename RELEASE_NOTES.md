@@ -104,6 +104,9 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
 - **Start the usual way.** After you update your checkout, `./quick-start-local` and `./fresh-start-local` rebuild
   whatever changed, including the Egeria platform, so the first start takes longer. Use `--no-build` to keep the images
   you have.
+- **If git refuses to update because of local changes**, `git status` lists the files. A notebook that you ran and saved in
+  Jupyter is one example. Copy the ones you want to keep to another folder, run `git restore <file>` for each, and update
+  again. If git names an untracked file, move it to another folder instead.
 - **Run the start script straight after you update your checkout.** The first start generates a password for the demo
   database login (`DEMO_DB_PASSWORD` in `compose-configs/shared-infra/.env`) and sets the login to match; until then the
   Portal can't use its own database. If one machine runs both Quickstart and Freshstart, run both start scripts. To go
@@ -121,6 +124,10 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
   ```
 
   Then run the start script, which sets the permissions.
+- **Freshstart's notebooks need an Egeria account.** Name one in `compose-configs/egeria-freshstart/.env`:
+  [Start-Here.md](compose-configs/egeria-freshstart/Start-Here.md) says how.
+- **Each run of `./quick-start-local` replaces Quickstart's accounts and passwords with the shipped ones.** Accounts that
+  you added and passwords that you changed are lost.
 - **Reload the Portal's home page once** after you update. Your browser may still have the old one; after that, updates show
   at once.
 - **In Freshstart, only administrators change who belongs to a zone.** A sign-in there now lasts 2 hours, as in Quickstart.
