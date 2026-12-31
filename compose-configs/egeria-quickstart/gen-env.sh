@@ -238,6 +238,13 @@ DEMO_DB_PASSWORD=${DEMO_DB_PASSWORD_VAL}
 EOF
 printf 'JWT_SECRET=%s\n' "$JWT_SECRET_VAL" >> "$TMP_ENV"
 printf 'MCP_ACCESS_TOKEN=%s\n' "$MCP_ACCESS_TOKEN_VAL" >> "$TMP_ENV"
+# Settings that people put in .env themselves: the compose file reads them, and nothing here or in the start scripts writes
+# them. This script rewrites .env, so it carries their lines over as they were written. Never printed.
+# tests/test_env_settings_kept.py compares this list with the compose file.
+_CARRIED_SETTINGS="EGERIA_ADMIN_USERS EGERIA_BIND_IP EGERIA_BOOTSTRAP_SCAN_ROOTS EGERIA_JAVA_OPTS_APPEND EGERIA_LIST_EDITORS OBSIDIAN_BIND_ADDR OBSIDIAN_PASSWORD OBSIDIAN_USER OBSIDIAN_VAULT_URL PORTAL_DIAGRAM_RENDERER PORTAL_TRUSTED_PROXIES PYEGERIA_DASHBOARD_FOLDERS PYEGERIA_REPORT_SPEC_FOLDERS QUICKSTART_PERSONA_USER"
+if [[ -f .env ]]; then
+  grep -E "^[[:space:]]*(export[[:space:]]+)?(${_CARRIED_SETTINGS// /|})[[:space:]]*=" .env >> "$TMP_ENV" || true
+fi
 mv -f "$TMP_ENV" .env
 chmod 600 .env
 

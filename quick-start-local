@@ -374,6 +374,8 @@ pushd compose-configs/egeria-quickstart >/dev/null
   _explorer_url="$(_get_env_var EGERIA_RESOURCE_EXPLORER_URL .env)"
   _explorer_api_url="$(_get_env_var RESOURCE_EXPLORER_API_URL .env)"
   _alert_email="$(_get_env_var ALERT_EMAIL_TO .env)"
+  _admin_email="$(_get_env_var ADMIN_BOOTSTRAP_EMAIL .env)"
+  _admin_pass="$(_get_env_var ADMIN_BOOTSTRAP_PASSWORD .env)"
   # The Apache vhost hostnames for the two trellis apps (see the
   # ssl-define.conf block further down). Same trap a third time: they were
   # only ever READ from .env.demo/.env, never written back, so the --demo
@@ -682,6 +684,8 @@ EOF
       if [[ -n "$_re_server_name" ]]; then echo "EGERIA_RE_SERVER_NAME=${_re_server_name}"; fi
       if [[ -n "$_ea_server_name" ]]; then echo "EGERIA_EA_SERVER_NAME=${_ea_server_name}"; fi
       if [[ -n "$_alert_email" ]];    then echo "ALERT_EMAIL_TO=${_alert_email}"; fi
+      if [[ -n "$_admin_email" ]];    then echo "ADMIN_BOOTSTRAP_EMAIL=${_admin_email}"; fi
+      if [[ -n "$_admin_pass" ]];     then echo "ADMIN_BOOTSTRAP_PASSWORD=${_admin_pass}"; fi
       if [[ -n "$_resend_key" ]];     then echo "RESEND_API_KEY=${_resend_key}"; fi
       if [[ -n "$_resend_from" ]];    then echo "RESEND_FROM=${_resend_from}"; fi
       _carried_mail_lines
