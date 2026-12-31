@@ -228,6 +228,11 @@ if [[ -n "$EGERIA_ADMIN_CALLER_PASSWORD_VAL" ]]; then
 else
   echo "[gen-env.sh] WARNING: EGERIA_ADMIN_CALLER_PASSWORD is not set. It is the password of the Egeria account the Portal acts as (EGERIA_ADMIN_CALLER_ID, \"bootstrap\" by default). Add EGERIA_ADMIN_CALLER_PASSWORD=<that password> to compose-configs/egeria-freshstart/.env, or export it; see the freshstart README, \"Required .env settings\"." >&2
 fi
+# JUPYTER_EGERIA_USER and JUPYTER_EGERIA_USER_PASSWORD: the account notebooks use, set here by the person who runs this
+# Freshstart. This script rewrites .env, so it carries the two lines over as they were written. Never printed.
+if [[ -f .env ]]; then
+  grep -E '^JUPYTER_EGERIA_USER(_PASSWORD)?=' .env >> "$TMP_ENV" || true
+fi
 mv -f "$TMP_ENV" .env
 chmod 600 .env
 

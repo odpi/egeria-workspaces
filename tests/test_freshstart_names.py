@@ -9,7 +9,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE = (ROOT / "compose-configs/egeria-freshstart/egeria-freshstart.yaml").read_text()
-HOOK = ROOT / "compose-configs/egeria-quickstart/before-notebook.d/config-jupyter.sh"
+HOOK = "compose-configs/egeria-{}/before-notebook.d/config-jupyter.sh"
 
 
 def _service(name):
@@ -23,10 +23,11 @@ def test_the_portal_and_notebooks_name_items_after_the_site(service):
         assert re.findall(rf"^      {name}: (.+)$", _service(service), re.M) == [site]
 
 
-@pytest.mark.parametrize("given, used", [("My Site", "My Site"), (None, "CocoPharma")])
-def test_the_notebook_start_script_keeps_a_name_it_is_given(given, used):
+@pytest.mark.parametrize("stack, given, used", [("quickstart", "My Site", "My Site"), ("quickstart", None, "CocoPharma"),
+                                                ("freshstart", "My Site", "My Site")])
+def test_the_notebook_start_script_keeps_a_name_it_is_given(stack, given, used):
     env = {"PATH": "/usr/bin:/bin", **({"EGERIA_LOCAL_QUALIFIER": given} if given else {})}
-    done = subprocess.run(["bash", "-c", f'. "{HOOK}"; echo "$EGERIA_LOCAL_QUALIFIER"'], env=env, capture_output=True, text=True)
+    done = subprocess.run(["bash", "-c", f'. "{ROOT / HOOK.format(stack)}"; echo "$EGERIA_LOCAL_QUALIFIER"'], env=env, capture_output=True, text=True)
     assert done.stdout.strip() == used
 
 
@@ -75,3 +76,13 @@ def test_with_no_name_the_default_is_the_portals(gen_env):
 
 def test_a_name_that_env_cannot_hold_is_refused(gen_env):
     assert "can't contain" in gen_env("", rc=1, EGERIA_ORG_NAME='A "quoted" $name')
+
+
+def test_the_account_for_notebooks_is_kept_on_every_run(gen_env, tmp_path):
+    """gen-env.sh rewrites .env; the two lines somebody added for Jupyter stay as they wrote them."""
+    account = "JUPYTER_EGERIA_USER=notebooks\nJUPYTER_EGERIA_USER_PASSWORD='a$b c'\n"
+    for env_file in ("EGERIA_ORG_NAME=Acme\n" + account, None, None):
+        gen_env(env_file)
+        assert (tmp_path / "compose-configs/egeria-freshstart/.env").read_text().count(account) == 1
+    gen_env("")
+    assert "JUPYTER" not in (tmp_path / "compose-configs/egeria-freshstart/.env").read_text()
