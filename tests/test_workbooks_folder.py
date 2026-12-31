@@ -57,8 +57,8 @@ def test_the_sample_company_is_only_loaded_in_quickstart():
     for store, loads in (("qs-metadata-store", 1), ("fs-metadata-store", 0)):
         loaded = []
         manager = type("Manager", (), {"add_archive_file": lambda self, *args: loaded.append(args)})()
-        exec(code, {"metadata_store": store, "runtime_manager": manager})
-        assert loaded == [("content-packs/CocoComboArchive.omarchive", None, store)] * loads
+        exec(code, {"metadata_store": store, "metadata_store_guid": "guid-of-" + store, "runtime_manager": manager})
+        assert loaded == [("content-packs/CocoComboArchive.omarchive", "guid-of-" + store)] * loads
 
 
 @pytest.mark.parametrize("folder", [ROOT / "workbooks/pyegeria", SAMPLES], ids=name)
