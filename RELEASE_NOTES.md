@@ -87,6 +87,10 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
 - **Freshstart's Admin can't open or change accounts for the first few minutes** after its first start. Egeria reports
   that it is healthy while it is still loading its starter content, and until that is done Admin says that no platform
   was found. Wait about three minutes and try again.
+- **On Linux with an active firewall such as ufw, notebooks can stop with `ConnectTimeout`**: the firewall blocks the
+  containers from reaching this machine's own address. The Portal isn't affected. Allow the containers' network
+  (`egeria_network`) to reach this machine on ports 9443 (Quickstart), 8443 (Freshstart), 5442 (Postgres), 9192 and
+  9194 (Kafka), and 8087 and 8187 (Unity Catalog).
 - **Two notebooks don't work to the end yet**: the Unity Catalog viewer, and *Publishing Open Lineage events to Marquez*. Each
   says why at its top.
 - **The notebook *Building the Egeria operational data store* stops at its first subscription for most users**, on Quickstart
