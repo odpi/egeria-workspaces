@@ -70,7 +70,7 @@ jobs:
 
     - name: Notebooks wait for the processes they start, and stop with Egeria's message when one fails
       run: |
-        pytest tests/test_notebook_action_wait.py tests/test_notebooks_stop_on_failure.py
+        pytest tests/test_notebook_action_wait.py tests/test_notebooks_stop_on_failure.py tests/test_workbooks_folder.py
 
     - name: Guard that every served page initialises mermaid with securityLevel 'strict'
       run: |
@@ -180,7 +180,13 @@ jobs:
 
     - name: Run start-script image build tests
       run: |
-        pytest tests/test_start_script_builds.py
+        pytest tests/test_start_script_builds.py tests/test_start_script_folders.py tests/test_freshstart_password_check.py
+
+    - name: Each Jupyter uses its own Egeria, and what Data Initialization leaves can be replaced
+      run: |
+        pytest tests/test_jupyter_environment.py tests/test_freshstart_names.py
+        (cd compose-configs/egeria-quickstart/PyegeriaWebHandler && pytest tests/test_workbook_files.py)
+        (cd compose-configs/egeria-freshstart/PyegeriaWebHandler && pytest tests/test_workbook_files.py)
 
     - name: The first admin of a new demo is created when the Portal starts (both stacks)
       run: |
