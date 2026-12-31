@@ -443,9 +443,9 @@ def test_a_refusal_after_the_certification_ended_says_it_looks_like_a_second_run
     assert ("looks like a second run" in str(why.value)) is second_run
 
 
-def test_the_notebook_says_near_the_top_that_it_runs_once_on_each_egeria():
+def test_the_notebook_says_near_the_top_which_egeria_it_can_run_again_on():
     first = "".join(json.loads(NOTEBOOK.read_text())["cells"][0]["source"])
-    assert "Run this notebook once on each Egeria" in first.split("## Introduction")[0]
+    assert "You can run this notebook again on Egeria 6.4" in first.split("## Introduction")[0]
 
 
 def test_only_old_markets_first_onboarding_expects_a_refusal():
