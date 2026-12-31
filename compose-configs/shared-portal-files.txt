@@ -49,3 +49,6 @@ tests/test_person_sign_in.py
 tests/test_person_sign_in_js.py
 tests/test_start_up_files_account.py
 tests/test_no_permission_words.py
+
+# The Overview's growth chart, in time order
+tests/test_overview_growth_order.py

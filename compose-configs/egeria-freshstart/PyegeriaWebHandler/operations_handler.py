@@ -187,6 +187,11 @@ def _is_timeout_error(exc: Exception) -> bool:
     return "TIMEOUT_ERROR" in s or "TIMED OUT" in s
 
 
+def _said(value) -> str:
+    """A server's own text, or "": Egeria gives the word "null" for a value that was never set."""
+    return "" if value in (None, "null") else str(value)
+
+
 def _raise_http(exc: Exception, log_msg: str = "", reading: bool = False) -> None:
     """Re-raise a pyegeria exception as the correct FastAPI HTTPException."""
     if log_msg:
@@ -369,7 +374,7 @@ async def server_status_overview(
                 "serverName":         rep.get("serverName") or st.get("displayName") or "",
                 "serverType":         rep.get("serverType") or st.get("serverType") or "",
                 "description":        rep.get("description") or "",
-                "organizationName":   rep.get("organizationName") or "",
+                "organizationName":   _said(rep.get("organizationName")),
                 "serverActiveStatus": rep.get("serverActiveStatus") or "UNKNOWN",
             }
 

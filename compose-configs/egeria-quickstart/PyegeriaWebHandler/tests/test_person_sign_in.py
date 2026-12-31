@@ -61,8 +61,9 @@ def _real(path):
 
 
 @pytest.fixture(autouse=True)
-def _quiet(monkeypatch):
+def _quiet(monkeypatch, tmp_path):
     """No call leaves this process, and no token is left over."""
+    monkeypatch.setenv("PYEGERIA_PORTAL_TOKENS", str(tmp_path / "kept" / "portal_tokens.json"))
     monkeypatch.setattr(psi, "_PORTAL_TOKENS", {})
     monkeypatch.setattr(egeria_auth, "_TOKEN_PLATFORMS", {})
     monkeypatch.setenv("EGERIA_USER_PASSWORD", "test-only")
@@ -204,3 +205,23 @@ def test_a_portal_token_is_forgotten_when_it_ends():
     psi.note_portal_token(_token("portal", ends_in=-5))
     psi.note_portal_token(_token("portal2"))
     assert len(psi._PORTAL_TOKENS) == 1
+
+
+def test_a_portal_token_is_still_known_after_a_restart(monkeypatch):
+    token = _token("portal")
+    psi.note_portal_token(token)
+    monkeypatch.setattr(psi, "_PORTAL_TOKENS", {})        # a new run of the Portal
+    assert not psi._own_token(token)
+    psi.note_portal_token(_token("portal2"))              # and noting another keeps it
+    monkeypatch.setattr(psi, "_PORTAL_TOKENS", {})
+    assert not psi._own_token(token)
+    assert token not in psi._store().read_text()          # only its hash
+
+
+@pytest.mark.parametrize("text", ["", "[]", "{broken"])
+def test_a_list_that_cannot_be_read_stops_nobody(text):
+    psi._store().parent.mkdir(parents=True, exist_ok=True)
+    psi._store().write_text(text)
+    assert psi._own_token(_token("peterprofile"))
+    psi.note_portal_token(_token("portal"))
+    assert not psi._own_token(_token("portal"))

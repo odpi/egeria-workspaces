@@ -85,3 +85,7 @@ def test_the_admin_pages_tab_has_the_sites_name():
 def test_the_documentation_card_does_not_name_coco():
     card = PAGE[PAGE.index("name: 'Egeria Workspaces Documentation',"):]
     assert "Coco" not in card[:card.index("},")]
+
+
+def test_the_feedback_list_offers_no_quickstart_environments():
+    assert "quickstart-" not in ADMIN and "fbFilterEnv" not in ADMIN

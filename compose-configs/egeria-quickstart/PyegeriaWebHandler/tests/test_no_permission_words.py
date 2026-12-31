@@ -77,7 +77,7 @@ def test_a_server_that_may_not_be_seen_says_so_and_the_others_show(client, monke
             raise Refused("no")
         if server_guid == "g2":
             raise RuntimeError("down")
-        return {"serverName": "three", "serverActiveStatus": "RUNNING"}
+        return {"serverName": "three", "serverActiveStatus": "RUNNING", "organizationName": "null"}
     _runtime(monkeypatch, _async_get_server_report=report)
 
     async def stubs(rm, guid):
@@ -87,6 +87,7 @@ def test_a_server_that_may_not_be_seen_says_so_and_the_others_show(client, monke
     assert r.status_code == 200
     assert {s["guid"]: s["serverActiveStatus"] for s in r.json()["servers"]} == {
         "g1": "NO_PERMISSION", "g2": "UNKNOWN", "g3": "RUNNING"}
+    assert {s["organizationName"] for s in r.json()["servers"]} == {""}       # not the word "null"
 
 
 def test_servers_that_may_not_be_listed_answer_403(client, monkeypatch):

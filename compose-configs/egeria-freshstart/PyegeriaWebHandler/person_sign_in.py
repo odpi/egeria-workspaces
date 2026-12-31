@@ -4,7 +4,8 @@ Copyright Contributors to the ODPi Egeria project.
 
 A change in Egeria needs the Egeria sign-in of the person who asks for it.
 
-`needs_own_sign_in` is a dependency of the whole app, so it runs before every route. A route that isn't a plain read
+`needs_own_sign_in` is a dependency of the whole app, so it runs before each of the app's own routes. It doesn't run for an
+app mounted beside them (the MCP tools, which have their own sign-in rules, and static files). A route that isn't a plain read
 (any method but GET, HEAD or OPTIONS) is refused (401) unless the request carries the person's own sign-in: their Egeria
 token, or their user name and password in the body. The routes in NO_EGERIA_CHANGE are the exceptions, each with its
 reason. A new route is therefore refused until it is listed there.
@@ -14,11 +15,14 @@ warm-ups) runs as its configured account, or as the user a folder names.
 """
 import hashlib
 import json
+import os
 import re
 import time
+from pathlib import Path
 from typing import Optional
 
 from fastapi import HTTPException, Request
+from loguru import logger
 
 NOT_SIGNED_IN = "You're not signed in to Egeria. Try again in a minute."      # as in static/egeria-shared-ui.js
 
@@ -96,8 +100,24 @@ def changes_egeria(method: str, path: str) -> bool:
     return method not in _READING and not any(m == method and p.fullmatch(path) for m, p in _NO_CHANGE)
 
 
-# The tokens POST /api/egeria-token gave for the Portal's own account (no password was sent), by hash, until they end.
+# The tokens POST /api/egeria-token gave for the Portal's own account (no password was sent): {hash: when it ends}. Kept
+# in a file too, because a token lasts longer than a run of the Portal and a page may still hold one after a restart.
 _PORTAL_TOKENS: dict = {}
+
+
+def _store() -> Path:
+    return Path(os.path.expanduser(os.getenv("PYEGERIA_PORTAL_TOKENS", "~/.pyegeria/portal_tokens.json")))
+
+
+def _stored() -> dict:
+    try:
+        kept = json.loads(_store().read_text(encoding="utf-8"))
+        return kept if isinstance(kept, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as exc:
+        logger.warning(f"the list of the Portal's own tokens can't be read ({type(exc).__name__})")
+        return {}
 
 
 def _key(token: str) -> str:
@@ -105,17 +125,29 @@ def _key(token: str) -> str:
 
 
 def note_portal_token(token: str) -> None:
-    """Remember that this token is the Portal's own account, so it is nobody's sign-in."""
+    """Remember that this token is the Portal's own account, so it is nobody's sign-in. Only its hash is kept."""
     from egeria_auth import _token_exp
     now = time.time()
-    for key in [k for k, until in _PORTAL_TOKENS.items() if until < now]:
-        del _PORTAL_TOKENS[key]
-    _PORTAL_TOKENS[_key(token)] = _token_exp(token) or now + 86400
+    kept = {**_stored(), **_PORTAL_TOKENS, _key(token): _token_exp(token) or now + 86400}
+    _PORTAL_TOKENS.clear()
+    _PORTAL_TOKENS.update({k: until for k, until in kept.items() if until >= now})
+    store = _store()
+    part = store.with_name(f"{store.name}.{os.getpid()}.part")
+    try:
+        store.parent.mkdir(parents=True, exist_ok=True)
+        part.write_text(json.dumps(_PORTAL_TOKENS), encoding="utf-8")
+        part.replace(store)
+    except OSError as exc:
+        logger.warning(f"the list of the Portal's own tokens can't be saved ({type(exc).__name__})")
+
+
+def _is_portal_token(token: str) -> bool:
+    return _key(token) in _PORTAL_TOKENS or _key(token) in _stored()
 
 
 def _own_token(token: Optional[str]) -> bool:
     from egeria_auth import _token_expired, _token_sub
-    return bool(token) and bool(_token_sub(token)) and not _token_expired(token) and _key(token) not in _PORTAL_TOKENS
+    return bool(token) and bool(_token_sub(token)) and not _token_expired(token) and not _is_portal_token(token)
 
 
 async def _own_password(request: Request) -> bool:

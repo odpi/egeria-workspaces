@@ -156,12 +156,6 @@
         <option value="triaged">Triaged</option>
         <option value="actioned">Actioned</option>
       </select>
-      <select id="fbFilterEnv" onchange="loadFeedback()" style="padding:4px 8px;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:0.82rem">
-        <option value="">All environments</option>
-        <option value="quickstart-demo">quickstart-demo</option>
-        <option value="quickstart-local">quickstart-local</option>
-        <option value="freshstart">freshstart</option>
-      </select>
     </div>
     <table id="fbTable">
       <thead><tr><th>Time</th><th>User</th><th>Env</th><th>Page</th><th>Rating</th><th>Category</th><th>Message</th><th>Resp?</th><th>Status</th><th>Actions</th></tr></thead>
@@ -620,8 +614,7 @@
 
   function loadFeedback() {
     var status = document.getElementById('fbFilterStatus').value;
-    var env    = document.getElementById('fbFilterEnv').value;
-    var qs = '?limit=200' + (status ? '&triage_status=' + status : '') + (env ? '&env=' + env : '');
+    var qs = '?limit=200' + (status ? '&triage_status=' + status : '');
     fetch('/api/demo-feedback/stats').then(function(r) { return r.json(); }).then(function(s) {
       document.getElementById('fbTotal').textContent     = s.total    != null ? s.total    : '—';
       document.getElementById('fbNew').textContent       = s.new      != null ? s.new      : '—';
