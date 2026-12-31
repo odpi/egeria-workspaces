@@ -40,7 +40,7 @@ No install needed. The Quickstart stack automatically starts an Obsidian desktop
 | Another machine, local mode | `http://localhost:8860`, through an SSH tunnel: `ssh -L 8860:localhost:8860 <host>` | Ports 8860 and 8861 answer only on the server itself, also with `--lan` |
 | Demo mode | `https://<HOST_FQDN>/obsidian/` | Opened from the portal tile. It uses the portal's certificate, and there is no separate port |
 
-To open the ports to other machines in local mode, export both `OBSIDIAN_BIND_ADDR` and `OBSIDIAN_PASSWORD` before you run `quick-start-local`. Without a password, anyone who reaches the port can use the desktop. Then use `https://<HOST_FQDN>:8861` and accept its self-signed certificate.
+To open the ports to other machines in local mode, set both `OBSIDIAN_BIND_ADDR` and `OBSIDIAN_PASSWORD` in `compose-configs/egeria-quickstart/.env` before you run `quick-start-local`. Without a password, anyone who reaches the port can use the desktop. Then use `https://<HOST_FQDN>:8861` and accept its self-signed certificate.
 
 > **Why port 8860 does not work by machine name:** Selkies uses WebRTC for video streaming. Browsers only allow WebRTC in a *secure context* — either `https://` or `localhost`. Accessing `http://<hostname>:8860` from any non-localhost machine gives a black screen with a "needs a secure connection" error.
 

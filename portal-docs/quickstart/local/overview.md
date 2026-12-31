@@ -45,7 +45,7 @@ Open the portal at **https://\<your-hostname\>:8843** or **https://localhost:884
 
 ### Load the Coco workbooks
 
-Open **Admin** in the Portal and use its **Data Initialization** tab. Load the numbered sets in order, starting with 0.
+Open **Admin** in the Portal and use its **Data Initialization** tab. Load the Coco sets in the order that the tab lists them, which isn't the order of their numbers: 0 (Data Governance Program), 6 (Data Privacy), 1 (Data Field Naming), 1 (Data Hub), then the rest.
 
 The Data Hub set (1) and the clinical trials notebook also need Airflow and Marquez, which don't start by default:
 
@@ -74,7 +74,7 @@ Without this, `textual-serve` emits `localhost` WebSocket URLs that the browser 
 
 | File | Purpose |
 |------|---------|
-| `compose-configs/egeria-quickstart/.env` | Generated on every run — do not commit or hand-edit |
+| `compose-configs/egeria-quickstart/.env` | Rewritten on every run. The settings you add that `egeria-quickstart.yaml` reads are kept; do not commit it |
 | `compose-configs/egeria-quickstart/.env.example` | Documents all available variables |
 | `exchange-quickstart/config/config_workspaces.json` | Generated on every run — pyegeria / Jupyter config with your hostname |
 | `exchange-quickstart/config/config_workspaces.json.template` | Tracked template with `localhost` placeholders — edit this to change defaults |

@@ -35,10 +35,10 @@ Answers are saved to `compose-configs/egeria-quickstart/.env.demo` (mode 600, gi
 The script also generates a JWT secret automatically if one is not already set, and writes a runtime `ssl-define.conf` that tells Apache the SSL server name (derived from the current `HOST_FQDN`).
 
 > **Freshstart: `.env` is rewritten on every `./fresh-start-local` run.**
-> `compose-configs/egeria-freshstart/.env` is regenerated each run, and it keeps only two values you set:
-> `EGERIA_ADMIN_CALLER_PASSWORD` and `JWT_SECRET` (generated on the first run if you don't set one). TLS settings
-> (`CERT_DIR` and so on) live in `compose-configs/egeria-freshstart/.env.ssl`. Any other value you write into `.env`
-> is lost on the next run; freshstart has no `.env.demo` (that's quickstart's `--demo` mode).
+> `compose-configs/egeria-freshstart/.env` is rewritten each run. It keeps the settings you add that
+> `egeria-freshstart.yaml` reads, such as `EGERIA_ADMIN_CALLER_PASSWORD` and `EGERIA_LIST_EDITORS`; any other line is
+> lost. `JWT_SECRET` is generated on the first run if you don't set one. TLS settings (`CERT_DIR` and so on) live in
+> `compose-configs/egeria-freshstart/.env.ssl`. Freshstart has no `.env.demo` (that's quickstart's `--demo` mode).
 
 Once started, the following services are running:
 

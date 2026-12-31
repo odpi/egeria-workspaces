@@ -85,7 +85,7 @@ This release goes with Egeria 6.4 and needs pyegeria 6.4.0 or later. [RELEASE_NO
 - **The READMEs describe what the start scripts do now**: which images are built, which are downloaded, how the Egeria build is chosen, and where the secrets come from.
 
 ### Fixed
-- **The start scripts keep the settings you put in `.env`**, quickstart and freshstart, such as `EGERIA_LIST_EDITORS`. They rewrite the file on every run, and used to drop some of the settings that the compose files read.
+- **`quick-start-local` and `fresh-start-local` keep the settings you put in `.env`**, such as `EGERIA_LIST_EDITORS`. They rewrite the file on every run, and used to drop some of the settings that the compose files read.
 - **Folder surveys and the clinical trials deliveries work on a new Linux install.** The start scripts make every folder the containers mount, so Docker no longer creates them owned by root. An existing Linux install needs its ownership put right once: see the upgrade notes.
 - **A password you change right after a first install on Linux is kept**, quickstart and freshstart. The start scripts now let Egeria write to its user directory from the first start. Before, a changed password could be lost at the next restart. In quickstart, the next run of `./quick-start-local` still sets the passwords back to the shipped ones.
 - **The *Loading content packs* notebook works in Freshstart.** It now finds the metadata store itself, whatever your organisation is called.
