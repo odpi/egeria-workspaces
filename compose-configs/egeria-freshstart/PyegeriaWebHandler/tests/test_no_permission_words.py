@@ -237,6 +237,44 @@ def test_any_other_failure_keeps_its_trace(client, monkeypatch, log, exc):
     assert said.startswith("ERROR|") and "Traceback" in said and "not permitted (403)" not in said.splitlines()[0]
 
 
+def _log_it(raise_it):
+    try:
+        raise_it()
+    except Exception:
+        logger.exception("it failed")
+
+
+def _while_handling():
+    try:
+        raise HTTPException(403, "x")
+    except HTTPException:
+        {}["a real fault"]
+
+
+def _from_none():
+    try:
+        raise HTTPException(403, "x")
+    except HTTPException:
+        raise KeyError("a real fault") from None
+
+
+@pytest.mark.parametrize("fault", [_while_handling, _from_none])
+def test_another_error_while_handling_a_refusal_keeps_its_trace(log, fault):
+    _log_it(fault)
+    [said] = _about(log, "it failed")
+    assert said.startswith("ERROR|it failed\n") and "Traceback" in said and "KeyError" in said
+
+
+def test_a_refusal_passed_on_is_still_one_line(log):
+    def passed_on():
+        try:
+            raise Refused()
+        except Exception as exc:
+            raise RuntimeError("wrapped") from exc
+    _log_it(passed_on)
+    assert _about(log, "it failed") == ["WARNING|it failed: not permitted (403)"]
+
+
 # ── the pages ───────────────────────────────────────────────────────────────────
 
 def test_the_pages_show_the_words():

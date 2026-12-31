@@ -155,7 +155,7 @@ def may_not_see(exc: BaseException) -> bool:
 
 def _refusal_in_one_line(record) -> None:
     exc = record["exception"] and record["exception"].value
-    if exc is not None and may_not_see(exc):
+    if exc is not None and auth_error_status(exc, handled=False) == 403:     # another error keeps its trace
         level = logger.level("WARNING")
         record["level"] = type(record["level"])(level.name, level.no, level.icon)
         record["message"] += ": not permitted (403)"
@@ -174,7 +174,7 @@ def _as_code(value) -> Optional[int]:
         return None
 
 
-def auth_error_status(exc: BaseException) -> Optional[int]:
+def auth_error_status(exc: BaseException, handled: bool = True) -> Optional[int]:
     """401 or 403 when exc, or anything in its cause chain, is Egeria refusing the caller; else None.
 
     Decided by exception class and HTTP code, never by message text (PO-9 / ERR-403):
@@ -186,7 +186,9 @@ def auth_error_status(exc: BaseException) -> Optional[int]:
     Not an auth error: an Egeria-wrapped relatedHTTPCode 403 that pyegeria raised as a plain
     PyegeriaAPIException (e.g. OMAG-GENERIC-HANDLERS-403-005, deleting an element that still has
     dependents: pyegeria's _is_authorization_failure says no). The old text match ("HTTP CODE: 403")
-    read that as a sign-in problem; so did "401 " anywhere in a message."""
+    read that as a sign-in problem; so did "401 " anywhere in a message.
+
+    handled=False follows only `raise ... from exc`, not an error that came up while a refusal was being handled."""
     try:
         from pyegeria.core._exceptions import PyegeriaClientException, PyegeriaUnauthorizedException
     except ImportError:            # pyegeria's exception module moved: no class to match, so no auth verdict
@@ -208,7 +210,7 @@ def auth_error_status(exc: BaseException) -> Optional[int]:
             code = _as_code(getattr(node.response, "status_code", None))
             if code in (401, 403):
                 return code
-        node = getattr(node, "__cause__", None) or getattr(node, "__context__", None)
+        node = getattr(node, "__cause__", None) or (getattr(node, "__context__", None) if handled else None)
     return None
 
 
