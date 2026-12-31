@@ -43,7 +43,7 @@ function fetch(url, opts) {
 
 
 def _run(body: str) -> dict:
-    js = _PRELUDE + _fn("egeriaFetch") + _fn("refreshPersonaToken") + body
+    js = _PRELUDE + _fn("_changesEgeria") + _fn("egeriaFetch") + _fn("_egeriaSend") + _fn("refreshPersonaToken") + body
     out = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout.strip().splitlines()[-1])

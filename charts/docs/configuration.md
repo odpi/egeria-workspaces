@@ -253,6 +253,7 @@ The Postgres user and password are not values: they are in `egeria-servers.omsec
 | `demoMode` | `false` | [demoMode](#demomode). Refused in production. |
 | `allowUngatedPortal` | `false` | Allows an Ingress on a quickstart Portal without `demoMode`. Demo only; NOTES warns. |
 | `siteUrl` | `""` | `SITE_URL`: the external URL, for links in e-mails |
+| `organizationName` | `""` | Freshstart only: your site's name. The Portal shows it, and the qualified names of new items start with it, so choose it before you create anything. Empty means `My Organisation`. If you set `platform.organizationName` too, use the same name. |
 | `extraEnv` | `[]` | Extra container env entries ([below](#scheduling-and-extra-environment)) |
 
 **Secrets and TLS**

@@ -1,7 +1,7 @@
 import os
 import sys
 import asyncio
-from typing import Optional
+from typing import Mapping, Optional
 from rich.console import Console
 from pyegeria import EgeriaTech
 import pyegeria
@@ -14,6 +14,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # Use local md_processing
 from md_processing.md_processing_utils.md_processing_constants import load_commands
 from md_processing.v2 import UniversalExtractor
+from run_output import own_output
 
 _DIAGNOSE = "diagnose"   # UniversalExtractor.diagnose(), pyegeria PY-30; see process_md_file_structured_async
 
@@ -65,14 +66,22 @@ def _client(server: str, url: str, userid: str, user_pass: Optional[str], token:
     client.create_egeria_bearer_token(userid, user_pass)
     return client
 
+
+def _run_settings(settings: Optional[Mapping[str, str]]) -> tuple[int, str, str]:
+    """(width, root path, inbox path) for one run: its own settings, then the Portal's configuration."""
+    own = settings or {}
+
+    def value(name: str, default: str) -> str:
+        return own[name] if name in own else os.environ.get(name, default)
+    return (int(value("EGERIA_WIDTH", "100")), value("EGERIA_ROOT_PATH", "/"),
+            value("EGERIA_INBOX_PATH", "dr-egeria-inbox"))
+
+
 async def process_md_file_async(input_file: str, output_folder: str, directive: str,
                                 server: str, url: str, userid: str, user_pass: str,
-                                outbox_path: Optional[str] = None, token: Optional[str] = None) -> str:
-    # Get latest configuration from environment dynamically
-    width = int(os.environ.get("EGERIA_WIDTH", "100"))
-    root_path = os.environ.get("EGERIA_ROOT_PATH", "/")
-    inbox_path = os.environ.get("EGERIA_INBOX_PATH", "dr-egeria-inbox")
-    outbox_env = os.environ.get("EGERIA_OUTBOX_PATH", "dr-egeria-outbox")
+                                outbox_path: Optional[str] = None, token: Optional[str] = None,
+                                settings: Optional[Mapping[str, str]] = None) -> str:
+    width, root_path, inbox_path = _run_settings(settings)
 
     console = Console(width=width, force_terminal=False)
     client = _client(server, url, userid, user_pass, token)
@@ -128,13 +137,12 @@ async def process_md_file_structured_async(
     input_file: str, output_folder: str, directive: str,
     server: str, url: str, userid: str, user_pass: str,
     outbox_path: Optional[str] = None, token: Optional[str] = None,
+    settings: Optional[Mapping[str, str]] = None,
 ) -> dict:
-    """Like process_md_file_async but returns the full per-command result list alongside aggregated output."""
-    width = int(os.environ.get("EGERIA_WIDTH", "100"))
-    root_path = os.environ.get("EGERIA_ROOT_PATH", "/")
-    inbox_path = os.environ.get("EGERIA_INBOX_PATH", "dr-egeria-inbox")
+    """Like process_md_file_async but returns the full per-command result list alongside aggregated output.
+    `settings` are this run's own (EGERIA_ROOT_PATH, EGERIA_INBOX_PATH, EGERIA_WIDTH); without one, the Portal's."""
+    _width, root_path, inbox_path = _run_settings(settings)
 
-    Console(width=width, force_terminal=False)
     client = _client(server, url, userid, user_pass, token)
 
     dispatcher = setup_dispatcher(client)
@@ -177,17 +185,10 @@ async def process_md_file_structured_async(
         return {"output": "Warning: No valid Egeria commands found", "results": [], "error": "no_commands",
                 "hints": hints}
 
-    # Capture stdout so we receive Rich console output written by V2 processors
-    import sys
-    from io import StringIO
-    _capture = StringIO()
-    _old_stdout = sys.stdout
-    sys.stdout = _capture
-    try:
+    # Keep what this run's processors print (Rich console output)
+    with own_output() as printed:
         results = await dispatcher.dispatch_batch(commands, context={"directive": directive})
-    finally:
-        sys.stdout = _old_stdout
-    captured_stdout = _capture.getvalue()
+    captured_stdout = printed.getvalue()
 
     # Primary: aggregate per-command output strings (populated by some processor types)
     final_output = ""
@@ -217,18 +218,19 @@ async def process_md_file_structured_async(
         if parts:
             final_output = "\n\n".join(parts)
 
-    return {"output": final_output, "results": results, "hints": hints}
+    return {"output": final_output, "printed": captured_stdout, "results": results, "hints": hints}
 
 
 def process_markdown_file_structured(
     input_file: str, output_folder: str, directive: str,
     server: str, url: str, userid: str, user_pass: str,
     outbox_path: Optional[str] = None, token: Optional[str] = None,
+    settings: Optional[Mapping[str, str]] = None,
 ) -> dict:
     """Synchronous wrapper returning per-command result metadata alongside aggregated output."""
     try:
         return asyncio.run(process_md_file_structured_async(
-            input_file, output_folder, directive, server, url, userid, user_pass, outbox_path, token
+            input_file, output_folder, directive, server, url, userid, user_pass, outbox_path, token, settings
         ))
     except Exception as e:
         return {"output": f"Error: Async processing failed: {e}", "results": [], "error": str(e)}

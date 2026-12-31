@@ -108,6 +108,7 @@ class _ReportCacheEntry:
 
 _report_cache: dict[str, _ReportCacheEntry] = {}
 _fetch_in_progress: dict[str, asyncio.Task] = {}
+_report_refused: dict[str, tuple[Exception, float]] = {}   # what Egeria refused in the background, for the next request
 _REPORT_TTL = 60.0  # seconds before a cached entry is considered stale
 
 
@@ -129,10 +130,13 @@ async def _fetch_and_cache(rm, server_guid: str, key: str) -> None:
         raw = await rm._async_get_server_report(server_guid=server_guid, output_format="JSON")
         _report_cache[key] = _ReportCacheEntry(data=raw, ts=time.monotonic())
         logger.info("operations: server report cached for %s", server_guid)
-    except Exception:
+    except Exception as exc:
         entry = _report_cache.get(key)
         if entry:
             entry.refreshing = False
+        if _is_auth_error(exc):
+            _report_cache.pop(key, None)          # what this person may no longer see
+            _report_refused[key] = (exc, time.monotonic())
         logger.warning("operations: background fetch failed for %s", server_guid)
     finally:
         _fetch_in_progress.pop(key, None)
@@ -143,9 +147,13 @@ def _get_server_report_cached(rm, server_guid: str, key: str) -> tuple[Any, bool
 
     is_loading=True means no cached data exists yet; the caller should return
     an empty response and let the client retry in a few seconds.
+    Raises Egeria's own refusal when that is how the last fetch ended; the request after it asks again.
     This function is sync (no await) so there is no risk of concurrent cold-starts.
     """
     now = time.monotonic()
+    refused = _report_refused.pop(key, None)
+    if refused is not None and now - refused[1] < _REPORT_TTL:
+        raise refused[0]
     entry = _report_cache.get(key)
     if entry is not None:
         if now - entry.ts < _REPORT_TTL:
@@ -164,26 +172,8 @@ def _get_server_report_cached(rm, server_guid: str, key: str) -> tuple[Any, bool
     return None, False, True  # loading
 
 
-def _is_auth_error(exc: Exception) -> bool:
-    """Return True if exc represents a 401/403 from Egeria (expired token / access denied)."""
-    seen = set()
-    node = exc
-    while node is not None and id(node) not in seen:
-        seen.add(id(node))
-        code = getattr(node, "response_code", None) or getattr(node, "http_status_code", None)
-        if code in (401, 403):
-            return True
-        resp = getattr(node, "response", None)
-        if resp is not None and getattr(resp, "status_code", None) in (401, 403):
-            return True
-        s = str(node).upper()
-        if ("HTTP CODE: 401" in s or "HTTP CODE: 403" in s
-                or "USER_NOT_AUTHORIZED" in s or "NOT_AUTHORIZED" in s
-                or "AUTHORIZATION_ERROR" in s or "401 " in s
-                or "CLIENT ERROR '401" in s or "CLIENT ERROR '403" in s):
-            return True
-        node = getattr(node, "__cause__", None) or getattr(node, "__context__", None)
-    return False
+from egeria_error_mapping import (  # noqa: E402  (PO-9)
+    NO_PERMISSION_TO_SEE, _is_auth_error, auth_http_exception, may_not_see)
 
 
 def _is_timeout_error(exc: Exception) -> bool:
@@ -197,16 +187,22 @@ def _is_timeout_error(exc: Exception) -> bool:
     return "TIMEOUT_ERROR" in s or "TIMED OUT" in s
 
 
-def _raise_http(exc: Exception, log_msg: str = "") -> None:
+def _said(value) -> str:
+    """A server's own text, or "": Egeria gives the word "null" for a value that was never set."""
+    return "" if value in (None, "null") else str(value)
+
+
+def _raise_http(exc: Exception, log_msg: str = "", reading: bool = False) -> None:
     """Re-raise a pyegeria exception as the correct FastAPI HTTPException."""
     if log_msg:
         logger.exception(log_msg)
     if _is_timeout_error(exc):
         raise HTTPException(status_code=504,
                             detail="Egeria did not respond in time — the server may be busy. Try again in a moment.")
-    if _is_auth_error(exc):
-        raise HTTPException(status_code=401,
-                            detail="Session expired or token invalid — please reconnect.")
+    if reading and may_not_see(exc):
+        raise HTTPException(status_code=403, detail=NO_PERMISSION_TO_SEE)
+    if _is_auth_error(exc):   # 403 "Not permitted", or 401 sign in again (by class + code, PO-9)
+        raise auth_http_exception(exc, "Session expired or token invalid — please reconnect.")
     raise HTTPException(status_code=500, detail=str(exc))
 
 _HERE = Path(__file__).parent
@@ -283,7 +279,7 @@ def list_platforms(
                 "graphQueryDepth": 1, "includeOnlyRelationships": ["DeployedOn"]}
         raw = rm.get_platforms_by_type(body=body, output_format="JSON")
     except Exception as exc:
-        _raise_http(exc, "operations: get_platforms_by_type failed")
+        _raise_http(exc, "operations: get_platforms_by_type failed", reading=True)
     out = []
     for e in (raw if isinstance(raw, list) else []):
         hdr = e.get("elementHeader") or {}
@@ -321,7 +317,7 @@ def server_report(
         rm = _runtime_manager(url, server, user_id, user_pwd)
         raw = rm.get_server_report(server_guid=guid, output_format="JSON")
     except Exception as exc:
-        _raise_http(exc, f"operations: get_server_report({guid!r}) failed")
+        _raise_http(exc, f"operations: get_server_report({guid!r}) failed", reading=True)
     el = _report_element(raw)
     if not el:
         raise HTTPException(status_code=404, detail=f"Server report for {guid!r} not found")
@@ -361,7 +357,7 @@ async def server_status_overview(
         rm = await _runtime_manager_async(url, server, user_id, user_pwd)
         stubs = [s for s in await _platform_server_guids_async(rm, platform_guid) if s.get("guid")]
     except Exception as exc:
-        _raise_http(exc, "operations: server-status discovery failed")
+        _raise_http(exc, "operations: server-status discovery failed", reading=True)
 
     sem = asyncio.Semaphore(16)
 
@@ -371,14 +367,14 @@ async def server_status_overview(
                 rep = _report_element(
                     await rm._async_get_server_report(server_guid=st["guid"], output_format="JSON")
                 ) or {}
-            except Exception:
-                rep = {}
+            except Exception as exc:
+                rep = {"serverActiveStatus": "NO_PERMISSION"} if may_not_see(exc) else {}
             return {
                 "guid":               st["guid"],
                 "serverName":         rep.get("serverName") or st.get("displayName") or "",
                 "serverType":         rep.get("serverType") or st.get("serverType") or "",
                 "description":        rep.get("description") or "",
-                "organizationName":   rep.get("organizationName") or "",
+                "organizationName":   _said(rep.get("organizationName")),
                 "serverActiveStatus": rep.get("serverActiveStatus") or "UNKNOWN",
             }
 
@@ -468,7 +464,7 @@ async def list_integration_connectors(
         ac = await _automated_curation_async(url, server, user_id, user_pwd)
         raw, is_stale, is_loading = _get_server_report_cached(rm, server_guid, cache_key)
     except Exception as exc:
-        _raise_http(exc, "operations: integration-connectors report failed")
+        _raise_http(exc, "operations: integration-connectors report failed", reading=True)
 
     if is_loading:
         return JSONResponse({"connectors": [], "total": 0, "loading": True, "stale": False})
@@ -487,6 +483,7 @@ async def list_integration_connectors(
     async def _one(c):
         guid = c.get("connectorGUID")
         async with sem:
+            refused = False
             try:
                 raw = await asyncio.wait_for(
                     ac._async_get_catalog_targets(integ_connector_guid=guid,
@@ -495,8 +492,8 @@ async def list_integration_connectors(
                     timeout=10,
                 )
                 targets = [_catalog_target(t) for t in _target_list(raw)]
-            except Exception:
-                targets = []
+            except Exception as exc:
+                targets, refused = [], may_not_see(exc)
         return {
             "connectorName":            c.get("connectorName") or "",
             "connectorGUID":            guid or "",
@@ -507,6 +504,7 @@ async def list_integration_connectors(
             "minMinutesBetweenRefresh": c.get("minMinutesBetweenRefresh"),
             "failingExceptionMessage":  c.get("failingExceptionMessage") or "",
             "catalogTargets":           targets,
+            "catalogTargetsError":      NO_PERMISSION_TO_SEE if refused else None,
         }
 
     try:
@@ -572,7 +570,7 @@ def list_governance_engines(
         rm = _runtime_manager(url, server, user_id, user_pwd)
         rep = _report_element(rm.get_server_report(server_guid=server_guid, output_format="JSON")) or {}
     except Exception as exc:
-        _raise_http(exc, "operations: governance-engines report failed")
+        _raise_http(exc, "operations: governance-engines report failed", reading=True)
     rows = []
     for g in (rep.get("governanceEngineSummaries") or []):
         if not isinstance(g, dict):
@@ -624,7 +622,7 @@ def list_engine_actions(
         ac = _automated_curation(url, server, user_id, user_pwd)
         raw = ac.find_engine_actions(search_string=search_string, page_size=500, output_format="JSON")
     except Exception as exc:
-        _raise_http(exc, "operations: find_engine_actions failed")
+        _raise_http(exc, "operations: find_engine_actions failed", reading=True)
     rows = []
     for item in (raw if isinstance(raw, list) else []):
         hdr   = item.get("elementHeader") or {}

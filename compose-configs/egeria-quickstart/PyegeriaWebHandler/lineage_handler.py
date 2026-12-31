@@ -168,7 +168,7 @@ def _serialize_search_item(el: dict) -> dict:
 @router.get("/lineage")
 def serve_lineage_explorer():
     """Serve the Lineage Explorer SPA."""
-    return FileResponse(_HTML)
+    return FileResponse(_HTML, headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/api/lineage/search")

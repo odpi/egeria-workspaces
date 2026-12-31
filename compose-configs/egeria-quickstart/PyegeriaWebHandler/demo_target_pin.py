@@ -19,7 +19,7 @@ Apache (EDGE_HEADER, see demo_auth_gate.py) this middleware replaces any other
 One place instead of ~170 parameters across the handlers, and it covers routes
 added later. Container-to-container calls (no EDGE_HEADER) are untouched.
 `/dr-egeria/process` takes its URL from a nested "environment" object instead;
-pyegeria_handler._apply_request_configuration ignores that in demo mode.
+pyegeria_handler ignores that in demo mode.
 """
 
 import json

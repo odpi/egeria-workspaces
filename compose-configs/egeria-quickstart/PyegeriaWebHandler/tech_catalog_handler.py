@@ -619,6 +619,7 @@ async def get_egeria_bearer_token(request: Request):
                              default_platform_url, demo_persona_refusal, forget_token, is_caller_password, named_user_refusal, normalize_platform_url,
                              platform_accepts_token, remember_token, resolve_platform, reusable_token, service_user, token_reuse_key,
                              token_reuse_lock)
+    from person_sign_in import note_portal_token
     ctype = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
     if ctype != "application/json":
         raise HTTPException(status_code=415, detail="Send the credentials as application/json.")
@@ -700,6 +701,8 @@ async def get_egeria_bearer_token(request: Request):
                 bind_token_platform(token, url)
                 if reuse_key:
                     remember_token(reuse_key, token)
+        if caller_pwd is None:                 # the Portal's own account: nobody's sign-in, so it can't change anything
+            note_portal_token(token)
         return JSONResponse({"token": token, "user_id": user_id, "platform_url": url})
     except Exception as exc:
         # No traceback with locals: user_pwd is in scope here, and a diagnostic traceback prints locals.

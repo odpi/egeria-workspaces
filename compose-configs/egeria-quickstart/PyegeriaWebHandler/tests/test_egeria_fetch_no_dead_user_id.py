@@ -48,7 +48,7 @@ main().catch(function(e) { console.log(JSON.stringify({ error: String(e) })); })
 
 
 def _egeria_fetch_src():
-    m = re.search(r"var _tokenRefresher = \{ refresh: null \};\n\nfunction egeriaFetch\(.*?\n\}\n", SHARED, re.S)
+    m = re.search(r"var _tokenRefresher = \{ refresh: null \};\n.*?\nfunction _egeriaSend\(.*?\n\}\n", SHARED, re.S)
     assert m, "egeriaFetch not found in static/egeria-shared-ui.js"
     return m.group(0)
 

@@ -26,6 +26,11 @@ together with local-quickstart (no gate). Use `DEMO_MODE or SERVER_MANAGED_AUTH`
 (see `_LOGIN_REQUIRED` in `pyegeria_handler.py`) for "login required", and a
 distinct `elif SERVER_MANAGED_AUTH:` branch where the behaviour differs.
 
+**Who a request is, on freshstart:** `egeria_auth.EgeriaTokenMiddleware` gives every request without an
+`X-Egeria-Token` header the signed-in person's own Egeria token, from their verified session. So a handler just
+calls `apply_token` / `async_apply_token`, as on quickstart, and must not sign in by itself.
+`tests/test_session_identity.py` calls every route as two people and lists the few that use the Portal's own account.
+
 ---
 
 ## Files that MUST stay per-env (do NOT converge or copy across envs)

@@ -45,12 +45,11 @@ _bootstrap_runtime_defaults()
 import asyncio
 import contextvars
 import concurrent.futures
-import io
 import threading
-from contextlib import asynccontextmanager, redirect_stderr, redirect_stdout
-from typing import Any, Callable
+from contextlib import asynccontextmanager
+from typing import Any, NamedTuple
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -65,6 +64,7 @@ pyegeria.enable_ssl_check = False
 pyegeria.disable_ssl_warnings = True
 
 import dr_egeria_md
+from run_output import own_output
 from demo_config import DEMO_MODE, OBSIDIAN_VAULT_URL, OBSIDIAN_GITHUB_URL, EGERIA_ADVISOR_URL, advisor_check_urls
 try:
     from demo_config import SERVER_MANAGED_AUTH
@@ -75,6 +75,11 @@ except Exception:
 # pure local-quickstart (neither flag) skips the login gate.
 _LOGIN_REQUIRED = DEMO_MODE or SERVER_MANAGED_AUTH
 from rate_limiter import limiter
+
+from egeria_error_mapping import log_refusals_in_one_line  # noqa: E402
+from person_sign_in import needs_own_sign_in  # noqa: E402
+
+log_refusals_in_one_line()
 
 
 @asynccontextmanager
@@ -146,6 +151,7 @@ app = FastAPI(
     description="POST an instruction to process a Markdown file via dr_egeria_md.process_markdown_file and get structured command status back.",
     version="1.0.0",
     lifespan=_lifespan,
+    dependencies=[Depends(needs_own_sign_in)],      # a change needs the person's own Egeria sign-in
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -245,8 +251,6 @@ if os.environ.get("PORTAL_GZIP", "1") != "0":
     app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 executor = concurrent.futures.ThreadPoolExecutor(max_workers=4)
-# Serialises _invoke_processor calls because _apply_request_configuration mutates os.environ
-_processor_lock = threading.Lock()
 
 
 class ProcessRequest(BaseModel):
@@ -490,6 +494,11 @@ async def platform_portal_config():
 
 # ── Demo page routes ───────────────────────────────────────────────────────────
 
+def _page(html_path) -> FileResponse:
+    """One of the Portal's own pages. no-cache: the browser asks for it each time, so an update shows at once."""
+    return FileResponse(str(html_path), media_type="text/html", headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/login", include_in_schema=False)
 async def login_page():
     if not _LOGIN_REQUIRED:
@@ -497,7 +506,7 @@ async def login_page():
     html_path = SCRIPT_DIR / "demo-login.html"
     if not html_path.exists():
         raise HTTPException(status_code=404, detail="Login page not found")
-    return FileResponse(str(html_path), media_type="text/html")
+    return _page(html_path)
 
 
 @app.get("/register", include_in_schema=False)
@@ -511,7 +520,7 @@ async def register_page():
     html_path = SCRIPT_DIR / "demo-register.html"
     if not html_path.exists():
         raise HTTPException(status_code=404, detail="Register page not found")
-    return FileResponse(str(html_path), media_type="text/html")
+    return _page(html_path)
 
 
 @app.get("/admin", include_in_schema=False)
@@ -525,12 +534,12 @@ async def admin_page(request: Request):
         html_path = SCRIPT_DIR / "demo-admin.html"
         if not html_path.exists():
             raise HTTPException(status_code=404, detail="Admin page not found")
-        return FileResponse(str(html_path), media_type="text/html")
+        return _page(html_path)
     if not DEMO_MODE:
         html_path = SCRIPT_DIR / "local-admin.html"
         if not html_path.exists():
             raise HTTPException(status_code=404, detail="Local admin page not found")
-        return FileResponse(str(html_path), media_type="text/html")
+        return _page(html_path)
     from demo_auth_handler import get_current_user
     from demo_db import get_engine
     from sqlalchemy.orm import Session
@@ -541,7 +550,7 @@ async def admin_page(request: Request):
     html_path = SCRIPT_DIR / "demo-admin.html"
     if not html_path.exists():
         raise HTTPException(status_code=404, detail="Admin page not found")
-    return FileResponse(str(html_path), media_type="text/html")
+    return _page(html_path)
 
 
 @app.get("/profile", include_in_schema=False)
@@ -563,7 +572,7 @@ async def profile_page(request: Request):
     html_path = SCRIPT_DIR / "demo-profile.html"
     if not html_path.exists():
         raise HTTPException(status_code=404, detail="Profile page not found")
-    return FileResponse(str(html_path), media_type="text/html")
+    return _page(html_path)
 
 
 @app.get("/privacy", include_in_schema=False)
@@ -571,7 +580,7 @@ async def privacy_page():
     html_path = SCRIPT_DIR / "demo-privacy.html"
     if not html_path.exists():
         raise HTTPException(status_code=404, detail="Privacy page not found")
-    return FileResponse(str(html_path), media_type="text/html")
+    return _page(html_path)
 
 
 @app.get("/reset-password", include_in_schema=False)
@@ -581,7 +590,7 @@ async def reset_password_page():
     html_path = SCRIPT_DIR / "demo-reset-password.html"
     if not html_path.exists():
         raise HTTPException(status_code=404, detail="Reset password page not found")
-    return FileResponse(str(html_path), media_type="text/html")
+    return _page(html_path)
 
 
 @app.get("/portal", include_in_schema=False)
@@ -602,7 +611,7 @@ async def portal_page(request: Request):
     html_path = SCRIPT_DIR / "demo-portal.html"
     if not html_path.exists():
         raise HTTPException(status_code=404, detail="Portal page not found")
-    return FileResponse(str(html_path), media_type="text/html")
+    return _page(html_path)
 
 
 def _stringify_env_value(value: Any) -> str:
@@ -613,154 +622,86 @@ def _stringify_env_value(value: Any) -> str:
     return str(value)
 
 
-def _apply_request_configuration(req: ProcessRequest) -> tuple[str, str]:
+class RunConfiguration(NamedTuple):
+    """What one run uses. Nothing here is written to os.environ, which every request shares."""
+    input_file: str
+    server: str
+    platform_url: str
+    settings: dict[str, str]        # EGERIA_ROOT_PATH, EGERIA_INBOX_PATH, EGERIA_OUTBOX_PATH, EGERIA_WIDTH
+    platforms: tuple[str, ...]      # the platforms the request names, where the Portal has no sign-in
+
+
+def _run_configuration(req: ProcessRequest) -> RunConfiguration:
+    """The request's settings, then the Portal's configuration, for this run only.
+
+    A run uses the platform, the view server, the folders and the console width. pyegeria reads the other settings
+    the plugin sends once, when the Portal starts, so they don't change a run.
+    """
     environment = req.environment or {}
-    user_profile = req.user_profile or {}
     if DEMO_MODE:
         # Public demo: the caller doesn't get to choose the platform, view
         # server or paths — those come from this container's configuration.
         # (The request's environment could otherwise point the processor, and
         # the credentials it carries, at any host.)
-        environment, user_profile = {}, {}
-
-    logger.debug(f"Request environment: {environment}")
+        environment = {}
 
     platform_url = str(
         environment.get("Egeria Platform URL")
         or environment.get("Egeria View Server URL")
         or os.environ.get("EGERIA_PLATFORM_URL", "https://host.docker.internal:9443")
     )
-
     view_server = str(
         environment.get("Egeria View Server")
         or os.environ.get("EGERIA_VIEW_SERVER", "qs-view-server")
     )
 
-    env_mappings = {
-        "Egeria Kafka Endpoint": "EGERIA_KAFKA_ENDPOINT",
-        "Egeria Jupyter": "EGERIA_JUPYTER",
-        "Dr.Egeria Outbox": "EGERIA_OUTBOX_PATH",
-        "Dr.Egeria Inbox": "EGERIA_INBOX_PATH",
-        "Egeria Integration Daemon": "EGERIA_INTEGRATION_DAEMON",
-        "Egeria Integration Daemon URL": "EGERIA_INTEGRATION_DAEMON_URL",
-        "Egeria View Server": "EGERIA_VIEW_SERVER",
-        "Egeria View Server URL": "EGERIA_VIEW_SERVER_URL",
-        "Egeria Metadata Store": "EGERIA_METADATA_STORE",
-        "Egeria Platform URL": "EGERIA_PLATFORM_URL",
-        "Egeria Engine Host": "EGERIA_ENGINE_HOST",
-        "Egeria Engine Host URL": "EGERIA_ENGINE_HOST_URL",
-        "Egeria Glossary Path": "EGERIA_GLOSSARY_PATH",
-        "Egeria Mermaid Folder": "EGERIA_MERMAID_FOLDER",
-        "Pyegeria Root": "PYEGERIA_ROOT_PATH",
-        "Pyegeria Config Directory": "PYEGERIA_CONFIG_DIRECTORY",
-        "Pyegeria User Format Sets Dir": "PYEGERIA_USER_FORMAT_SETS_DIR",
-        "Pyegeria Publishing Root": "PYEGERIA_PUBLISHING_ROOT",
-        "console_width": "EGERIA_WIDTH",
+    settings = {
+        "EGERIA_ROOT_PATH": os.environ.get("EGERIA_ROOT_PATH", "/"),
+        "EGERIA_INBOX_PATH": os.environ.get("EGERIA_INBOX_PATH", "."),
+        "EGERIA_OUTBOX_PATH": os.environ.get("EGERIA_OUTBOX_PATH", "dr-egeria-outbox"),
+        "EGERIA_WIDTH": os.environ.get("EGERIA_WIDTH", "100"),
     }
-
-    profile_mappings = {
-        "Egeria Home Glossary Name": "EGERIA_HOME_GLOSSARY_NAME",
-        "Egeria Local Qualifier": "EGERIA_LOCAL_QUALIFIER",
-        "Egeria Home Collection": "EGERIA_HOME_COLLECTION",
-    }
-
-    for config_key, env_key in env_mappings.items():
+    for config_key, name in (("Dr.Egeria Inbox", "EGERIA_INBOX_PATH"), ("Dr.Egeria Outbox", "EGERIA_OUTBOX_PATH"),
+                             ("console_width", "EGERIA_WIDTH")):
         if config_key in environment:
-            os.environ[env_key] = _stringify_env_value(environment[config_key])
-
-    # Re-apply EGERIA_ROOT_PATH if Pyegeria Root was in environment
+            settings[name] = _stringify_env_value(environment[config_key])
     if "Pyegeria Root" in environment:
         root_path = _stringify_env_value(environment["Pyegeria Root"])
         if root_path and not Path(root_path).is_absolute():
-            os.environ["EGERIA_ROOT_PATH"] = str(WORKSPACE_ROOT / root_path)
-        else:
-            os.environ["EGERIA_ROOT_PATH"] = root_path
-    
-    # Re-apply EGERIA_INBOX_PATH if it was in environment (mapped via env_mappings)
-    if "Dr.Egeria Inbox" in environment:
-        os.environ["EGERIA_INBOX_PATH"] = _stringify_env_value(environment["Dr.Egeria Inbox"])
+            root_path = str(WORKSPACE_ROOT / root_path)
+        settings["EGERIA_ROOT_PATH"] = root_path
 
-    # Log values after configuration application
-    logger.debug(f"Configured EGERIA_ROOT_PATH: {os.environ.get('EGERIA_ROOT_PATH')}")
-    logger.debug(f"Configured EGERIA_INBOX_PATH: {os.environ.get('EGERIA_INBOX_PATH')}")
+    # Where people sign in, credentials go only to the platforms in the Portal's configuration. A local Portal, which
+    # has no sign-in, also accepts the ones the request names, for this run.
+    platforms = () if _LOGIN_REQUIRED else tuple(
+        _stringify_env_value(environment[key])
+        for key in ("Egeria Platform URL", "Egeria View Server URL", "Egeria Integration Daemon URL",
+                    "Egeria Engine Host URL")
+        if environment.get(key))
 
-    # Special handling for absolute paths sent from plugin
-    if req.input_file.startswith("/"):
-        # If the file path is already absolute, we don't need to prepend anything,
-        # but we do want to check fallbacks if it's not found at the literal path.
-        logger.debug(f"Absolute path detected in request: {req.input_file}")
-    
-    for config_key, env_key in profile_mappings.items():
-        if config_key in user_profile:
-            os.environ[env_key] = _stringify_env_value(user_profile[config_key])
-
-
-
-    # Check if the file actually exists using the combination
-    current_root = os.environ.get("EGERIA_ROOT_PATH", "/")
-    current_inbox = os.environ.get("EGERIA_INBOX_PATH", ".")
-    combined_path = Path(current_root) / current_inbox / req.input_file
-    resolved_path = combined_path.resolve()
-    logger.debug(f"Combined absolute path check: {resolved_path}")
-    
-    # List of possible mount points to check if not found at the primary path
+    resolved_path = (Path(settings["EGERIA_ROOT_PATH"]) / settings["EGERIA_INBOX_PATH"] / req.input_file).resolve()
+    # Mount points to look in when the file isn't at the configured place
     mount_points = ["/work", "/coco-workbooks", "/work/Work-Obsidian"]
-    
-    if resolved_path.exists():
-        logger.debug(f"FILE FOUND at {resolved_path}. Using absolute path for processor.")
-    else:
-        logger.debug(f"FILE NOT FOUND at {resolved_path}. Checking fallback mount points...")
-        found_fallback = False
-        for mp in mount_points:
-            fallback_path = Path(mp) / req.input_file.lstrip("/")
-            if fallback_path.exists():
-                resolved_path = fallback_path.resolve()
-                logger.debug(f"FILE FOUND at fallback {resolved_path}")
-                found_fallback = True
-                break
-        
-        if not found_fallback:
-            logger.debug(f"FILE NOT FOUND in any common location.")
-            return req.input_file, view_server, platform_url
+    if not resolved_path.exists():
+        fallbacks = (Path(mp) / req.input_file.lstrip("/") for mp in mount_points)
+        found = next((p for p in fallbacks if p.exists()), None)
+        if found is None:
+            logger.debug(f"Dr.Egeria input not found: {req.input_file}")
+            return RunConfiguration(req.input_file, view_server, platform_url, settings, platforms)
+        resolved_path = found.resolve()
+    logger.debug(f"Dr.Egeria input: {resolved_path}")
 
-    # If found, use the absolute path to bypass internal library resolution issues.
-    # However, we must ensure EGERIA_OUTBOX_PATH is absolute or correctly rooted.
-    outbox = os.environ.get("EGERIA_OUTBOX_PATH", "dr-egeria-outbox")
-    
-    # Discover the correct root for the outbox based on where we found the file
-    discovered_root = "/"
-    for mp in mount_points:
-        if str(resolved_path).startswith(mp):
-            discovered_root = mp
-            break
-            
+    # The file is found, so the run gets its absolute path, and an outbox under the mount point it is in.
+    outbox = settings["EGERIA_OUTBOX_PATH"]
     if not Path(outbox).is_absolute():
-        # Force outbox to be absolute relative to the discovered root
-        absolute_outbox = str(Path(discovered_root) / outbox)
-        os.environ["EGERIA_OUTBOX_PATH"] = absolute_outbox
-        logger.debug(f"Forced absolute EGERIA_OUTBOX_PATH: {absolute_outbox}")
-
-    os.environ["EGERIA_ROOT_PATH"] = "/"
-    os.environ["EGERIA_INBOX_PATH"] = "."
-    return str(resolved_path), view_server, platform_url
+        discovered_root = next((mp for mp in mount_points if str(resolved_path).startswith(mp)), "/")
+        settings["EGERIA_OUTBOX_PATH"] = str(Path(discovered_root) / outbox)
+    settings["EGERIA_ROOT_PATH"] = "/"
+    settings["EGERIA_INBOX_PATH"] = "."
+    return RunConfiguration(str(resolved_path), view_server, platform_url, settings, platforms)
 
 
-def _run_and_capture(func: Callable, *args, **kwargs) -> str:
-    stdout_buf = io.StringIO()
-    stderr_buf = io.StringIO()
-
-    with redirect_stdout(stdout_buf), redirect_stderr(stderr_buf):
-        try:
-            func(*args, **kwargs)
-        except SystemExit:
-            pass
-
-    out = stdout_buf.getvalue()
-    err = stderr_buf.getvalue()
-    return (out + ("\n" if out and err else "") + err).strip()
-
-
-def _resolve_output_path(output_folder: str, output_file: str | None) -> str | None:
+def _resolve_output_path(output_folder: str, output_file: str | None, root: str) -> str | None:
     if not output_file:
         return None
 
@@ -773,7 +714,7 @@ def _resolve_output_path(output_folder: str, output_file: str | None) -> str | N
         if folder_path.is_absolute():
             return str(folder_path / output_file)
 
-        root_path = Path(os.environ.get("EGERIA_ROOT_PATH", ""))
+        root_path = Path(root)
         if str(root_path):
             return str(root_path / output_folder / output_file)
 
@@ -818,80 +759,73 @@ def _demo_confine(path: str, what: str) -> None:
 
 
 def _invoke_processor(req: ProcessRequest) -> ProcessResponse:
-    with _processor_lock:
-        # _apply_request_configuration works by writing os.environ, which is
-        # process-wide: restore it afterwards so one request's settings can't
-        # leak into every later request (and every other handler's defaults).
-        saved_env = dict(os.environ)
-        try:
-            return _invoke_processor_locked(req)
-        finally:
-            os.environ.clear()
-            os.environ.update(saved_env)
+    from egeria_auth import _run_platforms
+    config = _run_configuration(req)
+    reset = _run_platforms.set(config.platforms)
+    try:
+        return _run_document(req, config)
+    finally:
+        _run_platforms.reset(reset)
 
 
-def _invoke_processor_locked(req: ProcessRequest) -> ProcessResponse:
-    input_file, server, url = _apply_request_configuration(req)
+def _failure_message(answer: dict) -> str:
+    """What didn't run, from the same per-command answer the Portal's Run button gives."""
+    problems = [p for kind in ("execution_errors", "validation_errors", "warnings") for p in answer[kind]]
+    listed = "; ".join(f"{p['command']}: {p['message']}" if p["command"] else str(p["message"]) for p in problems)
+    total = answer["commands_total"]
+    count = f" {total - answer['commands_succeeded']} of {total} commands didn't complete." if total else ""
+    return f"Dr.Egeria command completed with errors.{count}{' ' + listed if listed else ''}"
 
-    cmd = dr_egeria_md.process_md_file
-    func = getattr(cmd, "callback", cmd)
-    
+
+def _run_document(req: ProcessRequest, config: RunConfiguration) -> ProcessResponse:
+    from dr_egeria_commands_handler import _build_execute_response
+
     # Ensure output_folder is also absolute if we've resolved a root
     output_folder = req.output_folder or ""
     if not Path(output_folder).is_absolute():
-        # Look for the vault root in the input_file path
+        # Look for the vault root in the input file's path
         # If input_file is /coco-workbooks/..., the root is /coco-workbooks
-        if input_file.startswith("/coco-workbooks"):
+        if config.input_file.startswith("/coco-workbooks"):
             output_folder = str(Path("/coco-workbooks") / output_folder)
-        elif input_file.startswith("/work/Work-Obsidian"):
+        elif config.input_file.startswith("/work/Work-Obsidian"):
             output_folder = str(Path("/work/Work-Obsidian") / output_folder)
-        elif input_file.startswith("/work"):
+        elif config.input_file.startswith("/work"):
              output_folder = str(Path("/work") / output_folder)
 
     if DEMO_MODE:
-        _demo_confine(input_file, "input_file")
+        _demo_confine(config.input_file, "input_file")
         if req.source_file:
             _demo_confine(req.source_file, "source_file")
         _demo_confine(output_folder or "/", "output_folder")
 
-    logger.debug(f"Invoking processor with input_file: {input_file}")
+    logger.debug(f"Invoking processor with input_file: {config.input_file}")
     logger.debug(f"Invoking processor with output_folder: {output_folder}")
 
-    console_output = _run_and_capture(
-        func,
-        input_file=req.source_file if req.source_file else input_file,
-        output_folder=output_folder,
-        directive=req.directive,
-        server=server,
-        url=url,
-        userid=req.user_id,
-        user_pass=req.user_pass,
-    )
-
-    output_file = _extract_output_file(console_output)
-    output_path = _resolve_output_path(req.output_folder, output_file)
-
-    if _console_output_indicates_error(console_output):
-        return ProcessResponse(
-            status="error",
-            message="Dr.Egeria command completed with errors.",
-            input_file=input_file,
-            output_folder=req.output_folder or "",
-            output_file=output_file,
-            output_path=output_path,
-            console_output=console_output or "(no output)",
-            environment_key=req.environment_key,
-            user_profile_key=req.user_profile_key,
+    with own_output() as printed:
+        raw = dr_egeria_md.process_markdown_file_structured(
+            input_file=req.source_file if req.source_file else config.input_file,
+            output_folder=output_folder,
+            directive=req.directive,
+            server=config.server,
+            url=config.platform_url,
+            userid=req.user_id,
+            user_pass=req.user_pass,
+            outbox_path=config.settings["EGERIA_OUTBOX_PATH"],
+            settings=config.settings,
         )
+    console_output = (printed.getvalue() + raw.get("printed", "")).strip()
+    output_file = _extract_output_file(console_output)
+    answer = _build_execute_response(raw, req.directive)
+    failed = not answer["success"] or _console_output_indicates_error(console_output)
 
     return ProcessResponse(
-        status="success",
-        message="Dr.Egeria command completed successfully.",
-        input_file=input_file,
+        status="error" if failed else "success",
+        message=_failure_message(answer) if failed else "Dr.Egeria command completed successfully.",
+        input_file=config.input_file,
         output_folder=req.output_folder or "",
         output_file=output_file,
-        output_path=output_path,
-        console_output=console_output or "(no output)",
+        output_path=_resolve_output_path(req.output_folder, output_file, config.settings["EGERIA_ROOT_PATH"]),
+        console_output=console_output or raw.get("output", "").strip() or "(no output)",
         environment_key=req.environment_key,
         user_profile_key=req.user_profile_key,
     )

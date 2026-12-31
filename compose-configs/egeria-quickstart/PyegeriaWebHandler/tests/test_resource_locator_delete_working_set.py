@@ -23,6 +23,18 @@ ME = "erin"
 SET = "WS1"
 
 
+@pytest.fixture
+def client(client):
+    """The Portal, as someone signed in to Egeria: a change needs that (person_sign_in.py)."""
+    import base64
+    import json
+    import time
+    from fastapi.testclient import TestClient
+    part = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")  # noqa: E731
+    token = f"{part({'alg': 'none'})}.{part({'sub': 'peterprofile', 'exp': int(time.time()) + 3600})}.sig"
+    return TestClient(client.app, headers={"X-Egeria-Token": token})
+
+
 def _item(rel_type, guid, type_name, at_end1, name=None, qn="", supers=(), anchor=None):
     hdr = {"guid": guid, "type": {"typeName": type_name, "superTypeNames": list(supers)}}
     if anchor:

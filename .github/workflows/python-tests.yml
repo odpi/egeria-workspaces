@@ -56,6 +56,14 @@ jobs:
       run: |
         (cd compose-configs/egeria-freshstart/PyegeriaWebHandler && pytest tests/test_shared_handlers_current_user.py)
 
+    - name: Freshstart's requests reach Egeria as the signed-in person
+      run: |
+        (cd compose-configs/egeria-freshstart/PyegeriaWebHandler && pytest tests/test_session_identity.py)
+
+    - name: Where people sign in, the Portal's platform addresses come from its configuration
+      run: |
+        (cd compose-configs/egeria-quickstart/PyegeriaWebHandler && pytest tests/test_process_platform_addresses.py)
+
     - name: WB2 clinical trials waits for the processes set-up-clinical-trial creates, and stops loudly if one never comes
       run: |
         pytest tests/test_wb2_clinical_trials_helpers.py
@@ -199,6 +207,15 @@ jobs:
       run: |
         pytest compose-configs/egeria-quickstart/PyegeriaWebHandler/tests/test_e64_cards_js.py
         pytest compose-configs/egeria-freshstart/PyegeriaWebHandler/tests/test_e64_cards_js.py
+
+    - name: How long a sign-in lasts
+      run: |
+        pytest tests/test_sign_in_length.py
+
+    - name: The owner on an information supply chain's page, stored by name or as a GUID (both stacks)
+      run: |
+        (cd compose-configs/egeria-quickstart/PyegeriaWebHandler && pytest tests/test_supply_chain_owner.py)
+        (cd compose-configs/egeria-freshstart/PyegeriaWebHandler && pytest tests/test_supply_chain_owner.py)
 
     - name: Comments and ratings, with why a rating was refused, and the Obsidian plugin's MCP token
       run: |

@@ -34,17 +34,8 @@ SERVICE_USER = "portal-service-user"
 SERVICE_PWD = "service-secret"
 
 
-# PO-78: freshstart's gate (server_auth_gate.py) needs a Portal session for every route but its public list,
-# so these tests, which check the rules behind it, call as a signed-in Portal user (a test-key session).
-PORTAL_SESSION_KEY = "po78-test-only-signing-key-0123456789abcdef"
-
-
-def _portal_session(user_id="peterprofile"):
-    from datetime import datetime, timedelta
-    import jwt
-    return jwt.encode({"sub": user_id, "role": "user", "display_name": user_id,
-                       "exp": datetime.utcnow() + timedelta(hours=8)}, PORTAL_SESSION_KEY, algorithm="HS256")
 WORDS = egeria_auth.NAMED_USER_NEEDS_PASSWORD_WORDS
+from person_sign_in import NOT_SIGNED_IN  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -57,7 +48,11 @@ def _env(monkeypatch):
     monkeypatch.setenv("EGERIA_USER_PASSWORD", SERVICE_PWD)
     monkeypatch.setattr(egeria_auth, "_TOKEN_PLATFORMS", {})
     import demo_config
-    monkeypatch.setattr(demo_config, "JWT_SECRET", PORTAL_SESSION_KEY)
+    # These rules are for a request that brings no token. With server-managed sign-in a signed-in person's request
+    # always has one (test_session_identity.py), so they are checked without it.
+    monkeypatch.setattr(demo_config, "SERVER_MANAGED_AUTH", False)
+    import demo_feedback_handler      # its administrator check reads the mode when the Portal starts
+    monkeypatch.setattr(demo_feedback_handler, "SERVER_MANAGED_AUTH", False)
 
     async def send(self, request, *a, **k):
         raise AssertionError(f"outbound call to {request.url}")
@@ -73,7 +68,6 @@ def app():
 @pytest.fixture
 def client(app):
     c = TestClient(app, raise_server_exceptions=False)
-    c.cookies.set("demo_token", _portal_session())
     return c
 
 
@@ -205,7 +199,8 @@ def test_every_platform_body_route_refuses_a_named_user_without_a_password(app, 
         body = {**required, "user_id": "peterprofile"}
         resp = client.request(sorted(r.methods)[0], _path(r), json=body)
         detail = resp.json().get("detail") if resp.headers.get("content-type", "").startswith("application/json") else None
-        if resp.status_code != 400 or detail != WORDS:
+        # A change is refused before that, for having no sign-in of the person's own (test_person_sign_in.py).
+        if (resp.status_code, detail) not in ((400, WORDS), (401, NOT_SIGNED_IN)):
             bad.append(f"{r.path}: {resp.status_code} {str(detail)[:80]}")
     assert bad == []
 

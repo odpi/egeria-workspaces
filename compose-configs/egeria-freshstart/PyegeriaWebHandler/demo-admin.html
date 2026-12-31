@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Egeria Freshstart Demo Sandbox — Admin</title>
+  <title>Egeria Freshstart · Admin</title>
   <script src="/static/app-bar.js?v=2026-10-05a"></script>
+  <script src="/static/sign-in-ended.js?v=2026-12-30"></script>
   <script src="/static/egeria-resize.js?v=2026-11-04a"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -106,7 +107,7 @@
 
 <header class="eg-appbar" data-logo="/static/egeria-logo.png"
         data-subtitle="Management Console" data-identity="none">
-  <span class="eg-app-title" id="adminTitle">Egeria Freshstart Demo Sandbox · Admin</span>
+  <span class="eg-app-title" id="adminTitle">Egeria Freshstart · Admin</span>
   <div class="eg-appbar-extras">
     <span class="user" id="adminName"></span>
     <a href="#" class="btn-sm" onclick="doLogout()">Sign Out</a>
@@ -154,12 +155,6 @@
         <option value="new">New</option>
         <option value="triaged">Triaged</option>
         <option value="actioned">Actioned</option>
-      </select>
-      <select id="fbFilterEnv" onchange="loadFeedback()" style="padding:4px 8px;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:0.82rem">
-        <option value="">All environments</option>
-        <option value="quickstart-demo">quickstart-demo</option>
-        <option value="quickstart-local">quickstart-local</option>
-        <option value="freshstart">freshstart</option>
       </select>
     </div>
     <table id="fbTable">
@@ -314,16 +309,21 @@
 
   // Auth check on load
   fetch('/api/auth/me').then(r => r.json()).then(function(d) {
-    if (!d.authenticated || d.role !== 'admin') { window.location.href = '/login'; return; }
+    if (!d.authenticated) { window.location.href = '/login'; return; }
     document.getElementById('adminName').textContent = d.user_id;
     loadOrgName();
+    if (d.role !== 'admin') {
+      document.querySelector('.tabs').style.display = 'none';
+      document.querySelector('.content').innerHTML = '<p>The Admin page is for administrators. <a href="/portal">Back to the Portal home</a></p>';
+      return;
+    }
     loadRolesAndGroups();
     loadEgeriaUsers();
   });
 
   function loadOrgName() {
     fetch('/api/platform/org-name').then(r => r.json()).then(function(d) {
-      if (d.name) document.getElementById('adminTitle').textContent = d.name + ' · Admin';
+      if (d.name) document.title = document.getElementById('adminTitle').textContent = d.name + ' · Admin';
     }).catch(() => {});
   }
 
@@ -614,8 +614,7 @@
 
   function loadFeedback() {
     var status = document.getElementById('fbFilterStatus').value;
-    var env    = document.getElementById('fbFilterEnv').value;
-    var qs = '?limit=200' + (status ? '&triage_status=' + status : '') + (env ? '&env=' + env : '');
+    var qs = '?limit=200' + (status ? '&triage_status=' + status : '');
     fetch('/api/demo-feedback/stats').then(function(r) { return r.json(); }).then(function(s) {
       document.getElementById('fbTotal').textContent     = s.total    != null ? s.total    : '—';
       document.getElementById('fbNew').textContent       = s.new      != null ? s.new      : '—';

@@ -38,3 +38,20 @@ tests/test_e64_related.py
 tests/test_analytics_models.py
 tests/test_analytics_models_js.py
 tests/test_catalog_config_models_js.py
+tests/test_supply_chain_owner.py
+# Dr.Egeria: a run's settings, output and result file belong to that run
+run_output.py
+dr_egeria_md.py
+tests/test_dr_egeria_runs.py
+# A change in Egeria needs the person's own sign-in
+person_sign_in.py
+tests/test_person_sign_in.py
+tests/test_person_sign_in_js.py
+tests/test_start_up_files_account.py
+tests/test_no_permission_words.py
+
+# The Overview's growth chart, in time order
+tests/test_overview_growth_order.py
+
+# Pages are asked for each time, so an update shows at once
+tests/test_page_cache.py

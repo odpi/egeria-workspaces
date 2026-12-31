@@ -59,3 +59,33 @@ def test_server_managed_sign_in_shows_the_user_and_log_out_not_personas():
 
 def test_log_out_button_is_in_the_header():
     assert 'id="logout-btn" onclick="doLogout()"' in PAGE
+
+
+ADMIN = (Path(__file__).resolve().parent.parent / "demo-admin.html").read_text(encoding="utf-8")
+
+
+def test_the_admin_card_is_for_administrators_and_says_what_the_page_does():
+    assert "!serverManaged || me.role === 'admin');" in PAGE
+    card = PAGE[PAGE.index("name: 'Admin',"):]
+    card = card[:card.index("},")]
+    assert "hidden: !isAdmin" in card and "Obsidian" not in card
+    assert "return !a.isDoc && !a.hidden;" in PAGE
+
+
+def test_the_admin_page_tells_others_it_is_for_administrators():
+    check = ADMIN[ADMIN.index("// Auth check on load"):ADMIN.index("function loadOrgName()")]
+    assert check.index("d.role !== 'admin'") < check.index("The Admin page is for administrators.") < check.index("loadRolesAndGroups()")
+
+
+def test_the_admin_pages_tab_has_the_sites_name():
+    assert "document.title = document.getElementById('adminTitle').textContent = d.name + ' · Admin';" in ADMIN
+    assert "Demo Sandbox" not in ADMIN
+
+
+def test_the_documentation_card_does_not_name_coco():
+    card = PAGE[PAGE.index("name: 'Egeria Workspaces Documentation',"):]
+    assert "Coco" not in card[:card.index("},")]
+
+
+def test_the_feedback_list_offers_no_quickstart_environments():
+    assert "quickstart-" not in ADMIN and "fbFilterEnv" not in ADMIN

@@ -146,7 +146,11 @@ NOT_A_SESSION = {
 @pytest.mark.parametrize("cookie", NOT_A_SESSION.values(), ids=NOT_A_SESSION.keys())
 @pytest.mark.parametrize("path", READ_ROUTES)
 def test_read_route_without_a_session_is_401(client, path, cookie):
-    _refused_api(_get(client, path, cookie))
+    r = _get(client, path, cookie)
+    if cookie == NOT_A_SESSION["expired"]:       # the person is told why: their sign-in has expired
+        assert (r.status_code, r.json()) == (401, {"detail": "Your sign-in has expired. Sign in again."})
+    else:
+        _refused_api(r)
     assert _Mint.calls == []
 
 

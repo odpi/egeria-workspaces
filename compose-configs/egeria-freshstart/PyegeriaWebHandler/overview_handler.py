@@ -2455,6 +2455,8 @@ def _compute_growth(window, n, url, server, user_id, user_pwd) -> dict:
             series, x_field="label", y_fields=["assets", "terms", "governed", "products"],
             title="Catalog Growth", x_label="Snapshot", y_label="Count",
         )
+        if growth_chart:                     # the snapshots in time order; Vega sorts names by the alphabet by itself
+            growth_chart["encoding"]["x"]["sort"] = None
 
     payload = {"series": series, "window": window, "points": n,
                "rangeFrom": series[0]["date"] if series else None,

@@ -280,7 +280,8 @@ the container's copy is lost without a warning. Re-run the source
 The Local Dashboards page itself has a **▶ Run Dr.Egeria Document** button
 in the header. It opens a panel where you paste a full Dr.Egeria markdown
 document (single command or many, same syntax as any `.dr-egeria.md` file)
-and hit Validate or Process. This calls
+and hit Validate or Process. Running a Dr.Egeria document needs your Egeria
+sign-in. This calls
 `POST /api/dr-egeria/execute-document`
 (`dr_egeria_commands_handler.py`), which runs in the same backend process
 that serves this page — so it writes to Egeria and to the local file this

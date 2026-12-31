@@ -11,6 +11,7 @@ Endpoints:
 
 from egeria_auth import service_password  # PO-45: no built-in service password
 import os
+import re
 from egeria_auth import apply_token
 from typing import Optional
 
@@ -156,16 +157,23 @@ def _extract_all_rels(element: dict) -> dict:
     return result
 
 
+_GUID_RE = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.I)
+
+
 def _owner_ref(element: dict) -> dict | None:
-    """The Ownership classification's owner as a cross-linkable reference."""
+    """The Ownership classification's owner: a cross-linkable reference when it is stored as a GUID.
+
+    An owner may also be stored by name (a user id, a person's name, a qualified name). That can't be looked up as an
+    element, so the name is the text to show and guid is empty: the page then offers no link."""
     own = _header(element).get("ownership") or {}
     cp = own.get("classificationProperties") or {}
     g = cp.get("owner")
     if not g:
         return None
+    is_guid = bool(_GUID_RE.fullmatch(str(g)))
     return {
-        "guid":           g,
-        "displayName":    "",                       # filled in by the detail route
+        "guid":           g if is_guid else "",
+        "displayName":    "" if is_guid else str(g),  # a GUID's name is filled in by the detail route
         "typeName":       cp.get("ownerTypeName") or "",
         "superTypeNames": [],
         "ownerPropertyName": cp.get("ownerPropertyName") or "",

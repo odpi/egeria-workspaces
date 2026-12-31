@@ -591,7 +591,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
      browsers that cached the file before that header existed. -->
 <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
 <script>window.EGERIA_FOR_LINEAGE = true;</script>
-<script src="/static/egeria-shared-ui.js?v=2026-12-30-not-recommended"></script>
+<script src="/static/egeria-shared-ui.js?v=2026-12-30-sign-in-words"></script>
 
 <script>
 'use strict';
@@ -1697,8 +1697,11 @@ function SavedQueries({ creds, onOpenInBuilder }) {
     if (!window.confirm('Delete saved query "' + q.name + '"? This cannot be undone.')) return;
     setBusyGuid(q.guid);
     egeriaFetch('/api/insights/queries/' + q.guid, creds, { method: 'DELETE' })
-      .then(function() { setBusyGuid(null); load(); })
-      .catch(function() { setBusyGuid(null); });
+      .then(function(r) {
+        if (!r.ok) return r.json().catch(function() { return {}; }).then(function(d) { throw new Error(d.detail || ('HTTP ' + r.status)); });
+        setBusyGuid(null); load();
+      })
+      .catch(function(e) { setBusyGuid(null); setNote(q.guid, 'Delete failed: ' + (e && e.message || e)); });
   }
   function doToggleFavorite(q) {
     // Optimistic — flip locally immediately, reconcile with the server's
@@ -1708,8 +1711,10 @@ function SavedQueries({ creds, onOpenInBuilder }) {
     setQueries(function(prev) { return prev.map(function(x){ return x.guid === q.guid ? Object.assign({}, x, { favorite: next }) : x; }); });
     egeriaFetch('/api/insights/queries/' + q.guid + '/favorite', creds, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ favorite: next })
-    }).then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); })
-      .catch(function() { load(); });
+    }).then(function(r) {
+        if (!r.ok) return r.json().catch(function() { return {}; }).then(function(d) { throw new Error(d.detail || ('HTTP ' + r.status)); });
+      })
+      .catch(function(e) { load(); setNote(q.guid, 'The favorite was not saved: ' + (e && e.message || e)); });
   }
   function toggleResults(q) {
     if (expandedGuid === q.guid) { setExpandedGuid(null); return; }

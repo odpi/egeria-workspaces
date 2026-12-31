@@ -29,6 +29,7 @@ const el = (tag, props, ...kids) => ({ tag, props: props || {}, kids: kids.flat(
 const useColumnResize = () => ({ defaultW: 1 }), applySort = l => l, simplePillRow = () => null, pad = {};
 const thSortable = () => el('th');
 const sent = [];
+const fetch = async () => ({ ok: ME !== null, json: async () => ME });      // /api/auth/me
 const egeriaFetch = (url, creds, o) => {
   if (o && o.method === 'POST') { sent.push(JSON.parse(o.body)); return Promise.resolve({ ok: true, json: async () => ({}) }); }
   const d = url.includes('platforms') ? { platforms: [{ guid: 'g', displayName: 'P' }] } : { users: USERS };
@@ -67,7 +68,8 @@ def test_expiring_a_digital_accounts_credentials_warns_first(tmp_path):
     code = page[page.index("var USER_STATUS_LABEL"):page.index("function App()", page.index("function UsersTab("))]
     cases = [[u["userName"], s] for u in USERS for s in ("CREDENTIALS_EXPIRED", "DISABLED")]
     file = tmp_path / "tab.js"
-    file.write_text(f"const USERS = {json.dumps(USERS)}, CASES = {json.dumps(cases)};\n{_REACT}{code}{_DRIVE}", encoding="utf-8")
+    file.write_text(f"const ME = {json.dumps({'server_managed_auth': True, 'role': 'admin'})};\n"
+                    f"const USERS = {json.dumps(USERS)}, CASES = {json.dumps(cases)};\n{_REACT}{code}{_DRIVE}", encoding="utf-8")
     run = subprocess.run(["node", str(file)], capture_output=True, text=True, timeout=30)
     assert run.returncode == 0, run.stderr[-1500:]
     result = json.loads(run.stdout)
@@ -77,6 +79,25 @@ def test_expiring_a_digital_accounts_credentials_warns_first(tmp_path):
     assert len(words) == 1 and "DIGITAL" in words[0] and "connector" in words[0]
     assert result["cancelled"] == 0 and all(r["sent"] == 0 for r in result["seen"].values())   # nothing until confirmed
     assert result["sent"] == [{"platform_guid": "g", "platform_name": "P", "user_id": "robot", "status": "CREDENTIALS_EXPIRED"}]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+@pytest.mark.parametrize("me, offered", [
+    ({"server_managed_auth": True, "role": "admin"}, 3), ({"server_managed_auth": True, "role": "user"}, 0),
+    ({"server_managed_auth": True, "authenticated": False}, 0), (None, 0), ({"server_managed_auth": False}, 3)])
+def test_only_an_administrator_is_offered_set_status(tmp_path, me, offered):
+    page = PAGE.read_text(encoding="utf-8")
+    code = page[page.index("var USER_STATUS_LABEL"):page.index("function App()", page.index("function UsersTab("))]
+    drive = _DRIVE[:_DRIVE.index("(async () => {")] + """
+(async () => { const page = await render();
+  const rows = all(page, n => n.tag === 'tr' && n.props.key);
+  console.log(JSON.stringify([rows.length, rows.filter(r => all(r, n => n.tag === 'select').length).length]));
+})().catch(e => { console.error(e); process.exit(1); });"""
+    file = tmp_path / "tab.js"
+    file.write_text(f"const ME = {json.dumps(me)}, USERS = {json.dumps(USERS)};\n{_REACT}{code}{drive}", encoding="utf-8")
+    run = subprocess.run(["node", str(file)], capture_output=True, text=True, timeout=30)
+    assert run.returncode == 0, run.stderr[-1500:]
+    assert json.loads(run.stdout) == [3, offered]           # every account is listed for everyone
 
 
 @pytest.mark.parametrize("user, status, answer", [
