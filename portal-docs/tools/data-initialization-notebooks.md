@@ -40,7 +40,7 @@ A notebook runs inside the Portal's own container (`quickstart-pyegeria-web`), n
 
 - **In its own folder,** so relative paths such as `./data/sales.csv`, and `%run other-notebook.ipynb` for a notebook beside it, work as they do in Jupyter.
 - **As the run-as user** from the manifest, using the same `userid` rules as Dr.Egeria files (see [Run-as identity](data-initialization-manifests.md#run-as-identity)). The notebook receives that user as the environment variables `EGERIA_USER` and `EGERIA_USER_PASSWORD`. With no `userid`, it gets the Portal's own `EGERIA_USER` (shown as **default user** in the panel).
-- **With the Portal's Python environment:** its pyegeria release (6.2.x), `pandas`, `requests`, `sqlalchemy`, `psycopg2`, `rich` and `nest_asyncio`. `matplotlib` is not installed, and nor is anything that only the Jupyter image has, such as its `commands.*` modules.
+- **With the Portal's Python environment:** its pyegeria release (6.4.0 or later), `pandas`, `requests`, `sqlalchemy`, `psycopg2`, `rich` and `nest_asyncio`. `matplotlib` is not installed, and nor is anything that only the Jupyter image has, such as its `commands.*` modules.
 - **Using the `python3` kernel,** whatever kernel the notebook names.
 - **With no keyboard,** so a cell that calls `input()` fails at once rather than waiting.
 - **Within time limits:** 10 minutes per cell (`BOOTSTRAP_NOTEBOOK_CELL_TIMEOUT_SECONDS`), 3 minutes for a cell tagged [`check-only`](#check-only-cells) (`BOOTSTRAP_NOTEBOOK_CHECK_CELL_TIMEOUT_SECONDS`), and 15 minutes for the whole notebook (`BOOTSTRAP_BATCH_TIMEOUT_SECONDS`).

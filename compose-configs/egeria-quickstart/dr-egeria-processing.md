@@ -53,7 +53,7 @@ re-exported in `pyegeria.view.md_processing_utils` and the main processing routi
 date with any changes to the command handler interfaces.
 
 There are a number of design, debugging and implementation issues to resolve. 
-1) Currently, PyegeriaWebHandler does not support the full command set of Dr.Egeria. Dr.Egeria currently has 10 command families and over 120 commands - and continues to expand.
+1) Currently, PyegeriaWebHandler does not support the full command set of Dr.Egeria. Dr.Egeria has 24 command families and over 500 commands, and continues to expand.
 2) Because Dr.Egeria continues to evolve, it would be best if the PyegeriaWebHandler could automatically support new commands as they are added to Dr.Egeria, without needing manual updates to the handler. 
 This would require some way for the handler to discover available command handlers from pyegeria and dispatch to them dynamically, rather than relying on a hardcoded list of supported commands.
 During deployment, the latest version of pyegeria can be installed from pypi - and potentially refreshed at need.

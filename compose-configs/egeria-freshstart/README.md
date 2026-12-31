@@ -31,7 +31,8 @@ These scripts:
 3. generate `.env` in this directory,
 4. start the freshstart compose stack.
 
-`./fresh-start-local` then waits (up to about 10 minutes) for `freshstart-egeria-main` to report healthy, as
+`./fresh-start-local` then waits (up to about 10 minutes) for Egeria (the service `freshstart-egeria-main`, whose container
+is called `egeria-freshstart-freshstart-egeria-main-1`) to report healthy, as
 `./quick-start-local` does for quickstart, and warns if it does not; the stack is left running either way.
 
 They also build `freshstart-egeria-main` from `Dockerfile-egeria-platform`, which copies
@@ -163,10 +164,12 @@ between freshstart/quickstart/`--demo`, see
 2. Start the stack: `./fresh-start-local`. The script stops with an explanation if a required value is missing.
 3. Open `https://localhost:7843/login` (accept the self-signed cert warning once)
 4. Sign in with `bootstrap` / `secret`
-5. If redirected to the password-change form, set a new password and continue.
+5. Sign in as bootstrap and choose your own password before you create other users. If the password-change form does not
+   open by itself, click **Set new password** on the sign-in page.
    **Then update `EGERIA_ADMIN_CALLER_PASSWORD` in `.env` to the new password and run `./fresh-start-local` again**:
    the Portal signs in to Egeria as `bootstrap` for its own work, so it needs bootstrap's current password.
-6. Go to **Admin → Egeria Users** to create accounts for your team
+6. Go to **Admin → Egeria Users** to create accounts for your team. To use notebooks, create one for Jupyter too: see
+   [Required `.env` settings](#required-env-settings).
    - The list shows people's accounts. Tick **Show digital accounts** to see the system and service accounts too
      (Egeria servers and connectors may sign in with them, so deleting one asks you to confirm).
    - **Disable** blocks a sign-in and **Enable** allows it again; both keep the password.
@@ -199,6 +202,9 @@ EGERIA_ADMIN_CALLER_PASSWORD=bootstraps-current-password
   to configure an MCP client such as the Call Dr. Egeria Obsidian plugin. If it is unset the MCP endpoints are off and
   say so. The value this stack used to publish is refused (`./fresh-start-local` stops, and the
   Portal won't start with it), because anyone who could reach the Portal's port could drive the MCP tools with it.
+
+- `JUPYTER_EGERIA_USER` and `JUPYTER_EGERIA_USER_PASSWORD`: the Egeria account that notebooks use, needed only for
+  notebooks. There is no default. [Start-Here.md](Start-Here.md), which Jupyter shows, says how to set them.
 
 `./fresh-start-local` rewrites `.env` on every run but keeps these values. It writes the file private (mode 600);
 never commit it.

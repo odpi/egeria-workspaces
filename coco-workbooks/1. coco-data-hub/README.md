@@ -37,7 +37,8 @@ governance definitions this directory links to are created there.
 
 This directory also needs two of the optional runtimes in
 [`compose-configs/optional-associated-runtimes`](../../compose-configs/optional-associated-runtimes/README.md),
-running alongside `egeria-quickstart`:
+running alongside `egeria-quickstart`.  Unity Catalog starts with it; Airflow and Marquez need
+`./quick-start-local --with-airflow-marquez`:
 
 * **Unity Catalog** ([unity-catalog/](../../compose-configs/optional-associated-runtimes/unity-catalog/README.md)) -
   `setting-up-the-data-hub.ipynb` catalogues it, and adds its `clinical_trials` catalog to the data hub.
@@ -50,8 +51,9 @@ running alongside `egeria-quickstart`:
 
 Airflow reports what each DAG reads and writes as OpenLineage events.  For those events to reach Egeria:
 
-1. Point Airflow at Egeria's OpenLineage topic, from the `airflow-marquez` directory: `./switch-lineage.sh egeria`
-   (or `both` to keep sending them to Marquez too).  The events go through the OpenLineage proxy in `shared-infra`
+1. Start Airflow and Marquez, with `./quick-start-local --with-airflow-marquez`.  Airflow sends its events to both Egeria and
+   Marquez unless you have changed that with `./switch-lineage.sh`; to go back to both, run `./switch-lineage.sh both` in the
+   `airflow-marquez` directory.  The events for Egeria go through the OpenLineage proxy in `shared-infra`
    to the Kafka topic `openlineage.events`.
 2. Run [receiving-open-lineage-events.ipynb](receiving-open-lineage-events.ipynb) - step 12 - which makes Egeria's
    `OpenLineageKafkaListener` integration connector listen to `openlineage.events`.  It runs **after step 11**,

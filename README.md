@@ -111,6 +111,8 @@ NO_CACHE=1 ./quick-start-local
 ./quick-start-local --skip-unity-catalog     # skip the Unity Catalog demo containers
 ```
 
+The Coco Data Hub and clinical trials workbooks need Airflow and Marquez: start them with `--with-airflow-marquez` before you load the Data Hub set.
+
 Airflow (`http://localhost:8072`) and Marquez (`http://localhost:3000`) send their OpenLineage events to Egeria through the shared OpenLineage proxy, so the lineage appears in the portal's `/lineage` tool. Their ports stay bound to `127.0.0.1` even with `--demo` or `--lan`, because Airflow's default login can run code and Marquez has no login. The first run builds the Airflow image, which takes several minutes. See the [optional runtimes README](compose-configs/optional-associated-runtimes/README.md) for details.
 
 ---
@@ -160,7 +162,7 @@ generated for you). The [Freshstart README](compose-configs/egeria-freshstart/RE
 
 Portal: `https://localhost:7843` · Platform: `https://localhost:8443` · Jupyter: `http://localhost:7888`
 
-When the script finishes, allow about 4 minutes for Egeria's servers to start before you sign in (see the
+When the script finishes, Egeria's servers are still starting. You can usually sign in after a minute; on a slower machine allow about 4 (see the
 [Freshstart README](compose-configs/egeria-freshstart/README.md#first-run) for the first sign-in).
 
 ### Quickstart vs Freshstart — detailed comparison
@@ -242,7 +244,7 @@ The portal at `https://localhost:8843` (quickstart) or `https://localhost:7843` 
 | Tile | Path | What it does |
 |------|------|--------------|
 | 📚 Egeria Workspaces Docs | `/docs/` | User guides, Dr. Egeria templates, Coco scenario walkthroughs, admin docs |
-| ⚙️ Admin | `/admin` | Manage the Obsidian session lock, view audit log, add reservations *(freshstart only)* |
+| ⚙️ Admin | `/admin` | **Data Initialization** loads content, such as the Coco workbooks. Where people sign in to the Portal, administrators also manage accounts here |
 | 📖 Egeria Documentation | `egeria.ai` ↗ | Official Egeria project documentation and community resources |
 | 📚 Egeria JavaDocs | external ↗ | Java API reference for the Egeria platform and connectors |
 | 🐍 Python API | `/egeria-explorer#python-api` | pyegeria client reference — classes and methods by domain |
@@ -394,6 +396,8 @@ Ports follow a consistent scheme so both environments can run simultaneously wit
 | DataHub (UI / API) | **`8870`** / `8871` | *`7870` / `7871`* (unused) | `9002` / `8080` | optional runtime, one instance, `127.0.0.1` only |
 | Obsidian (web / https) | **`8860`** / `8861` | — | `3000` / `3001` | optional |
 | NATS (client / monitoring) | `4222` / `8222` | `4222` / `8222` | same | optional runtime, one instance, `127.0.0.1` only |
+| Airflow | `8072` | — | same | optional runtime, needed by the Data Hub workbooks, `127.0.0.1` only |
+| Marquez (UI / API / admin) | `3000` / `5050` / `5051` | — | same | optional runtime, starts with Airflow, `127.0.0.1` only |
 | Shared Kafka | `9192`–`9194` | `9192`–`9194` | same | **fixed — shared-infra** |
 | Shared PostgreSQL | `5442` | `5442` | same | **fixed — shared-infra** |
 | Shared OpenLineage proxy | `6000` / `6001` | `6000` / `6001` | same | shared-infra |
