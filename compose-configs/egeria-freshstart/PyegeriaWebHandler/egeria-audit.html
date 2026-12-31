@@ -689,6 +689,14 @@ function UsersTab({ creds }) {
   var _platErr  = useState(''), platErr  = _platErr[0],  setPlatErr  = _platErr[1];
   var _usersErr = useState(''), usersErr = _usersErr[0], setUsersErr = _usersErr[1];
   var _attempt  = useState(0),  attempt  = _attempt[0],  setAttempt  = _attempt[1];
+  var _admin    = useState(false), isAdmin = _admin[0],  setIsAdmin  = _admin[1];
+
+  // Only an administrator is offered "Set status…"; the server checks it again.
+  useEffect(function() {
+    fetch('/api/auth/me').then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(me){ setIsAdmin(!!me && (me.server_managed_auth === false || me.role === 'admin')); })
+      .catch(function(){ setIsAdmin(false); });
+  }, []);
 
   useEffect(function() {
     egeriaFetch('/api/audit/platforms', creds)
@@ -806,7 +814,7 @@ function UsersTab({ creds }) {
                 el('td', { style: td }, _typeLabel(u.userAccountType)),
                 el('td', { style: td }, u.displayName || ''),
                 el('td', { style: td }, _statusLabel(u.userAccountStatus)),
-                el('td', { style: td }, u.userAccountStatus !== 'NO_PERMISSION' && el('select', { value: '', onClick: function(e){ e.stopPropagation(); },
+                el('td', { style: td }, isAdmin && u.userAccountStatus !== 'NO_PERMISSION' && el('select', { value: '', onClick: function(e){ e.stopPropagation(); },
                     onChange: function(e){ if (e.target.value) setConfirm({ user: u, status: e.target.value }); },
                     style: { fontSize: 11, background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--accent)', borderRadius: 4, cursor: 'pointer' } },
                     [el('option', { key: '_', value: '' }, 'Set status…')].concat(USER_STATUSES.filter(function(s){ return s !== u.userAccountStatus; }).map(function(s){ return el('option', { key: s, value: s }, _statusLabel(s)); })))));

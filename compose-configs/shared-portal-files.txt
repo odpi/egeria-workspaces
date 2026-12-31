@@ -52,3 +52,6 @@ tests/test_no_permission_words.py
 
 # The Overview's growth chart, in time order
 tests/test_overview_growth_order.py
+
+# Pages are asked for each time, so an update shows at once
+tests/test_page_cache.py

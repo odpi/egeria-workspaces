@@ -76,7 +76,10 @@ except Exception:
 _LOGIN_REQUIRED = DEMO_MODE or SERVER_MANAGED_AUTH
 from rate_limiter import limiter
 
+from egeria_error_mapping import log_refusals_in_one_line  # noqa: E402
 from person_sign_in import needs_own_sign_in  # noqa: E402
+
+log_refusals_in_one_line()
 
 
 @asynccontextmanager
@@ -491,6 +494,11 @@ async def platform_portal_config():
 
 # ── Demo page routes ───────────────────────────────────────────────────────────
 
+def _page(html_path) -> FileResponse:
+    """One of the Portal's own pages. no-cache: the browser asks for it each time, so an update shows at once."""
+    return FileResponse(str(html_path), media_type="text/html", headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/login", include_in_schema=False)
 async def login_page():
     if not _LOGIN_REQUIRED:
@@ -498,7 +506,7 @@ async def login_page():
     html_path = SCRIPT_DIR / "demo-login.html"
     if not html_path.exists():
         raise HTTPException(status_code=404, detail="Login page not found")
-    return FileResponse(str(html_path), media_type="text/html")
+    return _page(html_path)
 
 
 @app.get("/register", include_in_schema=False)
@@ -512,7 +520,7 @@ async def register_page():
     html_path = SCRIPT_DIR / "demo-register.html"
     if not html_path.exists():
         raise HTTPException(status_code=404, detail="Register page not found")
-    return FileResponse(str(html_path), media_type="text/html")
+    return _page(html_path)
 
 
 @app.get("/admin", include_in_schema=False)
@@ -526,12 +534,12 @@ async def admin_page(request: Request):
         html_path = SCRIPT_DIR / "demo-admin.html"
         if not html_path.exists():
             raise HTTPException(status_code=404, detail="Admin page not found")
-        return FileResponse(str(html_path), media_type="text/html")
+        return _page(html_path)
     if not DEMO_MODE:
         html_path = SCRIPT_DIR / "local-admin.html"
         if not html_path.exists():
             raise HTTPException(status_code=404, detail="Local admin page not found")
-        return FileResponse(str(html_path), media_type="text/html")
+        return _page(html_path)
     from demo_auth_handler import get_current_user
     from demo_db import get_engine
     from sqlalchemy.orm import Session
@@ -542,7 +550,7 @@ async def admin_page(request: Request):
     html_path = SCRIPT_DIR / "demo-admin.html"
     if not html_path.exists():
         raise HTTPException(status_code=404, detail="Admin page not found")
-    return FileResponse(str(html_path), media_type="text/html")
+    return _page(html_path)
 
 
 @app.get("/profile", include_in_schema=False)
@@ -564,7 +572,7 @@ async def profile_page(request: Request):
     html_path = SCRIPT_DIR / "demo-profile.html"
     if not html_path.exists():
         raise HTTPException(status_code=404, detail="Profile page not found")
-    return FileResponse(str(html_path), media_type="text/html")
+    return _page(html_path)
 
 
 @app.get("/privacy", include_in_schema=False)
@@ -572,7 +580,7 @@ async def privacy_page():
     html_path = SCRIPT_DIR / "demo-privacy.html"
     if not html_path.exists():
         raise HTTPException(status_code=404, detail="Privacy page not found")
-    return FileResponse(str(html_path), media_type="text/html")
+    return _page(html_path)
 
 
 @app.get("/reset-password", include_in_schema=False)
@@ -582,7 +590,7 @@ async def reset_password_page():
     html_path = SCRIPT_DIR / "demo-reset-password.html"
     if not html_path.exists():
         raise HTTPException(status_code=404, detail="Reset password page not found")
-    return FileResponse(str(html_path), media_type="text/html")
+    return _page(html_path)
 
 
 @app.get("/portal", include_in_schema=False)
@@ -603,7 +611,7 @@ async def portal_page(request: Request):
     html_path = SCRIPT_DIR / "demo-portal.html"
     if not html_path.exists():
         raise HTTPException(status_code=404, detail="Portal page not found")
-    return FileResponse(str(html_path), media_type="text/html")
+    return _page(html_path)
 
 
 def _stringify_env_value(value: Any) -> str:

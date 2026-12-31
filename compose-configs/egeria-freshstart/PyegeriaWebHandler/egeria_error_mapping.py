@@ -153,6 +153,20 @@ def may_not_see(exc: BaseException) -> bool:
     return auth_error_status(exc) == 403
 
 
+def _refusal_in_one_line(record) -> None:
+    exc = record["exception"] and record["exception"].value
+    if exc is not None and may_not_see(exc):
+        level = logger.level("WARNING")
+        record["level"] = type(record["level"])(level.name, level.no, level.icon)
+        record["message"] += ": not permitted (403)"
+        record["exception"] = None
+
+
+def log_refusals_in_one_line() -> None:
+    """Egeria refusing someone (403) is an ordinary answer: whichever handler logs it, it is one line, without a trace."""
+    logger.configure(patcher=_refusal_in_one_line)
+
+
 def _as_code(value) -> Optional[int]:
     try:
         return int(value)

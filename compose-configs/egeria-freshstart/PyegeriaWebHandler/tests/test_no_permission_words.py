@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
+from loguru import logger
 from pyegeria.core._exceptions import PyegeriaUnauthorizedException
 
 HERE = Path(__file__).resolve().parent.parent
@@ -201,6 +202,39 @@ def test_one_account_that_may_not_be_seen_says_so_and_the_others_show(client, mo
     assert r.status_code == 200
     rows = next(v for v in r.json().values() if isinstance(v, list))
     assert {u["userName"]: u["userAccountStatus"] for u in rows} == {"a": "NO_PERMISSION", "b": "AVAILABLE"}
+
+
+# ── the log ─────────────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def log():
+    """What the Portal writes to its log, with its own rule for refusals (pyegeria_handler sets it at start-up)."""
+    import pyegeria_handler  # noqa: F401
+    lines = []
+    sink = logger.add(lines.append, level="DEBUG", format="{level}|{message}\n{exception}")
+    yield lines
+    logger.remove(sink)
+
+
+def _about(log, words):
+    return ["".join(m).strip() for m in log if words in m]
+
+
+def test_someone_not_allowed_is_one_line_in_the_log(client, monkeypatch, log):
+    _officer(monkeypatch, listing=Refused("no"))
+    assert _users(client).status_code == 403
+    assert _about(log, "get_user_list failed") == ["WARNING|audit: get_user_list failed: not permitted (403)"]
+    _runtime(monkeypatch, _async_get_server_report=_refuses(Refused("no")))
+    assert _until_loaded(client).status_code == 403
+    assert [m for m in log if "Traceback" in m] == [] and [m for m in log if m.startswith("ERROR")] == []
+
+
+@pytest.mark.parametrize("exc", [RuntimeError("down"), Expired("ended")])
+def test_any_other_failure_keeps_its_trace(client, monkeypatch, log, exc):
+    _officer(monkeypatch, listing=exc)
+    assert _users(client).status_code in (200, 401, 500)
+    [said] = _about(log, "get_user_list failed") or _about(log, "raw user-accounts fetch failed")
+    assert said.startswith("ERROR|") and "Traceback" in said and "not permitted (403)" not in said.splitlines()[0]
 
 
 # ── the pages ───────────────────────────────────────────────────────────────────

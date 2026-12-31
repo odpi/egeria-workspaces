@@ -147,4 +147,4 @@ def get_governance_metrics(
 def governance_metrics_page():
     if not _HTML.exists():
         raise HTTPException(status_code=404, detail="governance-metrics.html not found")
-    return FileResponse(_HTML)
+    return FileResponse(_HTML, headers={"Cache-Control": "no-cache"})
