@@ -62,3 +62,12 @@ def test_the_exchange_folders_are_made_before_their_permissions_are_set(stack):
     exchange = {name: number for name, number in made if name.startswith(f"exchange-{stack}/")}
     assert f"exchange-{stack}/landing-area" in exchange and f"exchange-{stack}/distribution-hub/surveys" in exchange
     assert max(exchange.values()) < permissions
+
+
+@pytest.mark.parametrize("stack", STACKS)
+def test_the_secrets_can_be_written_after_they_are_installed(stack):
+    """Egeria keeps changed passwords in its user directory, one of these files."""
+    lines = (ROOT / STACKS[stack]).read_text().splitlines()
+    installed = next(n for n, line in enumerate(lines) if line.startswith("python3 compose-configs/shared-infra/install-secrets.py"))
+    started = next(n for n, line in enumerate(lines) if line.startswith("compose-configs/shared-infra/ensure-shared-infra.sh"))
+    assert installed < lines.index('prepare_runtime_dir "$RUNTIME_SECRETS_DIR"') < started

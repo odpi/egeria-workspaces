@@ -31,8 +31,8 @@ def test_files_from_elsewhere_stay_and_shipped_ones_are_refreshed(script, tmp_pa
     (tmp_path / RUNTIME / "resource-explorer.omsecrets").write_text("theirs")
     folder = os.stat(tmp_path / RUNTIME).st_ino
 
-    remove = 'safe_rm_rf() { rm -rf "$1"; }\n'
-    subprocess.run(["bash", "-euo", "pipefail", "-c", remove + part], cwd=tmp_path, check=True, timeout=30)
+    helpers = 'safe_rm_rf() { rm -rf "$1"; }\nprepare_runtime_dir() { chmod -R a+rwX "$1"; }\n'
+    subprocess.run(["bash", "-euo", "pipefail", "-c", helpers + part], cwd=tmp_path, check=True, timeout=30)
 
     assert sorted(p.name for p in (tmp_path / RUNTIME).iterdir()) == sorted([*shipped, "resource-explorer.omsecrets"])
     assert (tmp_path / RUNTIME / "resource-explorer.omsecrets").read_text() == "theirs"

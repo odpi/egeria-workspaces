@@ -168,6 +168,9 @@ mkdir -p "$RUNTIME_SECRETS_DIR"
 echo "[fresh-start-local] Installing runtime secrets from templates in ${TEMPLATE_SECRETS_DIR} (existing files are kept)..."
 compose-configs/shared-infra/gen-env.sh
 python3 compose-configs/shared-infra/install-secrets.py --keep-existing "${TEMPLATE_SECRETS_DIR}" "$RUNTIME_SECRETS_DIR"
+# Again, now that the files are there: on Linux, Egeria must be able to write to its user directory, or it can't keep a
+# changed password.
+prepare_runtime_dir "$RUNTIME_SECRETS_DIR"
 
 TARGET_SERVER_DIR="runtime-volumes/freshstart-platform-data/data/servers"
 echo "[fresh-start-local] Copying freshstart server configurations to ${TARGET_SERVER_DIR}..."
