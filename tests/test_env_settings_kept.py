@@ -67,3 +67,27 @@ def test_the_lines_are_kept_as_written_and_never_printed(stack, tmp_path):
         assert [line for line in made if "kept-value" in line] == ["export " + lines[0], *lines[1:]]
         assert not any("SOMETHING_ELSE" in line for line in made)
     assert (folder / ".env").stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.parametrize("env_file, shell, demo, address, warned", [
+    ("", {}, 0, "127.0.0.1", False),
+    ("OBSIDIAN_BIND_ADDR=10.0.0.5\n", {}, 0, "10.0.0.5", True),
+    ("OBSIDIAN_BIND_ADDR=10.0.0.4\nexport OBSIDIAN_BIND_ADDR = '10.0.0.5'  # mine\nOBSIDIAN_PASSWORD=   \n", {}, 0, "10.0.0.5", True),
+    ("OBSIDIAN_BIND_ADDR=\"10.0.0.5\"\nOBSIDIAN_PASSWORD='a #kept$value'\n", {}, 0, "10.0.0.5", False),
+    ("OBSIDIAN_BIND_ADDR=10.0.0.5\n", {"OBSIDIAN_PASSWORD": "kept-value"}, 0, "10.0.0.5", False),
+    ("OBSIDIAN_BIND_ADDR=10.0.0.5\nOBSIDIAN_PASSWORD=kept-value\n", {"OBSIDIAN_PASSWORD": ""}, 0, "10.0.0.5", True),
+    ("OBSIDIAN_BIND_ADDR=10.0.0.5\n", {"OBSIDIAN_BIND_ADDR": "127.0.0.2"}, 0, "127.0.0.2", False),
+    ("OBSIDIAN_BIND_ADDR=0.0.0.0\n", {}, 1, "0.0.0.0", False),
+])
+def test_the_summary_shows_the_address_that_compose_uses(env_file, shell, demo, address, warned, tmp_path):
+    script = (ROOT / "quick-start-local").read_text()
+    part = script[script.index("_compose_setting() {"):script.index('if [[ "$SKIP_UNITY_CATALOG" -eq 0 ]]; then\n  echo "  - Unity')]
+    folder = tmp_path / "compose-configs/egeria-quickstart"
+    folder.mkdir(parents=True)
+    (folder / ".env").write_text(env_file)
+    done = subprocess.run(["bash", "-euo", "pipefail", "-c", f"DEMO_MODE_FLAG={demo}\n{part}"], cwd=tmp_path, capture_output=True, text=True,
+                          env={"PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", **shell})
+    assert done.returncode == 0, done.stderr
+    assert f"bound to {address} --" in done.stdout
+    assert ("WARNING" in done.stderr) == warned
+    assert "kept" not in done.stdout + done.stderr
