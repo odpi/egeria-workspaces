@@ -1177,7 +1177,7 @@ requires-dist = [
     { name = "nest-asyncio" },
     { name = "pandas", specifier = ">=2.2.3,<3" },
     { name = "pydantic" },
-    { name = "pyegeria", specifier = ">=6.3.20" },
+    { name = "pyegeria", specifier = ">=6.4.0" },
     { name = "pyjwt", specifier = ">=2.15.1" },
     { name = "pyspark", specifier = "==3.5.8" },
     { name = "python-multipart" },
@@ -3637,7 +3637,7 @@ sdist = { url = "https://files.pythonhosted.org/packages/a8/82/c339bf9513689755c
 
 [[package]]
 name = "pyegeria"
-version = "6.3.20"
+version = "6.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "altair" },
@@ -3676,9 +3676,9 @@ dependencies = [
     { name = "validators" },
     { name = "wcwidth" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/09/0a/5a102f5c638706f2eea3fa8c98f66520a2c514b9cc099282bd03661ad5ea/pyegeria-6.3.20.tar.gz", hash = "sha256:ee97267b274c7681cccaecf2b6d30c57d4fbb9f949541bf1af6f1b5067fb27a3", size = 4069299, upload-time = "2026-12-30T15:04:35.462Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/93/fe/77730b81a389c78106ddbf19a8d581a38e1426d64d9fdf540e12b0b5a1a1/pyegeria-6.4.0.tar.gz", hash = "sha256:29aa8f3cb46489dfa1c29664445f82278b91e1bb6d86bfb174d7e7bdcafe1da2", size = 4096032, upload-time = "2026-12-31T18:59:32.818Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/53/05/ffdfc9ebb2ed589d5c939af23f8f1933b3d2d1e18b3b496dea61a2471a4c/pyegeria-6.3.20-py3-none-any.whl", hash = "sha256:50195cc4a657fe3bc351d986e8c4828396d005193d61aa87922273e591c004fb", size = 4178885, upload-time = "2026-12-30T15:04:33.165Z" },
+    { url = "https://files.pythonhosted.org/packages/bc/97/2bef68827bf26baeed011b72619085fb300ab62390e5e8178b4ac51f8d1c/pyegeria-6.4.0-py3-none-any.whl", hash = "sha256:97094aaa5eb86a29ff6efbee83425fe65c9c1a333599a03971c01ddc56d8ea96", size = 4185551, upload-time = "2026-12-31T18:59:30.31Z" },
 ]
 
 [[package]]
@@ -4431,7 +4431,7 @@ name = "terminado"
 version = "0.19.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "ptyprocess", marker = "os_name != 'nt'" },
+    { name = "ptyprocess" },
     { name = "tornado" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/80/1f/d0c49992ee34a211110ff0e1b3fbfbea52dac0a43774bf54690375fdf102/terminado-0.19.0.tar.gz", hash = "sha256:735bfd8122589505f79e3a4f4145b980bbcc2217fe8355afb07f157507e549a4", size = 46854, upload-time = "2026-12-09T19:03:55.263Z" }

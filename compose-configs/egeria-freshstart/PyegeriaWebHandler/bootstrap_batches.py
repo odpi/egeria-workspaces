@@ -585,14 +585,18 @@ _NOTEBOOK_CELL_TIMEOUT = int(os.environ.get("BOOTSTRAP_NOTEBOOK_CELL_TIMEOUT_SEC
 # when a cell fails -- the executed copy, with its traceback, is exactly what
 # a failed run needs. Prints one summary line ("cell 3: ImportError: ...")
 # for the admin panel; exit 1 on failure.
-_NOTEBOOK_RUNNER = r"""
-import sys, nbformat
+# What the notebook writes stays usable in Jupyter, and pyegeria's log goes next to the executed copy (workbook_files.py).
+_NOTEBOOK_RUNNER = f"import sys; sys.path.insert(0, {str(Path(__file__).resolve().parent)!r})\n" + r"""
+from workbook_files import usable_by_jupyter
+del sys.path[0]
+import os, nbformat
 from nbclient import NotebookClient
 src, out, timeout = sys.argv[1], sys.argv[2], int(sys.argv[3])
 nb = nbformat.read(src, as_version=4)
 code = [c for c in nb.cells if c.cell_type == "code"]
 try:
-    NotebookClient(nb, timeout=timeout, kernel_name="python3").execute()
+    with usable_by_jupyter(os.getcwd(), os.path.dirname(os.path.abspath(out))):
+        NotebookClient(nb, timeout=timeout, kernel_name="python3").execute()
 except Exception as exc:
     nbformat.write(nb, out)
     where = next((i for i, c in enumerate(code, 1)

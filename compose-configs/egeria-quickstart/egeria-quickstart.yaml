@@ -63,6 +63,7 @@ services:
     volumes:
       - ./before-notebook.d:/usr/local/bin/before-notebook.d
       - ../../work:/home/jovyan/work
+      - ../../workbooks:/home/jovyan/workbooks
       - ../../coco-workbooks:/home/jovyan/coco-workbooks
       - ../../templates:/home/jovyan/templates
       - ../../exchange-quickstart/distribution-hub:/home/jovyan/distribution-hub

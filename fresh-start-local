@@ -29,7 +29,7 @@ Options:
   --refresh-platform  Force rebuild of freshstart-egeria-main so Docker pulls the latest base image.
   --pyegeria-version VERSION
                       Pin pyegeria-web and jupyter to a specific pyegeria
-                      release (e.g. 6.3.20). Persists in
+                      release (e.g. 6.4.0). Persists in
                       compose-configs/egeria-freshstart/.env.pyegeria, so plain re-runs
                       stay pinned; pass `latest` to clear the pin. Without a
                       pin, every run installs the latest release from PyPI
@@ -113,6 +113,25 @@ if [[ "$LAN_FLAG" -eq 1 ]]; then
 fi
 echo "[fresh-start-local] Published ports bind to $(egeria_bind_description)."
 
+# RK-24 (2026-11-18): stop here, in words, before anything is built, rather than let compose fail with "required variable
+# … is missing". An exported value counts. A value of "" or '' counts as missing too (read-back N2).
+_admin_caller_password="${EGERIA_ADMIN_CALLER_PASSWORD:-$(grep -E '^EGERIA_ADMIN_CALLER_PASSWORD=' compose-configs/egeria-freshstart/.env 2>/dev/null | head -n1 | cut -d= -f2- || true)}"
+if [[ -z "${_admin_caller_password//[\"\']/}" ]]; then
+  cat >&2 <<'MSG'
+[fresh-start-local] STOP: EGERIA_ADMIN_CALLER_PASSWORD is not set.
+  It is the password of the Egeria account the Portal acts as: EGERIA_ADMIN_CALLER_ID, which is
+  "bootstrap" unless you changed it. On a brand-new freshstart it is bootstrap's initial password,
+  given in compose-configs/egeria-freshstart/README.md ("First run").
+  Add this line to compose-configs/egeria-freshstart/.env (git-ignored, never committed):
+      EGERIA_ADMIN_CALLER_PASSWORD=<bootstrap's password>
+  or export it in this shell, then run this script again.
+  If you later change bootstrap's password (First run, step 5), update this value to match and re-run.
+  See compose-configs/egeria-freshstart/README.md, "Required .env settings".
+MSG
+  exit 1
+fi
+unset _admin_caller_password
+
 source "$REPO_ROOT/compose-configs/shared-infra/service-image.sh"
 SERVICE_IMAGE_LOG="[fresh-start-local]"
 SERVICE_IMAGE_COMPOSE=(-p egeria-freshstart -f egeria-freshstart.yaml)
@@ -124,6 +143,17 @@ RUNTIME_DEPLOYMENTS_DIR="runtime-volumes/freshstart-platform-data"
 RUNTIME_SECRETS_DIR="runtime-volumes/freshstart-platform-data/secrets"
 TEMPLATE_SECRETS_DIR="compose-configs/egeria-freshstart/secrets"
 
+# Every folder the compose files mount that git does not hold. Docker creates a missing one owned by root, and then neither
+# Egeria, Jupyter nor you can write to it. Create them before the permissions are set below.
+# tests/test_start_script_folders.py compares this list with the mounts.
+mkdir -p \
+  exchange-freshstart/landing-area \
+  exchange-freshstart/distribution-hub/surveys \
+  exchange-freshstart/distribution-hub/dr-egeria-outbox \
+  runtime-volumes/freshstart-platform-data/data \
+  runtime-volumes/freshstart-platform-data/logs \
+  runtime-volumes/freshstart-pyegeria-state \
+  runtime-volumes/freshstart-apache-web/ErrorLogs
 prepare_runtime_dir "$RUNTIME_DEPLOYMENTS_DIR"
 prepare_runtime_dir "work"
 prepare_runtime_dir "workbooks"
@@ -138,6 +168,9 @@ mkdir -p "$RUNTIME_SECRETS_DIR"
 echo "[fresh-start-local] Installing runtime secrets from templates in ${TEMPLATE_SECRETS_DIR} (existing files are kept)..."
 compose-configs/shared-infra/gen-env.sh
 python3 compose-configs/shared-infra/install-secrets.py --keep-existing "${TEMPLATE_SECRETS_DIR}" "$RUNTIME_SECRETS_DIR"
+# Again, now that the files are there: on Linux, Egeria must be able to write to its user directory, or it can't keep a
+# changed password.
+prepare_runtime_dir "$RUNTIME_SECRETS_DIR"
 
 TARGET_SERVER_DIR="runtime-volumes/freshstart-platform-data/data/servers"
 echo "[fresh-start-local] Copying freshstart server configurations to ${TARGET_SERVER_DIR}..."
@@ -218,23 +251,6 @@ EOF
   # there as the highest-priority tier (see gen-env.sh).
   export EGERIA_MEM_LIMIT
   ./gen-env.sh
-  # RK-24 (2026-11-18): stop here, in words, rather than let compose fail with "required variable … is missing".
-  # Not just present: a value of "" or '' counts as missing too (read-back N2).
-  if ! grep -E '^EGERIA_ADMIN_CALLER_PASSWORD=' .env | head -n1 | cut -d= -f2- | tr -d "\"'" | grep -q .; then
-    cat >&2 <<'MSG'
-[fresh-start-local] STOP: EGERIA_ADMIN_CALLER_PASSWORD is not set.
-  It is the password of the Egeria account the Portal acts as: EGERIA_ADMIN_CALLER_ID, which is
-  "bootstrap" unless you changed it. On a brand-new freshstart it is bootstrap's initial password,
-  given in compose-configs/egeria-freshstart/README.md ("First run").
-  Add this line to compose-configs/egeria-freshstart/.env (git-ignored, never committed):
-      EGERIA_ADMIN_CALLER_PASSWORD=<bootstrap's password>
-  or export it in this shell, then run this script again.
-  If you later change bootstrap's password (First run, step 4), update this value to match and re-run.
-  See compose-configs/egeria-freshstart/README.md, "Required .env settings".
-MSG
-    exit 1
-  fi
-
   # Append TLS vars to .env immediately after gen-env.sh (which rewrites it each run).
   # SITE_URL is the one HTTPS URL the browser actually uses — everything
   # (cookies' Secure flag, the Pyegeria Publishing Root link) derives from it.
@@ -427,7 +443,7 @@ MSG
     if [[ "$_status" == "healthy" ]]; then
       echo "[fresh-start-local] freshstart-egeria-main is healthy: the platform is up."
       # RK-25: "healthy" tests only Tomcat. Egeria's servers start after it, so don't let a newcomer sign in too early.
-      echo "[fresh-start-local] Egeria's servers are still starting: allow about 4 more minutes before signing in."
+      echo "[fresh-start-local] Egeria's servers are still starting. You can usually sign in after a minute; on a slower machine allow about 4. If the sign-in fails, wait a little and try again."
       _egeria_healthy=1
       break
     fi

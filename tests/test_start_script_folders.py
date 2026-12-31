@@ -1,0 +1,73 @@
+"""Every folder a compose file mounts exists before Docker starts: git holds it, or the start script makes it.
+
+Docker creates a missing one itself, owned by root, and then neither Egeria, Jupyter nor the person who installed it can
+write there."""
+import os
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+STACKS = {"quickstart": "quick-start-local", "freshstart": "fresh-start-local"}
+# Files, not folders: mounted by name, and written by the start script or install-secrets.py before Docker starts.
+FILES = {"runtime-volumes/quickstart-apache-web/ssl-define.conf", "runtime-volumes/freshstart-apache-web/ssl-define.conf",
+         "runtime-volumes/freshstart-platform-data/secrets/egeria-user-directory.omsecrets"}
+# Mounted by the Let's Encrypt overlay only, whose own script (letsencrypt-cert.sh) makes it.
+ELSEWHERE = {"runtime-volumes/quickstart-apache-web/acme-challenge"}
+
+
+def held_by_git():
+    held = set()
+    for name in subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\0"):
+        while name:
+            held.add(name)
+            name = name.rpartition("/")[0]
+    return held
+
+
+def mounts(stack):
+    folder = ROOT / f"compose-configs/egeria-{stack}"
+    return {os.path.relpath(os.path.normpath(folder / source), ROOT) for compose in folder.glob("egeria-*.yaml")
+            for source in re.findall(r"""^\s+- ["']?(\.\.?/[^:"']+):""", compose.read_text(), re.M)}
+
+
+def made_by(script):
+    """[(folder, line number)] for each folder `mkdir -p` makes, with the script's own variables filled in."""
+    text = re.sub(r"\\\n\s*", " ", (ROOT / script).read_text())
+    known = dict(re.findall(r'^\s*(\w+)="([^"$]*)"$', text, re.M))
+    made = []
+    for number, line in enumerate(text.splitlines()):
+        if line.strip().startswith("mkdir -p "):
+            for name in line.split()[2:]:
+                name = re.sub(r"\$\{?(\w+)\}?", lambda m: known.get(m[1], m[0]), name.strip('"'))
+                made.append((name.removeprefix("../../"), number))
+    return made, text.splitlines()
+
+
+@pytest.mark.parametrize("stack", STACKS)
+def test_every_mounted_folder_is_in_git_or_made_by_the_start_script(stack):
+    made = {name for name, _ in made_by(STACKS[stack])[0]}
+    made |= {re.sub(r"/+$", "", name) for name in re.findall(r'^prepare_runtime_dir "([^"$]+)"', (ROOT / STACKS[stack]).read_text(), re.M)}
+    wanted = mounts(stack)
+    assert len(wanted) > 20
+    assert sorted(wanted - held_by_git() - made - FILES - ELSEWHERE) == []
+
+
+@pytest.mark.parametrize("stack", STACKS)
+def test_the_exchange_folders_are_made_before_their_permissions_are_set(stack):
+    made, lines = made_by(STACKS[stack])
+    permissions = lines.index(f'prepare_runtime_dir "exchange-{stack}"')
+    exchange = {name: number for name, number in made if name.startswith(f"exchange-{stack}/")}
+    assert f"exchange-{stack}/landing-area" in exchange and f"exchange-{stack}/distribution-hub/surveys" in exchange
+    assert max(exchange.values()) < permissions
+
+
+@pytest.mark.parametrize("stack", STACKS)
+def test_the_secrets_can_be_written_after_they_are_installed(stack):
+    """Egeria keeps changed passwords in its user directory, one of these files."""
+    lines = (ROOT / STACKS[stack]).read_text().splitlines()
+    installed = next(n for n, line in enumerate(lines) if line.startswith("python3 compose-configs/shared-infra/install-secrets.py"))
+    started = next(n for n, line in enumerate(lines) if line.startswith("compose-configs/shared-infra/ensure-shared-infra.sh"))
+    assert installed < lines.index('prepare_runtime_dir "$RUNTIME_SECRETS_DIR"') < started

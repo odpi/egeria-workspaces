@@ -760,8 +760,11 @@ _NOTEBOOK_CELL_TIMEOUT = int(os.environ.get("BOOTSTRAP_NOTEBOOK_CELL_TIMEOUT_SEC
 # old behaviour: any error or timeout fails the notebook.
 _NOTEBOOK_CHECK_CELL_TIMEOUT = int(os.environ.get("BOOTSTRAP_NOTEBOOK_CHECK_CELL_TIMEOUT_SECONDS", "180"))
 
-_NOTEBOOK_RUNNER = r"""
-import sys, nbformat
+# What the notebook writes stays usable in Jupyter, and pyegeria's log goes next to the executed copy (workbook_files.py).
+_NOTEBOOK_RUNNER = f"import sys; sys.path.insert(0, {str(Path(__file__).resolve().parent)!r})\n" + r"""
+from workbook_files import usable_by_jupyter
+del sys.path[0]
+import os, nbformat
 from nbclient import NotebookClient
 src, out, timeout, check_timeout = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 nb = nbformat.read(src, as_version=4)
@@ -789,7 +792,8 @@ client = NotebookClient(
     on_cell_error=on_cell_error,
 )
 try:
-    client.execute()
+    with usable_by_jupyter(os.getcwd(), os.path.dirname(os.path.abspath(out))):
+        client.execute()
 except Exception as exc:
     nbformat.write(nb, out)
     # A timed-out cell has no error output (the reply is synthesised), so

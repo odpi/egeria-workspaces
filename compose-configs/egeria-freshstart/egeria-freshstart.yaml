@@ -40,6 +40,9 @@ services:
       # Notebooks name new items as the Portal does (see EGERIA_ORG_NAME below).
       EGERIA_ORGANIZATION_NAME: "${EGERIA_ORG_NAME:-My Organisation}"
       EGERIA_LOCAL_QUALIFIER: "${EGERIA_ORG_NAME:-My Organisation}"
+      # The Egeria account notebooks use, from .env. No default: before-notebook.d leaves the user unset, and a notebook says so.
+      JUPYTER_EGERIA_USER: "${JUPYTER_EGERIA_USER:-}"
+      JUPYTER_EGERIA_USER_PASSWORD: "${JUPYTER_EGERIA_USER_PASSWORD:-}"
     extra_hosts:
       - "${HOST_FQDN}:${HOST_GATEWAY_IP:-host-gateway}"
       - "host.docker.internal:${HOST_GATEWAY_IP:-host-gateway}"
@@ -47,7 +50,8 @@ services:
       context: ../egeria-quickstart
       dockerfile: Dockerfile-jupyter
     volumes:
-      - ../egeria-quickstart/before-notebook.d:/usr/local/bin/before-notebook.d
+      - ./before-notebook.d:/usr/local/bin/before-notebook.d
+      - ./Start-Here.md:/home/jovyan/Start-Here.md:ro   # the image is built from quickstart's folder, with quickstart's page
       - ../../work:/home/jovyan/work
       - ../../workbooks:/home/jovyan/workbooks
       - ../../exchange-freshstart/distribution-hub:/home/jovyan/distribution-hub

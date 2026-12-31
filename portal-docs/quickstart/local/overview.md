@@ -19,6 +19,7 @@ Local mode runs the full Quickstart stack on your own machine for personal explo
   | Obsidian | 8860, 8861 |
   | Shared services: PostgreSQL, Kafka, proxy, Kroki | 5442, 9192–9194, 6000–6002 |
   | Unity Catalog, which starts by default | 8087, 8187, 3010, 3020 |
+  | Airflow and Marquez, if you start them | 8072, 3000, 5050, 5051 |
 
 ---
 
@@ -41,6 +42,18 @@ The script handles everything:
 - Waits for Egeria to become healthy (JVM typically takes 2–5 min)
 
 Open the portal at **https://\<your-hostname\>:8843** or **https://localhost:8843** (self-signed by default — accept the browser warning once; see [`docs/SECURITY-CONFIGURATION.md`](https://github.com/odpi/egeria-workspaces/blob/main/docs/SECURITY-CONFIGURATION.md) at the repo root for using a real certificate). The plain-HTTP port (8885) 301-redirects to the HTTPS one.
+
+### Load the Coco workbooks
+
+Open **Admin** in the Portal and use its **Data Initialization** tab. Load the numbered sets in order, starting with 0.
+
+The Data Hub set (1) and the clinical trials notebook also need Airflow and Marquez, which don't start by default:
+
+```bash
+./quick-start-local --with-airflow-marquez
+```
+
+Airflow is then at `http://localhost:8072` and Marquez at `http://localhost:3000`.
 
 ---
 
@@ -75,7 +88,7 @@ To change a persistent default (e.g. `console_width`, Egeria paths, logging), ed
 | `compose-configs/egeria-quickstart/secrets/*.omsecrets` | Tracked templates: the Coco user directory (users, groups, governance zones and their access lists) and server credentials |
 | `runtime-volumes/quickstart-platform-data/secrets/*.omsecrets` | What the Egeria platform actually reads (`/deployments/secrets`) |
 
-The runtime copies are made from the templates **only when they are missing, and are never overwritten**. So a template change, such as PR #630's governance-zone fixes, does not reach a running quickstart by itself. To pick it up, either delete the runtime copy and restart the stack, or copy the template over the runtime copy (keeping any local additions) and run `docker restart quickstart-egeria-main`. Restarting the platform interrupts anyone using Egeria for about a minute, so warn other users first.
+**Every run of `./quick-start-local` writes the runtime copies again from the templates**, so a change you make to a runtime copy is lost: change the template instead. Any other file in the runtime folder is kept. To pick up a template change, run `./quick-start-local` and then `docker restart quickstart-egeria-main`. Restarting the platform interrupts anyone using Egeria for about a minute, so warn other users first.
 
 ### The Portal's Egeria password
 
@@ -96,7 +109,7 @@ To use a different password, change it **together with the user directory**: the
 | User registration / login | No — open access | Yes — email + password |
 | HTTPS / TLS | Yes — port 8843, self-signed certificate by default | Yes — port 443, with your certificate |
 | Persona selection | Stored in browser (localStorage) | Stored per account |
-| Admin panel | Not needed | `/admin` |
+| Admin panel | `/admin`, to load content (Data Initialization) | `/admin`, also for accounts |
 | Email notifications | Not needed | Requires Resend API key |
 
 ---
@@ -126,7 +139,7 @@ This stops the running stack, removes locally-built images, runs `git pull`, the
 ./quick-start-local --demo             # Enable demo mode (auth, HTTPS, SSL certs)
 ./quick-start-local --refresh-platform # Force pull of latest Egeria base image
 ./quick-start-local --no-build         # Start the images already here (default: a cached build of each, every run)
-./quick-start-local --pyegeria-version 6.3.20  # Pin pyegeria (default: latest from PyPI every run); `latest` clears
+./quick-start-local --pyegeria-version 6.4.0  # Pin pyegeria (default: latest from PyPI every run); `latest` clears
 ./quick-start-local --no-refresh-pyegeria      # Keep the pyegeria already in the images (e.g. offline)
 ./quick-start-local --help
 ```

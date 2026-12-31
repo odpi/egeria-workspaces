@@ -55,3 +55,7 @@ tests/test_overview_growth_order.py
 
 # Pages are asked for each time, so an update shows at once
 tests/test_page_cache.py
+
+# What a notebook run by Data Initialization leaves behind, usable in Jupyter
+workbook_files.py
+tests/test_workbook_files.py

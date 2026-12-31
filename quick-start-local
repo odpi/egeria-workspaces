@@ -23,7 +23,7 @@ Options:
                       the latest base image.
   --pyegeria-version VERSION
                       Pin pyegeria-web, jupyter and my-profile to a specific pyegeria
-                      release (e.g. 6.3.20). Persists in
+                      release (e.g. 6.4.0). Persists in
                       compose-configs/egeria-quickstart/.env.pyegeria, so plain re-runs
                       stay pinned; pass `latest` to clear the pin. Without a
                       pin, every run installs the latest release from PyPI
@@ -253,7 +253,19 @@ _podman_restart_apache() {
 echo "[quick-start-local] Preparing environment (.env) and compose files..."
 echo "[quick-start-local] Quickstart uses image-provided secrets and mounts runtime data/logs only."
 
-mkdir -p runtime-volumes/quickstart-platform-data/data runtime-volumes/quickstart-platform-data/logs
+# Every folder the compose files mount that git does not hold. Docker creates a missing one owned by root, and then neither
+# Egeria, Jupyter nor you can write to it. Create them before the permissions are set below.
+# tests/test_start_script_folders.py compares this list with the mounts.
+mkdir -p \
+  exchange-quickstart/landing-area \
+  exchange-quickstart/coco-data-lake \
+  exchange-quickstart/treasury-dts-history \
+  exchange-quickstart/distribution-hub/surveys \
+  runtime-volumes/quickstart-platform-data/data \
+  runtime-volumes/quickstart-platform-data/logs \
+  runtime-volumes/quickstart-demo-data \
+  runtime-volumes/quickstart-pyegeria-state \
+  runtime-volumes/quickstart-apache-web/ErrorLogs
 prepare_runtime_dir "runtime-volumes/quickstart-platform-data"
 prepare_runtime_dir "work"
 prepare_runtime_dir "workbooks"
@@ -297,6 +309,9 @@ mkdir -p "$RUNTIME_SECRETS_DIR"
 # (TR-28). ensure-shared-infra.sh below runs it again, which keeps the same value.
 compose-configs/shared-infra/gen-env.sh
 python3 compose-configs/shared-infra/install-secrets.py compose-configs/egeria-quickstart/secrets "$RUNTIME_SECRETS_DIR"
+# Again, now that the files are there: on Linux, Egeria must be able to write to its user directory, or it can't keep a
+# changed password.
+prepare_runtime_dir "$RUNTIME_SECRETS_DIR"
 
 compose-configs/shared-infra/ensure-shared-infra.sh
 compose-configs/egeria-quickstart/bin/apply-postgres-init.sh
