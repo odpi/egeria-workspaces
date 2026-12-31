@@ -9,6 +9,10 @@ The notebooks in this folder put subscriptions to work:
 
 * [Building the Egeria operational data store](build-egeria-ods.ipynb) fills a PostgreSQL database called `egeria_ods` with one table for each product, through a daily subscription to each of the product families at the top of the catalog.
 
+> **Known issue in 6.4:** *Building the Egeria operational data store* stops at its first subscription for most users, on
+> Quickstart and on Freshstart. It runs to its end as `peterprofile` on Quickstart, and as `bootstrap` on Freshstart.
+> Subscribing in My Egeria's *Shop for Data* is not affected.
+
 ## The Egeria operational data store
 
 These workbooks are for the *freshstart* environment.  `egeria_ods` is a database in the shared PostgreSQL server.  It is created empty when the environment starts (see `compose-configs/shared-infra/docker-entrypoint-initdb.d/init_egeria_ods.sql`).

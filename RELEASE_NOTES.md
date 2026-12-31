@@ -89,6 +89,9 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
   was found. Wait about three minutes and try again.
 - **Two notebooks don't work to the end yet**: the Unity Catalog viewer, and *Publishing Open Lineage events to Marquez*. Each
   says why at its top.
+- **The notebook *Building the Egeria operational data store* stops at its first subscription for most users**, on Quickstart
+  and on Freshstart. It runs to its end as `peterprofile` on Quickstart, and as `bootstrap` on Freshstart. Subscribing in
+  My Egeria's *Shop for Data* is not affected.
 - **Directory Layouts lists at most 100 violations for a folder** by default. The count is the true total, and the page
   says when the list is shorter.
 
