@@ -46,7 +46,7 @@ When you're ready to run your own copy, see [Getting started](#getting-started) 
 
 ### Requirements
 
-- [Docker Desktop](https://www.docker.com/get-started/) (or podman + podman-compose; see [Monitoring Podman with PyCharm](design-docs/Monitoring%20Podman%20with%20PyCharm.md))
+- [Docker Desktop](https://www.docker.com/get-started/), or on Linux [Docker Engine](https://docs.docker.com/engine/install/) with [Docker Compose](https://docs.docker.com/compose/install/linux/) (or podman + podman-compose; see [Monitoring Podman with PyCharm](design-docs/Monitoring%20Podman%20with%20PyCharm.md))
 - Nothing else to choose: the start scripts build their images on this machine, from the Egeria platform release that
   each stack's `Dockerfile-egeria-platform` names. The first run downloads the base images, so it takes longer.
 

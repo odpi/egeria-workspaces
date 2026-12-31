@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [6.4] - DATE
+## [6.4] - 2027-01-01
 
 This release goes with Egeria 6.4 and needs pyegeria 6.4.0 or later. [RELEASE_NOTES.md](RELEASE_NOTES.md) summarizes the main changes.
 
