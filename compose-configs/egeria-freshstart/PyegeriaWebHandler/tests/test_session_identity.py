@@ -17,6 +17,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from datetime import timedelta
 from pathlib import Path
@@ -66,6 +67,14 @@ def _users(egeria):
     return {u for u, _ in egeria.calls if u != "nobody"}      # "nobody": pyegeria's connection check, before sign-in
 
 
+def _background_done():
+    """Wait for the counts the Overview starts in the background, so each person's calls are looked at in their own turn."""
+    for t in threading.enumerate():
+        if t.name.startswith("overview-"):
+            t.join(30)
+            assert not t.is_alive(), t.name
+
+
 # ── every route, two people ───────────────────────────────────────────────────
 
 def test_every_route_acts_as_the_signed_in_person(client, egeria):
@@ -80,6 +89,7 @@ def test_every_route_acts_as_the_signed_in_person(client, egeria):
                 if '"loading":true' not in r.text.replace(" ", ""):
                     break
                 time.sleep(0.05)
+            _background_done()
             asked += who in _users(egeria)
             if route in PORTAL_ACCOUNT_ROUTES:
                 assert _users(egeria) <= {fake.SERVICE}, route
