@@ -15,7 +15,7 @@ sys.path.insert(0, str(HERE))
 import person_sign_in as psi  # noqa: E402
 
 SHARED = (HERE / "static" / "egeria-shared-ui.js").read_text()
-WORDS = "You're not signed in to Egeria. Try again in a minute."
+WORDS = "You're not signed in to Egeria. Go to the Portal's home page to sign in or choose who you are, then try again."
 
 HARNESS = r"""
 var calls, stored, me, renewed;

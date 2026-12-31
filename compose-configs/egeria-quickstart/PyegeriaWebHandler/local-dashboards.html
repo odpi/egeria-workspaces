@@ -411,7 +411,7 @@ function portalAddsSignIn() {
 }
 
 // A change, sent with the person's own Egeria sign-in or not at all (person_sign_in.py refuses one without it).
-var NOT_SIGNED_IN = "You're not signed in to Egeria. Try again in a minute.";
+var NOT_SIGNED_IN = "You're not signed in to Egeria. Go to the Portal's home page to sign in or choose who you are, then try again.";
 function sendChange(url, opts) {
   return viewerToken().then(function(token) {
     var headers = Object.assign({}, opts.headers || {}, token ? { 'X-Egeria-Token': token } : {});

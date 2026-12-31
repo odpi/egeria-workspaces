@@ -24,7 +24,7 @@ from typing import Optional
 from fastapi import HTTPException, Request
 from loguru import logger
 
-NOT_SIGNED_IN = "You're not signed in to Egeria. Try again in a minute."      # as in static/egeria-shared-ui.js
+NOT_SIGNED_IN = "You're not signed in to Egeria. Go to the Portal's home page to sign in or choose who you are, then try again."      # as in static/egeria-shared-ui.js
 
 _READING = ("GET", "HEAD", "OPTIONS")
 

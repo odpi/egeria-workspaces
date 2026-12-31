@@ -691,7 +691,7 @@ var _tokenRefresher = { refresh: null };
  * page's own token; else a new one for the person chosen on this page or in
  * this browser; else, where people sign in to the Portal itself, the page's
  * creds as they are, because the Portal adds that sign-in. */
-var EGERIA_NOT_SIGNED_IN = "You're not signed in to Egeria. Try again in a minute.";
+var EGERIA_NOT_SIGNED_IN = "You're not signed in to Egeria. Go to the Portal's home page to sign in or choose who you are, then try again.";
 
 function _changesEgeria(url, opts) {
   var readsSentAsPost = ['/api/report-specs/execute', '/api/report-specs/sync', '/api/insights/search', '/api/rest-apis/refresh'];
