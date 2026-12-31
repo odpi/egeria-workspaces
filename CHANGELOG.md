@@ -82,7 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Folder surveys and the clinical trials deliveries work on a new Linux install.** The start scripts make every folder the containers mount, so Docker no longer creates them owned by root. An existing Linux install needs its ownership put right once: see the upgrade notes.
-- **A password you change right after a first install on Linux is kept**, quickstart and freshstart. The start scripts now let Egeria write to its user directory from the first start. Before, a changed password could be lost at the next restart.
+- **A password you change right after a first install on Linux is kept**, quickstart and freshstart. The start scripts now let Egeria write to its user directory from the first start. Before, a changed password could be lost at the next restart. In quickstart, the next run of `./quick-start-local` still sets the passwords back to the shipped ones.
 - **The *Loading content packs* notebook works in Freshstart.** It now finds the metadata store itself, whatever your organisation is called.
 - **A notebook that Data Initialization has run can be run again in Jupyter**, quickstart and freshstart. The files it left could not be replaced, and it left a `debug_log.log` in the workbook folder.
 - **Quickstart's Jupyter shows the `workbooks` folder again.**

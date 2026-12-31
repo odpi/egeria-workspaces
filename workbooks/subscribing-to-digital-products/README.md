@@ -15,7 +15,7 @@ The notebooks in this folder put subscriptions to work:
 
 ## The Egeria operational data store
 
-These workbooks are for the *freshstart* environment.  `egeria_ods` is a database in the shared PostgreSQL server.  It is created empty when the environment starts (see `compose-configs/shared-infra/docker-entrypoint-initdb.d/init_egeria_ods.sql`).
+These workbooks are for the *quickstart* and *freshstart* environments.  `egeria_ods` is a database in the shared PostgreSQL server.  It is created empty when the environment starts (see `compose-configs/shared-infra/docker-entrypoint-initdb.d/init_egeria_ods.sql`).
 
 The products are organized into product families, held in a catalog folder called *Digital Products derived from Open Metadata*.  The folder is not a product, so it cannot be subscribed to; the notebook subscribes to each family directly beneath it instead.  A subscription to a family delivers every product in it, including those of the families nested inside it.  The notebook:
 
@@ -27,7 +27,7 @@ Egeria's provisioning services create each schema and a table for each product i
 
 The notebook can be run again at any time: each step is skipped if it has already been done, so a later run picks up a family that has been added to the folder.  A family that does not offer a daily refresh subscription type is reported and skipped.
 
-The quickstart environment builds the same database with Dr.Egeria commands instead: see `coco-workbooks/1. coco-data-hub/egeria-operational-data-store.md`.
+In the quickstart environment, the same database can also be built with Dr.Egeria commands: see `coco-workbooks/1. coco-data-hub/egeria-operational-data-store.md`.
 
 For the catalog itself, see the [open-metadata-product-catalog](../open-metadata-product-catalog/README.md) workbooks.
 

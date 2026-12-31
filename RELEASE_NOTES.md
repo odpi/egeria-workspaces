@@ -63,7 +63,7 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
 - **Layout semantics** (new) explains what the shape of a folder tree tells you, and publishes a layout to Egeria.
 - **Manufacturing** (new) follows a tablet-compaction study and checks each campaign's folders ([#975](https://github.com/odpi/egeria-workspaces/pull/975)).
 - **Quickstart's Jupyter shows the `workbooks` folder again**, with the notebooks on pyegeria, content packs, surveys and digital
-  products. They take the server names from the environment, so they work in Freshstart too.
+  products. They take the server names from the environment, so most of them work in Freshstart too.
 - **Clinical trials** now waits for each step it depends on, and says what is missing if one doesn't arrive ([#1004](https://github.com/odpi/egeria-workspaces/pull/1004)).
 
 ## For administrators
@@ -92,6 +92,8 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
 - **The notebook *Building the Egeria operational data store* stops at its first subscription for most users**, on Quickstart
   and on Freshstart. It runs to its end as `peterprofile` on Quickstart, and as `bootstrap` on Freshstart. Subscribing in
   My Egeria's *Shop for Data* is not affected.
+- **Two notebooks in the product catalogue folder work only in Quickstart**: `reviewing-my-products` and
+  `reviewing-my-subscriptions` sign in as a Coco person.
 - **Directory Layouts lists at most 100 violations for a folder** by default. The count is the true total, and the page
   says when the list is shorter.
 
