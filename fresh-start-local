@@ -124,6 +124,17 @@ RUNTIME_DEPLOYMENTS_DIR="runtime-volumes/freshstart-platform-data"
 RUNTIME_SECRETS_DIR="runtime-volumes/freshstart-platform-data/secrets"
 TEMPLATE_SECRETS_DIR="compose-configs/egeria-freshstart/secrets"
 
+# Every folder the compose files mount that git does not hold. Docker creates a missing one owned by root, and then neither
+# Egeria, Jupyter nor you can write to it. Create them before the permissions are set below.
+# tests/test_start_script_folders.py compares this list with the mounts.
+mkdir -p \
+  exchange-freshstart/landing-area \
+  exchange-freshstart/distribution-hub/surveys \
+  exchange-freshstart/distribution-hub/dr-egeria-outbox \
+  runtime-volumes/freshstart-platform-data/data \
+  runtime-volumes/freshstart-platform-data/logs \
+  runtime-volumes/freshstart-pyegeria-state \
+  runtime-volumes/freshstart-apache-web/ErrorLogs
 prepare_runtime_dir "$RUNTIME_DEPLOYMENTS_DIR"
 prepare_runtime_dir "work"
 prepare_runtime_dir "workbooks"

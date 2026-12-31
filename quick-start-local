@@ -253,7 +253,19 @@ _podman_restart_apache() {
 echo "[quick-start-local] Preparing environment (.env) and compose files..."
 echo "[quick-start-local] Quickstart uses image-provided secrets and mounts runtime data/logs only."
 
-mkdir -p runtime-volumes/quickstart-platform-data/data runtime-volumes/quickstart-platform-data/logs
+# Every folder the compose files mount that git does not hold. Docker creates a missing one owned by root, and then neither
+# Egeria, Jupyter nor you can write to it. Create them before the permissions are set below.
+# tests/test_start_script_folders.py compares this list with the mounts.
+mkdir -p \
+  exchange-quickstart/landing-area \
+  exchange-quickstart/coco-data-lake \
+  exchange-quickstart/treasury-dts-history \
+  exchange-quickstart/distribution-hub/surveys \
+  runtime-volumes/quickstart-platform-data/data \
+  runtime-volumes/quickstart-platform-data/logs \
+  runtime-volumes/quickstart-demo-data \
+  runtime-volumes/quickstart-pyegeria-state \
+  runtime-volumes/quickstart-apache-web/ErrorLogs
 prepare_runtime_dir "runtime-volumes/quickstart-platform-data"
 prepare_runtime_dir "work"
 prepare_runtime_dir "workbooks"
