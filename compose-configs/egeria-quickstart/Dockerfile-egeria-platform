@@ -1,5 +1,5 @@
 #FROM quay.io/odpi/egeria-platform:latest
-# Egeria main 486eaf83 (odpi/egeria#9519), built 2026-12-18; the build log ties this digest to that commit.
-FROM docker.io/odpi/egeria-platform:6.4-SNAPSHOT@sha256:10bd13afc6013e57ab4327a9657ce2447c742029abd80447123bb3fe0d8545f1
+# Egeria 6.4 is commit 6a56b15e.
+FROM docker.io/odpi/egeria-platform:6.4@sha256:a1d0f7a3419c44f8b33f5a3ce5b2257d9f1da042c8d16fbc368321b44bde47cb
 # Quickstart now relies on runtime-mounted /deployments content and default image behavior.
 
