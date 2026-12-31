@@ -8,7 +8,7 @@ This release helps you see how your data is laid out, and makes the Portal stead
 * **You can run it on Kubernetes or OpenShift**, with Helm charts.
 * **Updates reach you.** The start scripts now rebuild what changed on every run, so a new checkout is what you get.
 
-This release goes with **Egeria 6.4** and needs **pyegeria 6.3.20 or later**. For the changes to the Egeria platform
+This release goes with **Egeria 6.4** and needs **pyegeria 6.4.0 or later**. For the changes to the Egeria platform
 itself, see the [Egeria release notes](https://egeria-project.org/release-notes/latest/). Please read the
 [upgrade notes](#upgrade-notes) before you upgrade.
 
@@ -62,6 +62,8 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
 
 - **Layout semantics** (new) explains what the shape of a folder tree tells you, and publishes a layout to Egeria.
 - **Manufacturing** (new) follows a tablet-compaction study and checks each campaign's folders ([#975](https://github.com/odpi/egeria-workspaces/pull/975)).
+- **Quickstart's Jupyter shows the `workbooks` folder again**, with the notebooks on pyegeria, content packs, surveys and digital
+  products. They take the server names from the environment, so they work in Freshstart too.
 - **Clinical trials** now waits for each step it depends on, and says what is missing if one doesn't arrive ([#1004](https://github.com/odpi/egeria-workspaces/pull/1004)).
 
 ## For administrators
@@ -71,6 +73,10 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
 - **Resource Explorer and Egeria Advisor from published images**, with one start command for each kind of machine: see
   [the Trellis runtime](compose-configs/optional-associated-runtimes/trellis/README.md).
 - **Optional runtimes for DataHub and NATS**, for evaluating them beside Egeria ([#977](https://github.com/odpi/egeria-workspaces/pull/977), [#978](https://github.com/odpi/egeria-workspaces/pull/978)).
+- **Freshstart's Jupyter uses Freshstart's own Egeria.** You choose the account that notebooks sign in with: see
+  [Start-Here.md](compose-configs/egeria-freshstart/Start-Here.md).
+- **Freshstart asks for its password first.** `./fresh-start-local` checks for `EGERIA_ADMIN_CALLER_PASSWORD` before it builds
+  anything.
 - **Mail for the demo Portal** can go through your own SMTP server ([#911](https://github.com/odpi/egeria-workspaces/pull/911)).
 - **Containers reach Egeria directly**, which ends a build-up of unused connections on Macs ([#1006](https://github.com/odpi/egeria-workspaces/pull/1006)).
 
@@ -78,15 +84,11 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
 
 ## Known issues
 
-- **The clinical trials workbook runs once on each Egeria.** If you run it a second time, the hospitals' deliveries are
-  refused. To run it again, start from a new Egeria.
-- **The Unity Catalog notebook stops at "Provision a new catalog".** Egeria refuses to link the new catalog to its
-  server, so the steps after it can't be run.
-- **Data lake files can be catalogued twice** after you run the clinical trials workbook. The files themselves are not
-  changed.
 - **Freshstart's Admin can't open or change accounts for the first few minutes** after its first start. Egeria reports
   that it is healthy while it is still loading its starter content, and until that is done Admin says that no platform
   was found. Wait about three minutes and try again.
+- **Two notebooks don't work to the end yet**: the Unity Catalog viewer, and *Publishing Open Lineage events to Marquez*. Each
+  says why at its top.
 - **Directory Layouts lists at most 100 violations for a folder** by default. The count is the true total, and the page
   says when the list is shorter.
 
@@ -105,6 +107,20 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
 - **On Linux, give the Kafka data a new owner before the first start.** The shared Kafka is now 4.4.0 and runs as a
   different user. See *Kafka image versions* in the
   [shared infrastructure README](compose-configs/shared-infra/README.md) ([#918](https://github.com/odpi/egeria-workspaces/pull/918)).
+- **On Linux with Docker, put the ownership of some folders right once.** Docker used to create folders that were missing, owned by root,
+  and then Egeria and Jupyter could not write to them: folder surveys and the clinical trials deliveries failed. New
+  installs are not affected. On an existing one, stop the stacks, then run this in the repository root:
+
+  ```bash
+  sudo chown -R "$(id -u):$(id -g)" exchange-quickstart exchange-freshstart coco-workbooks workbooks
+  ```
+
+  Then run the start script, which sets the permissions.
+- **Reload the Portal's home page once** after you update. Your browser may still have the old one; after that, updates show
+  at once.
+- **In Freshstart, only administrators change who belongs to a zone.** A sign-in there now lasts 2 hours, as in Quickstart.
+- **If you loaded version 1 of the Coco threat models**, follow *Replacing the earlier threat models* in
+  [their README](coco-workbooks/4.%20keeping-safe/threat-models/README.md) before you load version 2.
 - **A demo with no admin gets one at its next start.** The Portal now creates the account named by
   `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD`, which it didn't do before. If you set these, check that the
   password is a strong one before you start.
