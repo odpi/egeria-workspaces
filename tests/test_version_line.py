@@ -4,8 +4,10 @@ One file holds the version: static/workspaces-version.json (Quickstart's copy is
 compose-configs/sync_shared_portal_files.py). The Portal container sees only PyegeriaWebHandler, so the file lives there.
 These tests fail when the version and CHANGELOG.md disagree, so a release can't go out with the wrong number on its page.
 
-To release: set "status" to "released" in that file, and have CHANGELOG.md's [Unreleased] heading become [<version>] - <date>
-(and pyproject.toml's version equal to it). After a release, start the next version as "development" with a new [Unreleased].
+To release: set "status" to "released" in that file, and have CHANGELOG.md's [Unreleased] heading become [<version>] - <date>.
+The version file must have EXACTLY the text of that heading ("6.4", not "6.4.0"), because the Release notes link is
+releases/tag/v<that text> and the tag is "v" plus that text (v6.4, v6.4.1). pyproject.toml's version may be written with a
+trailing ".0" (6.4 and 6.4.0 match there). After a release, start the next version as "development" with a new [Unreleased].
 """
 import json
 import re
@@ -58,8 +60,9 @@ def problems(info, changelog, pyproject):
         return ["CHANGELOG.md has no dated version heading"]
     newest = dated[0]
     if status == "released":
-        if _key(newest) != _key(version):
-            out.append(f"released {version}, but CHANGELOG.md's newest dated heading is {newest}")
+        if newest != version:
+            out.append(f"released {version!r}, but CHANGELOG.md's newest dated heading is [{newest}]; the version file must have exactly that text, "
+                       f"because the Release notes link is releases/tag/v<that text>")
         if py_version and _key(py_version) != _key(version):
             out.append(f"released {version}, but pyproject.toml says {py_version}")
     else:
@@ -89,6 +92,15 @@ def test_a_release_whose_changelog_still_says_unreleased_fails():
 def test_a_release_with_its_heading_and_pyproject_passes():
     log = "## [Unreleased]\n\n## [6.4.1] - 2027-02-01\n\n## [6.4] - 2027-01-01\n"
     assert not problems({"version": "6.4.1", "status": "released"}, log, 'version = "6.4.1"')
+
+
+def test_a_release_written_differently_from_the_changelog_heading_fails():
+    """6.4.0 against [6.4] would link to v6.4.0, which is not a tag."""
+    assert problems({"version": "6.4.0", "status": "released"}, "## [6.4] - 2027-01-01\n", 'version = "6.4.0"')
+
+
+def test_a_release_written_exactly_as_the_heading_passes_and_pyproject_may_add_a_zero():
+    assert not problems({"version": "6.4", "status": "released"}, "## [6.4] - 2027-01-01\n", 'version = "6.4.0"')
 
 
 def test_a_release_with_an_old_pyproject_version_fails():
@@ -154,6 +166,13 @@ def test_it_is_visible_without_signing_in_and_reaches_the_image():
         if ignore.exists():
             for line in ignore.read_text().splitlines():
                 assert not re.search(r"static|\.json$|version", line) or line.startswith("#"), f"{tree}: the image would drop the version file: {line}"
+
+
+@pytest.mark.parametrize("tree", TREES)
+@pytest.mark.parametrize("page", ["demo-portal.html", "demo-login.html"])
+def test_release_notes_never_breaks_in_the_middle(tree, page):
+    html = (_handler(tree) / page).read_text(encoding="utf-8")
+    assert re.search(r'<a id="ws-release-notes"[^>]*style="[^"]*white-space:\s*nowrap', html)
 
 
 def test_the_line_fits_a_phone():
