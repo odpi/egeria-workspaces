@@ -88,9 +88,14 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
   that it is healthy while it is still loading its starter content, and until that is done Admin says that no platform
   was found. Wait about three minutes and try again.
 - **On Linux with an active firewall such as ufw, notebooks can stop with `ConnectTimeout`**: the firewall blocks the
-  containers from reaching this machine's own address. The Portal isn't affected. Allow the containers' network
+  containers from reaching this machine's own address. The Portal isn't affected. Some of Egeria's own connectors can't start
+  either, such as those for DCAT and Bitol data contracts. Allow the containers' network
   (`egeria_network`) to reach this machine on ports 9443 (Quickstart), 8443 (Freshstart), 5442 (Postgres), 9192 and
-  9194 (Kafka), and 8087 and 8187 (Unity Catalog).
+  9194 (Kafka), and 8087 and 8187 (Unity Catalog). Do this before the first start. If the stack is already running, start
+  it again afterwards.
+- **Helm charts with the demo settings: the DCAT and Bitol connectors don't start**, because the demo certificate doesn't
+  cover the platform's name in the cluster. The rest of the platform works. With your own certificate, as the production
+  settings require, they start. Fixed in 6.4.1.
 - **Two notebooks don't work to the end yet**: the Unity Catalog viewer, and *Publishing Open Lineage events to Marquez*. Each
   says why at its top.
 - **The notebook *Building the Egeria operational data store* stops at its first subscription for most users**, on Quickstart
