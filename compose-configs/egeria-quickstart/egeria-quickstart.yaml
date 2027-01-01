@@ -489,6 +489,9 @@ services:
       # Externally-visible URL via the Apache proxy — makes textual-serve emit
       # same-origin static/WebSocket URLs so the page CSP ('self') allows them.
       MY_EGERIA_PUBLIC_URL: "${SITE_URL:-https://localhost:8843}/my-egeria"
+      # Where My Egeria redeems the Portal's ticket for the picked persona (my_egeria_handler.py).
+      # Without a ticket it runs as EGERIA_USER above.
+      MY_EGERIA_HANDOVER_URL: "http://pyegeria-web:8000/api/my-egeria/redeem"
     extra_hosts:
       - "${HOST_FQDN}:${HOST_GATEWAY_IP:-host-gateway}"
       - "host.docker.internal:${HOST_GATEWAY_IP:-host-gateway}"

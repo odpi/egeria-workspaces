@@ -59,9 +59,9 @@ The Data Hub set (1) and the clinical trials notebook also need Airflow and Marq
 
 Airflow is then at `http://localhost:8072` and Marquez at `http://localhost:3000`.
 
-### My Egeria opens as one person
+### Who you are in My Egeria
 
-My Egeria opens as Peter Profile, not as the persona you picked in the Portal. To act as someone else, use **Change User** there.
+Opened from the Portal, My Egeria runs as the persona you picked there, or as Peter Profile if you haven't picked one.
 
 ### Stop the stack
 

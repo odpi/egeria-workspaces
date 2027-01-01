@@ -417,6 +417,9 @@ app.include_router(advisor_router)
 from resource_explorer_handler import router as resource_explorer_router
 app.include_router(resource_explorer_router)
 
+from my_egeria_handler import router as my_egeria_router
+app.include_router(my_egeria_router)
+
 # ── Demo mode ──────────────────────────────────────────────────────────────────
 
 if DEMO_MODE:

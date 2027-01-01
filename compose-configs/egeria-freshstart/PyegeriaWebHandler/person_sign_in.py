@@ -83,7 +83,8 @@ for _kept in ("/api/jupyter", "/api/obsidian"):
     NO_EGERIA_CHANGE["DELETE", _kept + "/reservations/{res_id}"] = _LOCK
 for _what in ("/batches/selection", "/batches/run-all", "/batches/{batch_id:path}/run"):
     NO_EGERIA_CHANGE["POST", "/api/bootstrap" + _what] = _START_UP
-for _what in ("/api/advisor/handoff", "/api/resource-explorer/handoff"):
+for _what in ("/api/advisor/handoff", "/api/resource-explorer/handoff", "/api/my-egeria/handover",
+              "/api/my-egeria/redeem"):
     NO_EGERIA_CHANGE["POST", _what] = "opens another application, which signs the person in itself"
 
 
