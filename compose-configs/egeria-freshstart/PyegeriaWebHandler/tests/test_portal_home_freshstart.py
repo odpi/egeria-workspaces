@@ -43,6 +43,13 @@ def test_no_my_egeria_tile():
     assert "/my-egeria/" not in PAGE
 
 
+def test_no_page_links_to_my_egeria():
+    folder = Path(__file__).resolve().parent.parent
+    pages = sorted(folder.glob("*.html"))
+    assert folder / "egeria-overview.html" in pages
+    assert [p.name for p in pages if re.search(r"""["'(]/my-egeria""", p.read_text(encoding="utf-8"))] == []
+
+
 def test_server_managed_sign_in_shows_the_user_and_log_out_not_personas():
     """Freshstart signs people in with their own Egeria accounts. The home page used to hide Log out and offer
     quickstart's personas whenever it wasn't in demo mode, which is always the case on freshstart."""
