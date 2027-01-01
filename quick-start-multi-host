@@ -80,8 +80,33 @@ done
 echo "[quick-start-multi-host] Preparing environment (.env) and compose files..."
 echo "[quick-start-multi-host] Quickstart uses image-provided secrets and mounts runtime data/logs only."
 
-mkdir -p runtime-volumes/quickstart-platform-data/data runtime-volumes/quickstart-platform-data/logs
+# Every folder the compose files mount that git does not hold. Docker creates a missing one owned by root, and then neither
+# Egeria, Jupyter nor you can write to it. Create them before the permissions are set below.
+# tests/test_start_script_folders.py compares this list with the mounts.
+mkdir -p \
+  exchange-quickstart/landing-area \
+  exchange-quickstart/coco-data-lake \
+  exchange-quickstart/treasury-dts-history \
+  exchange-quickstart/distribution-hub/surveys \
+  runtime-volumes/quickstart-platform-data/data \
+  runtime-volumes/quickstart-platform-data/logs \
+  runtime-volumes/quickstart-demo-data \
+  runtime-volumes/quickstart-pyegeria-state \
+  runtime-volumes/quickstart-apache-web/ErrorLogs
 prepare_runtime_dir "runtime-volumes/quickstart-platform-data"
+prepare_runtime_dir "work"
+prepare_runtime_dir "workbooks"
+prepare_runtime_dir "coco-workbooks"
+prepare_runtime_dir "exchange-quickstart"
+prepare_runtime_dir "runtime-volumes/obsidian-config"
+
+# Seed Obsidian vault selection on first run (auto-opens coco-workbooks vault)
+_obs_json="runtime-volumes/obsidian-config/obsidian/obsidian.json"
+if [[ ! -f "$_obs_json" ]]; then
+  mkdir -p "$(dirname "$_obs_json")"
+  cp compose-configs/egeria-quickstart/obsidian-config/obsidian.json "$_obs_json"
+  echo "[quick-start-multi-host] Seeded Obsidian vault config (coco-workbooks)."
+fi
 
 # Copy the quickstart server configurations to the runtime volume
 TARGET_SERVER_DIR="runtime-volumes/quickstart-platform-data/data/servers"
@@ -102,6 +127,7 @@ cp -r compose-configs/egeria-quickstart/servers/qs-* "$TARGET_SERVER_DIR"/
 # and every view-server -> metadata-store call failing 401 until egeria-main
 # was restarted. Podman runs are unaffected (egeria-main is force-removed
 # before `up` there), but nothing here should depend on that.
+# Accounts are kept: the user directory only gets the shipped accounts and lists it doesn't have yet (--keep-accounts).
 # Only the files the quickstart ships are written. Every other file stays: it belongs to somebody else, such as
 # resource-explorer.omsecrets, which holds logins that are kept nowhere else. If the quickstart ever stops shipping a
 # file, remove that one here by its name.
@@ -110,7 +136,10 @@ mkdir -p "$RUNTIME_SECRETS_DIR"
 # gen-env.sh first: PROVISIONER_PASSWORD must be in shared-infra/.env before install-secrets.py fills it in
 # (TR-28). ensure-shared-infra.sh below runs it again, which keeps the same value.
 compose-configs/shared-infra/gen-env.sh
-python3 compose-configs/shared-infra/install-secrets.py compose-configs/egeria-quickstart/secrets "$RUNTIME_SECRETS_DIR"
+python3 compose-configs/shared-infra/install-secrets.py compose-configs/egeria-quickstart/secrets "$RUNTIME_SECRETS_DIR" --keep-accounts
+# Again, now that the files are there: on Linux, Egeria must be able to write to its user directory, or it can't keep a
+# changed password.
+prepare_runtime_dir "$RUNTIME_SECRETS_DIR"
 
 compose-configs/shared-infra/ensure-shared-infra.sh
 compose-configs/egeria-quickstart/bin/apply-postgres-init.sh
@@ -180,6 +209,20 @@ SITE_URL=${_site_url_override}
 EOF
   chmod 600 "$ENV_SSL"
 
+  # gen-env.sh writes .env again and drops these. Keep them, as quick-start-local does. Their values are only written to
+  # the file, never shown.
+  _KEPT_KEYS="EGERIA_ADVISOR_URL EGERIA_ADVISOR_SSO_SECRET EGERIA_RESOURCE_EXPLORER_URL RESOURCE_EXPLORER_API_URL EGERIA_RE_SERVER_NAME EGERIA_EA_SERVER_NAME ALERT_EMAIL_TO ADMIN_BOOTSTRAP_EMAIL ADMIN_BOOTSTRAP_PASSWORD RESEND_API_KEY RESEND_FROM SMTP_HOST SMTP_PORT SMTP_SSL SMTP_USER SMTP_PASSWORD SMTP_FROM INFRA_ALERT_EMAIL"
+  for _k in $_KEPT_KEYS; do
+    printf -v "_kept_${_k}" '%s' "$(_get_env_var "$_k" .env)"
+  done
+  _kept_lines() {
+    local _k _v
+    for _k in $_KEPT_KEYS; do
+      _v="_kept_${_k}"
+      if [[ -n "${!_v}" ]]; then printf '%s=%s\n' "$_k" "${!_v}"; fi
+    done
+  }
+
   # Generate/update .env and normalize exchange-quickstart/config/config.json
   ./gen-env.sh
 
@@ -198,6 +241,7 @@ EOF
     echo "CERT_DIR=${_cert_dir}"
     echo "HTTPS_PORT=${_https_port}"
     echo "SITE_URL=${_site_url}"
+    _kept_lines
   } >> .env
 
   # Generate runtime ssl-define.conf (Apache Defines for SSL_SERVER_NAME and
@@ -208,6 +252,8 @@ EOF
   {
     printf 'Define SSL_SERVER_NAME %s\n' "${_host_fqdn}"
     printf 'Define HTTPS_REDIRECT_PORT %s\n' "${_https_port}"
+    if [[ -n "$_kept_EGERIA_RE_SERVER_NAME" ]]; then printf 'Define RE_SERVER_NAME %s\n' "$_kept_EGERIA_RE_SERVER_NAME"; fi
+    if [[ -n "$_kept_EGERIA_EA_SERVER_NAME" ]]; then printf 'Define EA_SERVER_NAME %s\n' "$_kept_EGERIA_EA_SERVER_NAME"; fi
   } > "${SSL_DEFINE_DIR}/ssl-define.conf"
   echo "[quick-start-multi-host]   Self-signed HTTPS on port ${_https_port} (CERT_DIR=${_cert_dir}) — SITE_URL: ${_site_url}"
 

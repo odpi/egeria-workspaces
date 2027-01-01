@@ -9,6 +9,7 @@
   <script src="/static/app-bar.js?v=2026-10-05a"></script>
   <script src="/static/egeria-resize.js?v=2026-11-04b"></script>
   <script src="/static/bootstrap-banner.js?v=2026-12-31"></script>
+  <script src="/static/version-line.js?v=2027-01-01"></script>
   <script src="/static/type-nav-resolve.js?v=2026-09-01b"></script>
   <style>
     :root {
@@ -293,6 +294,8 @@
 <!-- ── Footer ─────────────────────────────────────────────────────────────── -->
 <footer class="ftr">
   <div class="ftr-links">
+    <span id="ws-version"></span>
+    <a id="ws-release-notes" href="https://github.com/odpi/egeria-workspaces/releases" target="_blank" rel="noopener" style="white-space:nowrap">Release notes</a>
     <a href="/privacy">Privacy Policy</a>
   </div>
   <a href="https://pdr-associates.com" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;opacity:0.6;transition:opacity 0.15s" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.6'">
@@ -528,8 +531,8 @@ function renderAppGrid(demoMode) {
       desc: 'Monitor and operate the Egeria runtime — servers, integration connectors, governance engines, and engine actions.',
       url: '/egeria-operations', newTab: false, enabled: true },
     { icon: '🖥️', name: 'My Egeria',
-      desc: 'Explore your Egeria profile, roles, teams, actions, and data catalog.',
-      url: '/my-egeria/', newTab: true, enabled: true },
+      desc: 'Explore your Egeria profile, roles, teams, actions, and data catalog. Opens as your persona.',
+      url: '/static/open-my-egeria.html', newTab: true, enabled: true },
     { icon: '⚙️', name: 'Admin',
       desc: 'Manage the Obsidian session lock, view audit log, and add reservations.',
       url: '/admin', newTab: false, enabled: !demoMode },

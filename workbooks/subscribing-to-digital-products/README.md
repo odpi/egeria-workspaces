@@ -25,6 +25,8 @@ The products are organized into product families, held in a catalog folder calle
 
 Egeria's provisioning services create each schema and a table for each product in its family, and refresh them once a day, starting from the time of the subscription.
 
+The subscriptions are taken out in the name of the person running the notebook, so their account (`EGERIA_USER`) needs a profile in Egeria.  Without one the notebook stops at its first cell and says so.
+
 The notebook can be run again at any time: each step is skipped if it has already been done, so a later run picks up a family that has been added to the folder.  A family that does not offer a daily refresh subscription type is reported and skipped.
 
 In the quickstart environment, the same database can also be built with Dr.Egeria commands: see `coco-workbooks/1. coco-data-hub/egeria-operational-data-store.md`.

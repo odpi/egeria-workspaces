@@ -2,7 +2,7 @@
 
 My Egeria is a terminal-style (Textual) view of your own presence in Egeria — profile, roles, teams, and actions — running as a browser-hosted TUI rather than a web page.
 
-Access it from the portal tile or directly at `/my-egeria/`.
+Access it from the portal tile.
 
 ---
 
@@ -17,7 +17,11 @@ A profile-centred view of the connected Egeria user: personal details, roles (pr
 
 ## Who you are in My Egeria
 
-My Egeria starts as the demo persona the portal was set up with (`QUICKSTART_PERSONA_USER`), not as the person signed in to the portal. To act as someone else, use **Change User** and sign in with that persona.
+Opened from the Portal, My Egeria runs as the persona you picked there. If you pick another one, open My Egeria from the Portal again. You can also use **Change User** in My Egeria.
+
+If you haven't picked a persona, it runs as the one the Portal was set up with (`QUICKSTART_PERSONA_USER`, which is Peter Profile by default). After about 12 hours, or when My Egeria has restarted, it asks you to open it from the Portal again.
+
+On a demo site, My Egeria opens after you sign in to the Portal and pick a persona. When you sign out, or your sign-in to the Portal ends, My Egeria closes within about half a minute.
 
 ---
 

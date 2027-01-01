@@ -228,6 +228,13 @@ def test_a_subscription_whose_process_fails_after_the_link_is_made_is_not_report
     assert "Subscribed to" not in capsys.readouterr().out
 
 
+def test_the_data_store_stops_first_when_the_person_has_no_profile(run, monkeypatch):
+    monkeypatch.setattr(Egeria, "get_my_profile", lambda self: "No elements found")      # what pyegeria answers then
+    egeria = run(ODS)
+    assert "someone has no profile in Egeria" in str(egeria.error)
+    assert egeria.started == []
+
+
 def test_the_data_hub_can_wait_and_still_say_why_within_the_batch_runners_limit():
     batches = (ROOT / "compose-configs/egeria-quickstart/PyegeriaWebHandler/bootstrap_batches.py").read_text()
     assert '"BOOTSTRAP_NOTEBOOK_CELL_TIMEOUT_SECONDS", "600"' in batches

@@ -59,9 +59,9 @@ The Data Hub set (1) and the clinical trials notebook also need Airflow and Marq
 
 Airflow is then at `http://localhost:8072` and Marquez at `http://localhost:3000`.
 
-### My Egeria opens as one person
+### Who you are in My Egeria
 
-My Egeria opens as Peter Profile, not as the persona you picked in the Portal. To act as someone else, use **Change User** there.
+Opened from the Portal, My Egeria runs as the persona you picked there, or as Peter Profile if you haven't picked one.
 
 ### Stop the stack
 
@@ -104,7 +104,9 @@ To change a persistent default (e.g. `console_width`, Egeria paths, logging), ed
 | `compose-configs/egeria-quickstart/secrets/*.omsecrets` | Tracked templates: the Coco user directory (users, groups, governance zones and their access lists) and server credentials |
 | `runtime-volumes/quickstart-platform-data/secrets/*.omsecrets` | What the Egeria platform actually reads (`/deployments/secrets`) |
 
-**Every run of `./quick-start-local` writes the runtime copies again from the templates**, so a change you make to a runtime copy is lost: change the template instead. Any other file in the runtime folder is kept. To pick up a template change, run `./quick-start-local` and then `docker restart quickstart-egeria-main`. Restarting the platform interrupts anyone using Egeria for about a minute, so warn other users first.
+**`quick-start-local` and `quick-start-multi-host` keep the accounts in Quickstart's user directory, and add the new ones that a release brings.** A password you change is kept at the next start. A change that a release makes to an account you already have does not arrive by itself. To have the shipped user directory again, delete the runtime copy and run the script: your own accounts and changed passwords are then gone.
+
+**The other templates are written over their runtime copies on every run**, so change the template, not the copy. Any other file in the runtime folder is kept. To pick up a template change, run `./quick-start-local` and then `docker restart quickstart-egeria-main`. Restarting the platform interrupts anyone using Egeria for about a minute, so warn other users first.
 
 ### The Portal's Egeria password
 

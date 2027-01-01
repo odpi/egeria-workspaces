@@ -7,16 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.4.1] - 2027-01-01
+
+This release goes with Egeria 6.4. On a demo site, My Egeria needs pyegeria 6.4.1 or later. [RELEASE_NOTES.md](RELEASE_NOTES.md) summarizes the main changes.
+
+### Added
+- **The Portal shows its version**, quickstart and freshstart. The footer of the Portal and the sign-in page say "Egeria Workspaces 6.4.1 development" until 6.4.1 is released, then "Egeria Workspaces 6.4.1". "Release notes" opens that release's page on GitHub, or the list of releases for a version still in development. It needs no sign-in and makes no call to another site. A test fails when the version and this changelog disagree.
+
 ### Changed
+- **My Egeria opens as the persona you picked in the Portal**, quickstart. Without `--demo` and without a persona, it opens as Peter Profile, as before. Needs pyegeria 6.4.1.
+- **On a demo site, My Egeria opens after you sign in to the Portal**, and closes when you sign out. Needs pyegeria 6.4.1.
 - **The "Reinitializing Portal" notice moved to the bottom of the page**, quickstart and freshstart. During the first start it no longer covers Choose Persona and the search, and it lets clicks through.
+- **On a demo site, My Egeria needs pyegeria 6.4.1 or later.** With an older one in its image, `quick-start-local --demo` starts everything else, and says how to get the latest release.
 
 ### Fixed
 - **Helm charts with the demo settings: the connectors for DCAT and Bitol data contracts start.** The platform now makes a demo certificate for its own names in the cluster. `helm test` fails, and says which connectors aren't running, when the certificate doesn't cover those names.
 - **`NO_CACHE=1` rebuilds every image**, with `quick-start-local` and `fresh-start-local`. The Portal, Jupyter, My Egeria and Airflow images still used Docker's build cache.
 - **The notebooks no longer show error output that was saved with them.**
-- **Guides**: the commands for Linux with the ufw firewall, how long the first start takes, how to stop a stack, a smaller download with `git clone --depth 1`, and who you are when My Egeria opens.
+- **`quick-start-local --demo` starts the gateway that Jupyter reaches Egeria through.** Notebooks in a demo could not connect until it was started by hand.
+- **`--no-build` keeps the pyegeria that the Portal, Jupyter and My Egeria images have**, with `quick-start-local` and `fresh-start-local`. It builds only an image that is missing. `--pyegeria-version` and `--refresh-pyegeria` still build them.
+- **`quick-start-local` and `quick-start-multi-host` keep the accounts in Quickstart's user directory, and add the new ones that a release brings.** A password you change is kept at the next start.
+- **`quick-start-multi-host` keeps the same settings in `.env` as `quick-start-local`**: the links to Resource Explorer and Egeria Advisor, the first administrator, and the mail and alert settings.
+- **`quick-start-multi-host` and `fresh-start-multi-host` create the folders that the containers use, and let them write there**, as the local scripts do.
+- **`quick-start-local` leaves Unity Catalog's containers alone when another checkout on the same machine made them.** It says which checkout that is, and how to recreate them from this one.
+- **The operational data store notebook says that you need a profile in Egeria**, and stops at the start if you don't have one.
+- **Freshstart's Overview no longer links to My Egeria**, which Freshstart doesn't have.
+- **Guides**: how to [move to a new checkout](portal-docs/Internals/moving-to-a-new-checkout.md), the commands for Linux with the ufw firewall, how long the first start takes, how to stop a stack, and a smaller download with `git clone --depth 1`.
 
-## [6.4] - 2027-01-01
+## [6.4] - 2026-12-31
 
 This release goes with Egeria 6.4 and needs pyegeria 6.4.0 or later. [RELEASE_NOTES.md](RELEASE_NOTES.md) summarizes the main changes.
 
@@ -470,7 +488,8 @@ Aligns with Egeria 6.2 and pyegeria 6.2.0. See [RELEASE_NOTES.md](RELEASE_NOTES.
 - **Digest Pinning Script Path Resolution**: Resolved `pin-latest-digest.sh` from the repository root in startup scripts when running with `--refresh-platform` ([`c55b721`](https://github.com/odpi/egeria-workspaces/commit/c55b7212)).
 - **Jupyter Pyegeria Installation Environment**: Documented and resolved the dual pyegeria install environment behavior in the Jupyter container ([`9bafc8b`](https://github.com/odpi/egeria-workspaces/commit/9bafc8b9)).
 
-[Unreleased]: https://github.com/odpi/egeria-workspaces/compare/v6.4...HEAD
+[Unreleased]: https://github.com/odpi/egeria-workspaces/compare/v6.4.1...HEAD
+[6.4.1]: https://github.com/odpi/egeria-workspaces/compare/v6.4...v6.4.1
 [6.4]: https://github.com/odpi/egeria-workspaces/compare/v6.3...v6.4
 [6.3]: https://github.com/odpi/egeria-workspaces/compare/v6.2...v6.3
 [6.2]: https://github.com/odpi/egeria-workspaces/compare/v6.1...v6.2

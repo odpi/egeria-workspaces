@@ -89,6 +89,10 @@ docker compose -p egeria-shared-infra stop
 Your data is kept. To start again, run `./quick-start-local` or `./fresh-start-local`. If you started Airflow and Marquez,
 stop them with `docker compose -p airflow-marquez stop`.
 
+To continue in another copy of this repository, see
+[Moving to a new checkout](portal-docs/Internals/moving-to-a-new-checkout.md): some of your settings and data are files in
+the old one.
+
 #### Reaching it by machine name, or from other machines
 
 On **Docker Desktop** (Mac, Windows), the scripts publish every port on `127.0.0.1` only, so Egeria, Kafka and Postgres aren't exposed to your network. The stack then answers on `localhost` only. Your machine's own name (e.g. `https://my-mac.local:8843`) is refused, because that name resolves to its network address. The end-of-run summary prints `localhost` URLs and says so.
@@ -151,7 +155,7 @@ NO_CACHE=1 ./quick-start-local
 
 # pyegeria-web + jupyter install the latest pyegeria from PyPI on every run
 # (a cached no-op when it hasn't changed). To hold a specific release instead:
-./quick-start-local --pyegeria-version 6.4.0   # pin; persists across re-runs
+./quick-start-local --pyegeria-version 6.4.1   # pin; persists across re-runs
 ./quick-start-local --pyegeria-version latest   # clear the pin
 ./quick-start-local --no-refresh-pyegeria       # skip the check (e.g. offline)
 ```
@@ -229,7 +233,7 @@ Both scripts automatically bring up the shared infrastructure stack. Run them si
 | Pre-loaded content         | [Coco Pharmaceuticals](https://egeria-project.org/practices/coco-pharmaceuticals/) personas & data | Clean defaults — set up your own environment |
 | Server prefix              | `qs-*`                                                           | `fs-*`                                                                                                                                  |
 | Authentication             | None (direct portal access)                                      | Registration-gated                                                                                                                      |
-| Platform secrets           | Installed from `compose-configs/egeria-quickstart/secrets/` into `runtime-volumes/quickstart-platform-data/secrets` on every run | Seeded from `compose-configs/egeria-freshstart/secrets/` templates into `runtime-volumes/freshstart-platform-data/secrets` on first run |
+| Platform secrets           | Installed from `compose-configs/egeria-quickstart/secrets/` into `runtime-volumes/quickstart-platform-data/secrets` on every run; the accounts in the user directory are kept, and new ones are added | Seeded from `compose-configs/egeria-freshstart/secrets/` templates into `runtime-volumes/freshstart-platform-data/secrets` on first run |
 | Exchange tree              | `exchange-quickstart/`                                           | `exchange-freshstart/`                                                                                                                  |
 | Runtime data               | `runtime-volumes/quickstart-platform-data/`                      | `runtime-volumes/freshstart-platform-data/`                                                                                             |
 | Further information        | [Quickstart README](compose-configs/egeria-quickstart/README.md) | [Freshstart README](compose-configs/egeria-freshstart/README.md)                                                                        |

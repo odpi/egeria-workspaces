@@ -69,6 +69,40 @@ def test_the_lines_are_kept_as_written_and_never_printed(stack, tmp_path):
     assert (folder / ".env").stat().st_mode & 0o777 == 0o600
 
 
+def _names_kept_by(script):
+    text = (ROOT / script).read_text()
+    block = re.findall(r"^\s*\{\n((?:(?!^\s*\{\n).)*?)^\s*\} >> \.env$", text, re.M | re.S)[-1]
+    lists = re.findall(r'^\s*_(?:CARRY_MAIL|KEPT)_KEYS="([^"]+)"$', text, re.M)
+    return set(re.findall(r'echo "([A-Z][A-Z0-9_]*)=', block)) | {name for names in lists for name in names.split()}
+
+
+def test_the_multi_host_script_keeps_what_the_local_one_keeps():
+    assert _names_kept_by("quick-start-multi-host") == _names_kept_by("quick-start-local")
+
+
+@pytest.mark.parametrize("there", [True, False])
+def test_the_multi_host_script_keeps_the_settings_and_never_prints_them(there, tmp_path):
+    script = (ROOT / "quick-start-multi-host").read_text()
+    helper = script[script.index("  _get_env_var() {"):script.index('  ENV_SSL=".env.ssl"')]
+    part = script[script.index("  _KEPT_KEYS="):script.index('  echo "[quick-start-multi-host]   Self-signed HTTPS')]
+    folder = tmp_path / "compose-configs/egeria-quickstart"
+    folder.mkdir(parents=True)
+    (folder / "gen-env.sh").write_text("#!/bin/sh\necho HOST_FQDN=here > .env\n")
+    (folder / "gen-env.sh").chmod(0o755)
+    names = re.search(r'_KEPT_KEYS="([^"]+)"', script)[1].split()
+    lines = [f'{name}=kept-{n} $x "=`#' for n, name in enumerate(names)]
+    (folder / ".env").write_text("\n".join(lines if there else ["A=1"]) + "\n")
+    for _ in range(2):
+        done = subprocess.run(["bash", "-euo", "pipefail", "-c", f"_cert_dir=/c _https_port=8843 _site_url_override=\n{helper}{part}"], cwd=folder,
+                              capture_output=True, text=True, env={"PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin"})
+        assert done.returncode == 0, done.stderr
+        assert "kept-" not in done.stdout + done.stderr
+    made = (folder / ".env").read_text().splitlines()
+    assert made == ["HOST_FQDN=here", "CERT_DIR=/c", "HTTPS_PORT=8843", "SITE_URL=https://here:8843", *(lines if there else [])]
+    defines = (tmp_path / "runtime-volumes/quickstart-apache-web/ssl-define.conf").read_text()
+    assert defines.count("Define ") == (4 if there else 2) and ("Define RE_SERVER_NAME kept-" in defines) == there
+
+
 @pytest.mark.parametrize("env_file, shell, demo, address, warned", [
     ("", {}, 0, "127.0.0.1", False),
     ("OBSIDIAN_BIND_ADDR=10.0.0.5\n", {}, 0, "10.0.0.5", True),

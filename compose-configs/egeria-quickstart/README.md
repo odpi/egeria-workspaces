@@ -438,8 +438,11 @@ quickstart/`--demo`/freshstart, see
 - `./quick-start-local` copies them from `compose-configs/egeria-quickstart/secrets/` to
   `runtime-volumes/quickstart-platform-data/secrets/` on every run, filling in the passwords this machine generated, and
   the platform reads them from there.
-- To change them, edit the files in `compose-configs/egeria-quickstart/secrets/` and run the script again. A change made
-  only in `runtime-volumes` is overwritten by the next run. Never commit a real password.
+- The user directory is different: `quick-start-local` and `quick-start-multi-host` keep the accounts in Quickstart's user directory, and add the new ones that a release brings.
+  A password you change is kept at the next start. To have the shipped one again, delete the copy in `runtime-volumes`
+  and run the script: your own accounts and changed passwords are then gone.
+- To change the other files, edit them in `compose-configs/egeria-quickstart/secrets/` and run the script again. A change
+  made only in `runtime-volumes` is overwritten by the next run. Never commit a real password.
 - `exchange-quickstart/loading-bay/secrets` is optional and not used by the default startup.
 
 ## Local vs multi-host
@@ -520,6 +523,8 @@ Apache returns this when it can't resolve a container hostname — almost always
 **Root cause:** `egeria_network` is declared `external: true` in both compose files. If the quickstart stack is brought up before `ensure-shared-infra.sh` runs (or after a hard stop that left the network empty), containers attach to the default Podman network instead.
 
 **Fix:** Podman 3.x requires a full stop/start cycle (not just restart) to activate a new network attachment, otherwise you get "address already in use" on the port rebind.
+
+With `--demo`, leave `quickstart-jupyter-work-full` and `obsidian-quickstart` out of this list.
 
 ```bash
 for c in quickstart-egeria-main quickstart-pyegeria-web quickstart-web-server \

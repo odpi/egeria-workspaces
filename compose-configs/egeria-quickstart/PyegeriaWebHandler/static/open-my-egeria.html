@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright Contributors to the ODPi Egeria project. -->
+<!-- Opens My Egeria as the persona picked in the Portal (my_egeria_handler.py), or as its default user if none is.
+     On a demo site there is no default user: sign in and pick a persona first. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>My Egeria</title>
+<style>body{font-family:system-ui,sans-serif;margin:3rem;background:#1a1a2e;color:#e6e6e6}a{color:#ff8fa3}</style>
+</head>
+<body>
+<p id="msg" role="status">Opening My Egeria…</p>
+<script>
+(function () {
+  function say(html) { document.getElementById('msg').innerHTML = html; }
+  var persona = null;
+  try { persona = (JSON.parse(localStorage.getItem('egeria-persona')) || {}).id || null; } catch (e) {}
+  if (!persona) {
+    fetch('/api/auth/me').then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (me) {
+      if (!me.demo_mode) location.replace('/my-egeria/?handover=');
+      else if (!me.authenticated) location.replace('/login');
+      else say('My Egeria opens as your persona. <a href="/portal">Go to the Portal</a>, pick a persona and open My Egeria again.');
+    });
+    return;
+  }
+  fetch('/api/my-egeria/handover', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ persona: persona })
+  }).then(function (r) {
+    if (r.status === 401) { location.replace('/login'); return null; }
+    if (!r.ok) throw new Error('status ' + r.status);
+    return r.json();
+  }).then(function (d) {
+    if (d) location.replace(d.url);
+  }).catch(function () {
+    say('My Egeria couldn\'t be opened as your persona. <a href="/portal">Go back to the Portal</a>, pick your persona again and retry.');
+  });
+})();
+</script>
+</body>
+</html>

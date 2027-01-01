@@ -59,3 +59,6 @@ tests/test_page_cache.py
 # What a notebook run by Data Initialization leaves behind, usable in Jupyter
 workbook_files.py
 tests/test_workbook_files.py
+# Egeria Workspaces version line (footer of the Portal and the sign-in page); one file holds the version
+static/workspaces-version.json
+static/version-line.js
