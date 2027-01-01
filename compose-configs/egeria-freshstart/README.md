@@ -168,7 +168,8 @@ between freshstart/quickstart/`--demo`, see
    open by itself, click **Set new password** on the sign-in page.
    **Then update `EGERIA_ADMIN_CALLER_PASSWORD` in `.env` to the new password and run `./fresh-start-local` again**:
    the Portal signs in to Egeria as `bootstrap` for its own work, so it needs bootstrap's current password.
-6. Go to **Admin → Egeria Users** to create accounts for your team. To use notebooks, create one for Jupyter too: see
+6. Wait about three minutes after the first start: until Egeria has loaded its starter content, Admin says that no platform was
+   found. Then go to **Admin → Egeria Users** to create accounts for your team. To use notebooks, create one for Jupyter too: see
    [Required `.env` settings](#required-env-settings).
    - The list shows people's accounts. Tick **Show digital accounts** to see the system and service accounts too
      (Egeria servers and connectors may sign in with them, so deleting one asks you to confirm).

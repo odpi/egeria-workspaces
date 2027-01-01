@@ -50,6 +50,15 @@ When you're ready to run your own copy, see [Getting started](#getting-started) 
 - Nothing else to choose: the start scripts build their images on this machine, from the Egeria platform release that
   each stack's `Dockerfile-egeria-platform` names. The first run downloads the base images, so it takes longer.
 
+### Get the files
+
+```bash
+git clone --depth 1 https://github.com/odpi/egeria-workspaces.git
+cd egeria-workspaces
+```
+
+`--depth 1` leaves out the history. A full clone downloads about 1.25 GiB.
+
 ### Start the platform
 
 ```bash
@@ -65,6 +74,20 @@ Both scripts automatically bring up the shared Kafka / PostgreSQL / OpenLineage 
 Then open the web portal (self-signed HTTPS by default — accept the browser warning once, or see [Configuring Security](docs/SECURITY-CONFIGURATION.md) for a real certificate):
 - **Quickstart:** `https://localhost:8843`
 - **Freshstart:** `https://localhost:7843`
+
+#### Stop it
+
+```bash
+docker compose -p egeria-quickstart stop      # Quickstart
+docker compose -p egeria-freshstart stop      # Freshstart
+
+# Only when neither is running: what they share, and Quickstart's Unity Catalog
+docker compose -p unitycatalog-egeria stop
+docker compose -p egeria-shared-infra stop
+```
+
+Your data is kept. To start again, run `./quick-start-local` or `./fresh-start-local`. If you started Airflow and Marquez,
+stop them with `docker compose -p airflow-marquez stop`.
 
 #### Reaching it by machine name, or from other machines
 
