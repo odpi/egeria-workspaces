@@ -102,6 +102,38 @@ To reach the stack by machine name or from other machines, add `--lan`:
 
 `--lan` binds the ports on every interface (`0.0.0.0`) for that run. Anyone who can reach your machine can then reach Egeria, Kafka and Postgres, so use it on a trusted network. Native Docker Engine and Podman already bind `0.0.0.0` (their containers need it to call each other back), and `--demo` and the `*-multi-host` scripts imply it. An `EGERIA_BIND_IP` exported in your shell always wins: `EGERIA_BIND_IP=192.168.1.20 ./quick-start-local` binds just that address.
 
+#### Linux with the ufw firewall
+
+This is for Docker Engine on Linux with `ufw` active. The firewall can block the containers from reaching Egeria through this
+machine's own address. The Portal works, but notebooks stop with `ConnectTimeout`, and some of Egeria's connectors can't start,
+such as those for DCAT and Bitol data contracts.
+
+Do this before the first start, in one terminal. If Docker Desktop is installed too, run `export DOCKER_CONTEXT=default` first:
+the commands must ask the Docker that runs the stack.
+
+```bash
+docker network inspect egeria_network >/dev/null 2>&1 || docker network create egeria_network
+SUBNET=$(docker network inspect egeria_network -f '{{(index .IPAM.Config 0).Subnet}}')
+HOSTIP=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+sudo ufw allow proto tcp from "$SUBNET" to "$HOSTIP" port 9443,8443,5442,9192:9194,6000:6001,8087,8187 comment 'egeria stacks to host ports'
+```
+
+If the stack is already running, start it again afterwards. The rule lets in only the containers on `egeria_network`, and only
+to those ports. It opens nothing to other machines.
+
+To undo it, set `SUBNET` and `HOSTIP` the same way, then:
+
+```bash
+sudo ufw delete allow proto tcp from "$SUBNET" to "$HOSTIP" port 9443,8443,5442,9192:9194,6000:6001,8087,8187
+```
+
+- If `egeria_network` is removed and created again, its addresses can change. Undo the rule before you remove the network, and
+  add it again afterwards.
+- Resource Explorer (8810) and Egeria Advisor (8880) need their ports added to the list, if you run them on this machine.
+- `ufw` doesn't protect ports that Docker publishes. With Docker Engine, the scripts publish on every interface, so other
+  machines on your network can reach Egeria, Kafka and Postgres, whatever the `ufw` rules say.
+- We have tested this with `ufw` only, not with `firewalld`.
+
 #### Force a clean rebuild
 
 ```bash

@@ -25,6 +25,8 @@ Local mode runs the full Quickstart stack on your own machine for personal explo
 
 ## Start the stack
 
+On Linux with the `ufw` firewall active, first [let the containers reach this machine](https://github.com/odpi/egeria-workspaces#linux-with-the-ufw-firewall).
+
 From the repository root:
 
 ```bash

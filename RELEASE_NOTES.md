@@ -92,7 +92,7 @@ itself, see the [Egeria release notes](https://egeria-project.org/release-notes/
   either, such as those for DCAT and Bitol data contracts. Allow the containers' network
   (`egeria_network`) to reach this machine on ports 9443 (Quickstart), 8443 (Freshstart), 5442 (Postgres), 9192 and
   9194 (Kafka), and 8087 and 8187 (Unity Catalog). Do this before the first start. If the stack is already running, start
-  it again afterwards.
+  it again afterwards. The [README](README.md#linux-with-the-ufw-firewall) has the commands for ufw.
 - **Helm charts with the demo settings: the DCAT and Bitol connectors don't start**, because the demo certificate doesn't
   cover the platform's name in the cluster. The rest of the platform works. With your own certificate, as the production
   settings require, they start. Fixed in 6.4.1.
