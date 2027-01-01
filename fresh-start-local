@@ -328,7 +328,7 @@ EOF
       -f egeria-freshstart.yaml \
       -f egeria-freshstart-local.yaml \
       -f egeria-freshstart-ssl.yaml \
-      build "${PYEGERIA_BUILD_ARGS[@]}" \
+      build ${COMPOSE_NO_CACHE_FLAGS[@]+"${COMPOSE_NO_CACHE_FLAGS[@]}"} "${PYEGERIA_BUILD_ARGS[@]}" \
       freshstart-pyegeria-web freshstart-jupyter-hub
   fi
 

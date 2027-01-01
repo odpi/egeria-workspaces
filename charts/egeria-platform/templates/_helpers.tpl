@@ -126,6 +126,7 @@ cpuLimit: {{ default $d.cpuLimit $v.resources.limits.cpu | quote }}
 secretName: {{ default (printf "%s-secrets" $fullname) $v.secrets.existingSecret }}
 createSecret: {{ not $v.secrets.existingSecret }}
 viewServer: {{ default (index (without (mustRegexFindAll "[a-z-]+-view-server" (join " " $servers) -1) "") 0) $v.canary.viewServer | quote }}
+integrationDaemon: {{ default "" (first (without (mustRegexFindAll "[a-z-]+-integration-daemon" (join " " $servers) -1) "")) | quote }}
 canarySecretName: {{ default (printf "%s-canary" $fullname) $v.canary.existingSecret }}
 createCanarySecret: {{ and (not $v.canary.existingSecret) (eq $v.posture "demo") }}
 hasCanary: {{ or (not (not $v.canary.existingSecret)) (eq $v.posture "demo") }}
@@ -133,6 +134,17 @@ tlsSecretName: {{ default (printf "%s-tls" $fullname) $v.tls.existingSecret }}
 createTlsSecret: {{ not $v.tls.existingSecret }}
 strictSsl: {{ ternary (eq (toString $v.tls.strictSsl) "true") (eq $v.posture "production") (ne (toString $v.tls.strictSsl) "") }}
 placeholderBlock: {{ $block | toJson }}
+{{- end -}}
+
+{{/* The names the demo certificate is valid for, as keytool's SAN list: dict "cfg" "namespace". */}}
+{{- define "egeria-platform.certNames" -}}
+{{- $names := list "dns:localhost" "ip:127.0.0.1" -}}
+{{- range $svc := list .cfg.fullname .cfg.headless -}}
+{{- range $suffix := list "" (printf ".%s" $.namespace) (printf ".%s.svc" $.namespace) (printf ".%s.svc.cluster.local" $.namespace) -}}
+{{- $names = append $names (printf "dns:%s%s" $svc $suffix) -}}
+{{- end -}}
+{{- end -}}
+{{- join "," $names -}}
 {{- end -}}
 
 {{/* The same health check compose uses: curl, 200 or 401 counts as healthy. */}}

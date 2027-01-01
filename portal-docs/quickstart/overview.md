@@ -41,7 +41,7 @@ These are the ports in local mode. In [demo mode](demo/overview.md) the Portal i
 
 Run it from the repository root, then open the Portal at `https://localhost:8843`. Plain `docker compose -f egeria-quickstart.yaml up` leaves out HTTPS, so nothing answers on 8843.
 
-Egeria takes approximately 2–3 minutes to fully initialise after startup. The platform healthcheck will turn green once it is ready.
+When the script finishes, Egeria's servers are still starting, although the platform already reports that it is healthy. Allow about 4 minutes before you pick a persona. The Catalog keeps filling in for a few minutes after that.
 
 ---
 

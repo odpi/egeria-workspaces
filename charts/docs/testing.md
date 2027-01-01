@@ -22,7 +22,7 @@ This page is for people who change the charts. Users start at [../README.md](../
 Run these before every push, from the repository root:
 
 ```bash
-for c in egeria-platform egeria-portal egeria-stack; do helm dependency build charts/$c; done
+for c in egeria-platform egeria-portal egeria-stack trellis-re; do helm dependency build charts/$c; done
 for c in egeria-common egeria-demo-postgres egeria-demo-kafka egeria-platform; do helm lint --strict charts/$c; done
 helm lint --strict charts/egeria-portal -f charts/egeria-portal/ci/lint-values.yaml
 helm lint --strict charts/egeria-stack -f charts/egeria-stack/ci/lint-values.yaml
@@ -30,6 +30,7 @@ python3 charts/tests/drift_test.py                  # compose <-> chart drift
 python3 charts/tests/render_test.py                 # platform render tests
 python3 charts/tests/portal_render_test.py          # Portal render tests
 python3 charts/tests/stack_render_test.py           # umbrella render tests
+python3 charts/tests/re_render_test.py              # Resource Explorer render tests
 ct lint --config charts/ct.yaml --all               # chart-testing lint (ct.yaml, ct/)
 HELM=helm3 python3 charts/tests/render_test.py      # the same on Helm 3 (also drift_test.py)
 ```
@@ -42,7 +43,7 @@ the final `0 chart(s) failed` line matters.
 | Script | What it does | Ran on |
 |---|---|---|
 | `tests/drift_test.py` | Compose vs chart: images, properties, server configs, Postgres set-up, Portal config, the demo keystore password | offline |
-| `tests/render_test.py`, `portal_render_test.py`, `stack_render_test.py` | `helm template` checks for each chart: refusals, postures, security contexts, PO-68 canary | offline |
+| `tests/render_test.py`, `portal_render_test.py`, `stack_render_test.py`, `re_render_test.py` | `helm template` checks for each chart: refusals, postures, security contexts, PO-68 canary | offline |
 | `tests/gen_portal_conf.py` | Regenerates the Portal's Apache files from compose | offline |
 | `tests/proof112a.sh [build]` | Builds (with `build`) and proves the Portal and Apache images: default user and an arbitrary UID with GID 0, read-only content mounts, health route, writable paths; compose config unchanged | Docker |
 | `tests/proof112c.sh <env>` | The platform image under an arbitrary UID with GID 0 against a private Postgres and Kafka | Docker |
@@ -66,6 +67,9 @@ containerd image store. For the Portal images, connect a local registry to kind'
 
 **kind (Helm 4):**
 
+- Platform, quickstart and freshstart demo with the bundled Postgres and Kafka: each pod made its own certificate, the DCAT
+  and Bitol groups ran (4 and 6 connectors), and `helm test` passed. With the image's own demo certificate the two groups
+  stayed at `ASSIGNED`, and `helm test` failed and named them.
 - Portal: quickstart as UID 1001, then switched to 1000680000:0 on the same volume; freshstart as 1000680000:0.
   `helm test` passed for both.
 - Umbrella, freshstart demo with the bundled Postgres and Kafka: both canaries passed.

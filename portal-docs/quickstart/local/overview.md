@@ -25,6 +25,8 @@ Local mode runs the full Quickstart stack on your own machine for personal explo
 
 ## Start the stack
 
+On Linux with the `ufw` firewall active, first [let the containers reach this machine](https://github.com/odpi/egeria-workspaces#linux-with-the-ufw-firewall).
+
 From the repository root:
 
 ```bash
@@ -39,7 +41,9 @@ The script handles everything:
 - Generates `exchange-quickstart/config/config_workspaces.json` from the template (sets hostnames and service names for Jupyter / pyegeria)
 - Seeds Obsidian vault config on first run
 - Starts Egeria, pyegeria-web, Jupyter, Apache, and Obsidian
-- Waits for Egeria to become healthy (JVM typically takes 2–5 min)
+- Waits until the Egeria platform answers, typically 2–5 minutes
+
+Then allow about 4 more minutes for Egeria's servers to start.
 
 Open the portal at **https://\<your-hostname\>:8843** or **https://localhost:8843** (self-signed by default — accept the browser warning once; see [`docs/SECURITY-CONFIGURATION.md`](https://github.com/odpi/egeria-workspaces/blob/main/docs/SECURITY-CONFIGURATION.md) at the repo root for using a real certificate). The plain-HTTP port (8885) 301-redirects to the HTTPS one.
 
@@ -54,6 +58,18 @@ The Data Hub set (1) and the clinical trials notebook also need Airflow and Marq
 ```
 
 Airflow is then at `http://localhost:8072` and Marquez at `http://localhost:3000`.
+
+### My Egeria opens as one person
+
+My Egeria opens as Peter Profile, not as the persona you picked in the Portal. To act as someone else, use **Change User** there.
+
+### Stop the stack
+
+```bash
+docker compose -p egeria-quickstart stop
+```
+
+Your data is kept, and `./quick-start-local` starts it again. The [README](https://github.com/odpi/egeria-workspaces#stop-it) also says how to stop the shared services.
 
 ---
 

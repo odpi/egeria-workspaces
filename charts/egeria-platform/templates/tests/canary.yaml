@@ -38,6 +38,10 @@ spec:
         - {name: VIEW_SERVER, value: {{ $cfg.viewServer }}}
         - {name: CANARY_GUID, value: {{ $v.canary.guid | quote }}}
         - {name: CANARY_NAME, value: {{ $v.canary.name | quote }}}
+        {{- if $cfg.integrationDaemon }}
+        - {name: INTEGRATION_DAEMON, value: {{ $cfg.integrationDaemon }}}
+        - {name: INTEGRATION_GROUPS, value: {{ join " " $v.canary.integrationGroups | quote }}}
+        {{- end }}
         - {name: STRICT, value: {{ $cfg.strictSsl | quote }}}
         - {name: TLS_NAME, value: {{ $v.canary.tlsServerName | quote }}}
         - {name: SVC, value: {{ $cfg.fullname }}.{{ .Release.Namespace }}.svc.cluster.local}
@@ -83,5 +87,22 @@ spec:
             sleep 10
           done
           echo "ok: read $CANARY_NAME through $VIEW_SERVER"
+          {{- if and $cfg.integrationDaemon $v.canary.integrationGroups }}
+          # 4. the integration groups run. Egeria leaves a group that could not start in the state ASSIGNED, and marks no error.
+          while :; do
+            groups=$($CURL --max-time 60 -H "$auth" "$BASE/servers/$INTEGRATION_DAEMON/open-metadata/integration-daemon/status" \
+              | grep -oE '"relatedHTTPCode":[0-9]+|"integrationGroup(Name|Status)":"[^"]*"' || true)
+            stopped=
+            for g in $INTEGRATION_GROUPS; do
+              state=$(printf '%s\n' "$groups" | sed -n "/\"integrationGroupName\":\"$g\"/{n;s/^\"integrationGroupStatus\":\"\(.*\)\"$/\1/p;}")
+              [ "$state" = RUNNING ] || stopped="$stopped $g (${state:-no state})"
+            done
+            [ -n "$stopped" ] || break
+            case "$groups" in '"relatedHTTPCode":200'*) ;; *) stopped="$stopped; no valid answer: is $CANARY_USER allowed to read the status of $INTEGRATION_DAEMON?" ;; esac
+            [ "$(date +%s)" -lt "$end" ] || fail "integration groups not running after ${TIMEOUT}s:$stopped. Check that the platform's certificate is valid for {{ $cfg.headless }}.{{ .Release.Namespace }}.svc.cluster.local, and look for SSLHandshakeException in the platform's log"
+            sleep 10
+          done
+          echo "ok: running: $INTEGRATION_GROUPS"
+          {{- end }}
           echo "PASS: platform up, servers verified"
           {{- end }}

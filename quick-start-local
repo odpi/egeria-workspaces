@@ -801,7 +801,7 @@ EOF
   if [[ ${#PYEGERIA_BUILD_ARGS[@]} -gt 0 ]]; then
     echo "[quick-start-local] Building pyegeria layer (pyegeria-web + jupyter + my-profile)..."
     $COMPOSE_CMD -p egeria-quickstart "${COMPOSE_FILES[@]}" build \
-      "${PYEGERIA_BUILD_ARGS[@]}" \
+      ${COMPOSE_NO_CACHE_FLAGS[@]+"${COMPOSE_NO_CACHE_FLAGS[@]}"} "${PYEGERIA_BUILD_ARGS[@]}" \
       pyegeria-web jupyter-hub my-profile
   fi
 
@@ -980,6 +980,11 @@ if [[ "$AIRFLOW_MARQUEZ" -eq 1 ]]; then
     # A cached build of the Airflow image each run, like the stack's own images (not with --no-build).
     AM_UP_BUILD=(--build)
     [[ "$NO_BUILD" -eq 1 ]] && AM_UP_BUILD=()
+    if [[ "$NO_BUILD" -eq 0 && ${#COMPOSE_NO_CACHE_FLAGS[@]} -gt 0 ]]; then
+      EGERIA_BIND_IP="$AM_BIND_IP" \
+        $COMPOSE_CMD -f "${AM_COMPOSE_DIR}/airflow-marquez.yaml" -p airflow-marquez build "${COMPOSE_NO_CACHE_FLAGS[@]}" \
+        || echo "[quick-start-local] WARNING: building the Airflow image without the cache failed." >&2
+    fi
     EGERIA_BIND_IP="$AM_BIND_IP" \
       $COMPOSE_CMD -f "${AM_COMPOSE_DIR}/airflow-marquez.yaml" -p airflow-marquez up -d ${AM_UP_BUILD[@]+"${AM_UP_BUILD[@]}"} \
       || echo "[quick-start-local] WARNING: Airflow/Marquez did not start. Core services are unaffected. Skip with --skip-airflow-marquez." >&2

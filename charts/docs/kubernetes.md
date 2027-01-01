@@ -231,7 +231,8 @@ kubectl -n egeria create secret generic portal-secrets \
 
 `helm test` signs in as a **non-personal** account, never as a person and never as the Portal's own user. The Secret
 has the keys `userId` and `password`. The account must exist in the platform's user directory and be allowed to list
-the active servers and read metadata. The tests used `omagspcatnpa` from the tracked user directory.
+the active servers, read metadata and read the integration daemon's status (for the check that the connectors in
+`canary.integrationGroups` are running). The tests used `omagspcatnpa` from the tracked user directory.
 One Secret can serve both parts (`core.canary.existingSecret` and `portal.canary.existingSecret`).
 
 ```bash

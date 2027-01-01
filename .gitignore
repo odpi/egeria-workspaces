@@ -169,6 +169,8 @@ compose-configs/optional-associated-runtimes/airflow-marquez/runtime-data/**
 /runtime-volumes/freshstart-platform-data/logs/
 /exchange-quickstart/distribution-hub/dr-egeria-outbox/
 /exchange-freshstart/distribution-hub/dr-egeria-outbox/
+/exchange-freshstart/distribution-hub/dcat-catalog/
+/exchange-freshstart/distribution-hub/bitol/
 /exchange-quickstart/exploring obsidian/
 /exchange-quickstart/.obsidian/workspace.json
 /exchange-quickstart/config/debug_log/**

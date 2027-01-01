@@ -65,7 +65,7 @@ compose's files, checked by `charts/tests/drift_test.py`. Do not edit them to co
 | | demo | production |
 |---|---|---|
 | Platform secrets | From the tracked public files (`secrets.useDemoFiles`) | `secrets.existingSecret` |
-| Platform keystore | The image's built-in demo keystore, its passwords in a chart-made Secret | `tls.existingSecret`; the public demo password is refused |
+| Platform keystore | Each pod makes its own demo certificate for its Service names; the demo passwords are in a chart-made Secret | `tls.existingSecret`; the public demo password is refused |
 | `strict.ssl` | `false` (override with `tls.strictSsl`) | `true`; `false` is refused |
 | Portal secrets | Chart-made: random `jwt-secret` and `mcp-access-token` (kept across upgrades), public demo Egeria password | `secrets.existingSecret` |
 | Portal checks the platform's certificate | No | Yes (`tls.verify`, `tls.caSecret`) |
@@ -182,7 +182,7 @@ The Postgres user and password are not values: they are in `egeria-servers.omsec
 |---|---|---|
 | `secrets.existingSecret` | `""` | Secret whose keys are the files for `/deployments/secrets`. Required in production. |
 | `secrets.useDemoFiles` | `false` | Demo only; `values-demo.yaml` sets it `true` |
-| `tls.existingSecret` | `""` | Keystore Secret ([keys](kubernetes.md#2-keystore-tlsexistingsecret)). Required in production. Empty in demo means the image's demo keystore. |
+| `tls.existingSecret` | `""` | Keystore Secret ([keys](kubernetes.md#2-keystore-tlsexistingsecret)). Required in production. Empty in demo means that each pod makes a demo certificate for its Service names. |
 | `tls.strictSsl` | `""` | Empty means `false` in demo, `true` in production. `false` is refused in production. |
 
 **helm test (canary)**
@@ -194,6 +194,7 @@ The Postgres user and password are not values: they are in `egeria-servers.omsec
 | `canary.tlsServerName` | `""` | The name the platform certificate is valid for, if not the Service name |
 | `canary.timeoutSeconds` | `600` | How long each test step keeps retrying |
 | `canary.viewServer` | `""` | Empty means the environment's `*-view-server` |
+| `canary.integrationGroups` | the DCAT and Bitol groups | Integration groups that must be running. Their connectors stop when the certificate doesn't cover the platform's name. An empty list skips the check. The canary account must be allowed to read the integration daemon's status. |
 | `canary.guid`, `canary.name` | `2648e33f-...`, `Egeria:IntegrationGroup:Default` | The element the test reads (from the core content pack) |
 
 **Image**

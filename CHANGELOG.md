@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The "Reinitializing Portal" notice moved to the bottom of the page**, quickstart and freshstart. During the first start it no longer covers Choose Persona and the search, and it lets clicks through.
+
+### Fixed
+- **Helm charts with the demo settings: the connectors for DCAT and Bitol data contracts start.** The platform now makes a demo certificate for its own names in the cluster. `helm test` fails, and says which connectors aren't running, when the certificate doesn't cover those names.
+- **`NO_CACHE=1` rebuilds every image**, with `quick-start-local` and `fresh-start-local`. The Portal, Jupyter, My Egeria and Airflow images still used Docker's build cache.
+- **The notebooks no longer show error output that was saved with them.**
+- **Guides**: the commands for Linux with the ufw firewall, how long the first start takes, how to stop a stack, a smaller download with `git clone --depth 1`, and who you are when My Egeria opens.
+
 ## [6.4] - 2027-01-01
 
 This release goes with Egeria 6.4 and needs pyegeria 6.4.0 or later. [RELEASE_NOTES.md](RELEASE_NOTES.md) summarizes the main changes.

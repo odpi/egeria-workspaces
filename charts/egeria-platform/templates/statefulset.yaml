@@ -85,6 +85,36 @@ spec:
           volumeMounts:
             - {name: data, mountPath: /deployments/data, subPath: data}
             - {name: configdocs, mountPath: /config-docs, readOnly: true}
+        {{- if $cfg.createTlsSecret }}
+        # Demo only: the image's demo certificate is valid for localhost, not for the names used in a cluster, and Egeria's own
+        # connectors check the name. So each pod makes a certificate for its Service names, and its truststore trusts it.
+        - name: demo-certificate
+          image: {{ $img }}
+          imagePullPolicy: {{ $v.image.pullPolicy }}
+          securityContext:
+            {{- include "egeria-common.containerSecurityContext" . | nindent 12 }}
+          env:
+            - {name: KEYSTORE_PASSWORD, valueFrom: {secretKeyRef: {name: {{ $cfg.tlsSecretName }}, key: keystore-password}}}
+            - {name: TRUSTSTORE_PASSWORD, valueFrom: {secretKeyRef: {name: {{ $cfg.tlsSecretName }}, key: truststore-password}}}
+            - {name: KEY_ALIAS, valueFrom: {secretKeyRef: {name: {{ $cfg.tlsSecretName }}, key: key-alias}}}
+            - {name: CERT_NAMES, value: {{ include "egeria-platform.certNames" (dict "cfg" $cfg "namespace" .Release.Namespace) | quote }}}
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              cd /deployments/tls
+              rm -f keystore.p12 truststore.p12 demo.crt
+              keytool -genkeypair -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=egeria-demo" \
+                -ext "SAN=$CERT_NAMES" -storetype PKCS12 -keystore keystore.p12 -storepass:env KEYSTORE_PASSWORD
+              keytool -exportcert -rfc -alias "$KEY_ALIAS" -file demo.crt -keystore keystore.p12 -storepass:env KEYSTORE_PASSWORD
+              cp /deployments/truststore.p12 truststore.p12
+              chmod u+w truststore.p12
+              keytool -importcert -noprompt -alias "$KEY_ALIAS" -file demo.crt -keystore truststore.p12 -storepass:env TRUSTSTORE_PASSWORD
+              echo "made a demo certificate for $CERT_NAMES"
+          volumeMounts:
+            - {name: tls, mountPath: /deployments/tls}
+        {{- end }}
       containers:
         - name: platform
           image: {{ $img }}
@@ -103,10 +133,8 @@ spec:
             - {name: server.ssl.trust-store-password, valueFrom: {secretKeyRef: {name: {{ $cfg.tlsSecretName }}, key: truststore-password}}}
             - {name: server.ssl.keyAlias, valueFrom: {secretKeyRef: {name: {{ $cfg.tlsSecretName }}, key: key-alias, optional: true}}}
             - {name: rsa.key-id, valueFrom: {secretKeyRef: {name: {{ $cfg.tlsSecretName }}, key: rsa-key-id, optional: true}}}
-            {{- if not $cfg.createTlsSecret }}
             - {name: server.ssl.key-store, value: /deployments/tls/keystore.p12}
             - {name: server.ssl.trust-store, value: /deployments/tls/truststore.p12}
-            {{- end }}
             - {name: KAFKA_BOOTSTRAP_SERVERS, value: {{ $cfg.kafka | quote }}}
             {{- if $cfg.xtdb }}
             - {name: XTDB_ENABLE_BYTEUTILS_SHA1, value: "True"}
@@ -147,9 +175,7 @@ spec:
             - {name: data, mountPath: /deployments/logs, subPath: logs}
             - {name: data, mountPath: /deployments/logs/security, subPath: security-logs}
             - {name: secrets, mountPath: /deployments/secrets, readOnly: true}
-            {{- if not $cfg.createTlsSecret }}
             - {name: tls, mountPath: /deployments/tls, readOnly: true}
-            {{- end }}
             - {name: properties, mountPath: /deployments/application.properties, subPath: application.properties, readOnly: true}
             {{- range $name, $x := $v.exchange }}
             {{- if $x.enabled }}
@@ -167,15 +193,17 @@ spec:
           secret:
             secretName: {{ $cfg.secretName }}
             defaultMode: 0444
-        {{- if not $cfg.createTlsSecret }}
         - name: tls
+          {{- if $cfg.createTlsSecret }}
+          emptyDir: {}
+          {{- else }}
           secret:
             secretName: {{ $cfg.tlsSecretName }}
             defaultMode: 0444
             items:
               - {key: keystore.p12, path: keystore.p12}
               - {key: truststore.p12, path: truststore.p12}
-        {{- end }}
+          {{- end }}
         {{- if $v.persistence.existingClaim }}
         - name: data
           persistentVolumeClaim:

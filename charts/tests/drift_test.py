@@ -26,7 +26,8 @@ ALLOWED = {
     "HOST_FQDN": "compose host name for published ports; the chart has Services, nothing uses it",
 }
 # Environment overrides the chart adds on purpose: the TLS settings that moved to a Secret.
-TLS_ENV = {"strict.ssl", "server.ssl.key-store-password", "server.ssl.trust-store-password", "server.ssl.keyAlias", "rsa.key-id"}
+TLS_ENV = {"strict.ssl", "server.ssl.key-store-password", "server.ssl.trust-store-password", "server.ssl.keyAlias", "rsa.key-id",
+           "server.ssl.key-store", "server.ssl.trust-store"}   # the demo pod makes both itself, for its Service names
 failures = []
 
 

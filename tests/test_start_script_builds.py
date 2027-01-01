@@ -108,3 +108,23 @@ def test_the_start_scripts_use_the_shared_function_and_offer_no_build(name):
     assert re.search(r"^  --no-build\s", text, re.M)         # in the help text
     for service in SCRIPTS[name]:                            # the pyegeria images keep their version arguments
         assert re.search(rf"^\s+ensure_service_image {re.escape(service)} \S+ 1 0 1$", text, re.M), service
+
+
+@pytest.mark.parametrize("no_cache, expected", [("", ""), ("0", ""), ("1", "--no-cache "), ("yes", "--no-cache ")])
+@pytest.mark.parametrize("name", SCRIPTS)
+def test_no_cache_reaches_the_pyegeria_images(name, no_cache, expected, tmp_path):
+    """The pyegeria images have a build of their own in the start scripts; NO_CACHE=1 must reach it too."""
+    text = (ROOT / name).read_text()
+    block = re.search(r'  if \[\[ \$\{#PYEGERIA_BUILD_ARGS\[@\]\} -gt 0 \]\]; then\n.*?\n  fi\n', text, re.S).group(0)
+    log = tmp_path / "compose.log"
+    compose = tmp_path / "compose"
+    compose.write_text(f'#!/usr/bin/env bash\necho "$*" >> "{log}"\n')
+    compose.chmod(0o755)
+    flags = ROOT / "compose-configs" / "shared-infra" / "compose-build-flags.sh"
+    done = subprocess.run(["bash", "-c", f'set -euo pipefail\nsource "{flags}"\nCOMPOSE_CMD="{compose}"\nCOMPOSE_FILES=(-f a.yaml)\n'
+                                         f'PYEGERIA_BUILD_ARGS=(--build-arg X=1)\n{block}'],
+                          capture_output=True, text=True, timeout=30,
+                          env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "NO_CACHE": no_cache, "COMPOSE_BUILD_PULL_FLAGS": "--pull"})
+    assert done.returncode == 0, done.stderr
+    calls = log.read_text().splitlines()
+    assert len(calls) == 1 and f"build {expected}--build-arg X=1 {' '.join(SCRIPTS[name])}" in calls[0]

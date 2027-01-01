@@ -132,6 +132,7 @@ needs its 6Gi limit, and an `OOMKilled` status means the limit is too low (a hea
 |---|---|
 | `FAIL: servers not active after 600s: ...` | The servers are still starting. Wait and run `helm test` again; check the `SERVER-OPS-0004` count. |
 | `FAIL: could not get a token for account ...` | The canary account or password is wrong, or the account is not in the user directory. Check `canary.existingSecret`. |
+| `FAIL: integration groups not running after 600s: ...` | The platform's certificate isn't valid for the name in the message, so Egeria's own connectors can't reach it. Make a certificate that covers every name in [kubernetes.md](kubernetes.md#2-keystore-tlsexistingsecret). To see this message, give Helm more time than the test: `helm test <release> -n <namespace> --timeout 15m`. |
 | `FAIL: set canary.existingSecret ...` | Production has no canary account; create the Secret ([kubernetes.md](kubernetes.md#4-canary-account-canaryexistingsecret)) |
 | `FAIL: production verifies TLS: add a ca.crt key ...` | Add `ca.crt` to the TLS Secret |
 | The platform test hangs, then times out, in production | TLS verification fails: the certificate is not valid for the Service name (set `canary.tlsServerName`), or `ca.crt` does not match the keystore the platform loaded (restart the platform after changing either) |
