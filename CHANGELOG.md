@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The notebooks no longer show error output that was saved with them.**
 - **`quick-start-local --demo` starts the gateway that Jupyter reaches Egeria through.** Notebooks in a demo could not connect until it was started by hand.
 - **`--no-build` keeps the pyegeria that the Portal, Jupyter and My Egeria images have**, with `quick-start-local` and `fresh-start-local`. It builds only an image that is missing. `--pyegeria-version` and `--refresh-pyegeria` still build them.
+- **`quick-start-local` and `quick-start-multi-host` keep the accounts in Quickstart's user directory, and add the new ones that a release brings.** A password you change is kept at the next start.
 - **`quick-start-multi-host` and `fresh-start-multi-host` create the folders that the containers use, and let them write there**, as the local scripts do.
 - **`quick-start-local` leaves Unity Catalog's containers alone when another checkout on the same machine made them.** It says which checkout that is, and how to recreate them from this one.
 - **The operational data store notebook says that you need a profile in Egeria**, and stops at the start if you don't have one.

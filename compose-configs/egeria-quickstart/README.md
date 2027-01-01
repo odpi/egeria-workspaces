@@ -438,8 +438,11 @@ quickstart/`--demo`/freshstart, see
 - `./quick-start-local` copies them from `compose-configs/egeria-quickstart/secrets/` to
   `runtime-volumes/quickstart-platform-data/secrets/` on every run, filling in the passwords this machine generated, and
   the platform reads them from there.
-- To change them, edit the files in `compose-configs/egeria-quickstart/secrets/` and run the script again. A change made
-  only in `runtime-volumes` is overwritten by the next run. Never commit a real password.
+- The user directory is different: `quick-start-local` and `quick-start-multi-host` keep the accounts in Quickstart's user directory, and add the new ones that a release brings.
+  A password you change is kept at the next start. To have the shipped one again, delete the copy in `runtime-volumes`
+  and run the script: your own accounts and changed passwords are then gone.
+- To change the other files, edit them in `compose-configs/egeria-quickstart/secrets/` and run the script again. A change
+  made only in `runtime-volumes` is overwritten by the next run. Never commit a real password.
 - `exchange-quickstart/loading-bay/secrets` is optional and not used by the default startup.
 
 ## Local vs multi-host
