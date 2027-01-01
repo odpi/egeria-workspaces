@@ -180,7 +180,7 @@ jobs:
 
     - name: Run start-script image build tests
       run: |
-        pytest tests/test_start_script_builds.py tests/test_start_script_folders.py tests/test_freshstart_password_check.py tests/test_env_settings_kept.py tests/test_start_script_other_checkout.py tests/test_install_secrets_accounts.py
+        pytest tests/test_start_script_builds.py tests/test_start_script_folders.py tests/test_freshstart_password_check.py tests/test_env_settings_kept.py tests/test_start_script_other_checkout.py tests/test_start_script_my_egeria.py tests/test_install_secrets_accounts.py
 
     - name: Each Jupyter uses its own Egeria, and what Data Initialization leaves can be replaced
       run: |

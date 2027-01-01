@@ -23,6 +23,26 @@ services_without_image() {
   done
 }
 
+# pyegeria_in_image IMAGE: print the version of the pyegeria installed in an image, or nothing when it can't be read
+pyegeria_in_image() {
+  $CONTAINER_ENGINE run --rm --pull=never --network none --entrypoint python "$1" \
+    -c 'from importlib.metadata import version; print(version("pyegeria"))' </dev/null 2>/dev/null | tail -n 1 || true
+}
+
+# version_at_least VERSION X.Y.Z: a development version of X.Y.Z counts as X.Y.Z. False when VERSION can't be read.
+version_at_least() {
+  local have want i
+  [[ "$1" =~ ^([0-9]+)\.([0-9]+)(\.([0-9]+))?([^0-9].*)?$ ]] || return 1
+  have=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[4]:-0}")
+  IFS=. read -r -a want <<< "$2"
+  for i in 0 1 2; do
+    if (( 10#${have[i]} != 10#${want[i]} )); then
+      (( 10#${have[i]} > 10#${want[i]} ))
+      return
+    fi
+  done
+}
+
 # ensure_service_image SERVICE IMAGE [REQUIRED=1] [FORCE_REBUILD=0] [BUILT_ABOVE=0]
 #   REQUIRED       1: a failure stops the start (returns 1); 0: it warns, then returns 0 and the
 #                  existing image starts, or returns 2 when there is no image to start

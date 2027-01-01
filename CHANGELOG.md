@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **The "Reinitializing Portal" notice moved to the bottom of the page**, quickstart and freshstart. During the first start it no longer covers Choose Persona and the search, and it lets clicks through.
+- **On a demo site, My Egeria needs pyegeria 6.4.1 or later.** With an older one in its image, `quick-start-local --demo` starts everything else, and says how to get the latest release.
 
 ### Fixed
 - **Helm charts with the demo settings: the connectors for DCAT and Bitol data contracts start.** The platform now makes a demo certificate for its own names in the cluster. `helm test` fails, and says which connectors aren't running, when the certificate doesn't cover those names.

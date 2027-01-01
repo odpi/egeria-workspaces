@@ -827,6 +827,35 @@ EOF
   ensure_service_image pyegeria-web egeria-quickstart-pyegeria-web:latest 1 0 1
   ensure_service_image jupyter-hub egeria-quickstart-jupyter:local 1 0 1
   ensure_service_image my-profile egeria-quickstart-my-profile:local 1 0 1
+
+  # On a demo site, My Egeria needs pyegeria 6.4.1 or later. The image can have an older one: a pinned version, a kept image,
+  # or PyPI out of reach. Then the demo starts without My Egeria, and one that is running is stopped.
+  MY_EGERIA_NEEDS="6.4.1"
+  START_MY_EGERIA=1
+  if [[ "$DEMO_MODE_FLAG" -eq 1 ]]; then
+    _my_egeria_has="$(pyegeria_in_image egeria-quickstart-my-profile:local)"
+    if ! version_at_least "$_my_egeria_has" "$MY_EGERIA_NEEDS"; then
+      START_MY_EGERIA=0
+    fi
+    # The one that is running can come from another image than the one just built.
+    _my_egeria_runs="$($CONTAINER_ENGINE inspect -f '{{if .State.Running}}{{.Image}}{{end}}' quickstart-my-profile 2>/dev/null || true)"
+    if [[ -n "$_my_egeria_runs" ]] && { [[ "$START_MY_EGERIA" -eq 0 ]] || ! version_at_least "$(pyegeria_in_image "$_my_egeria_runs")" "$MY_EGERIA_NEEDS"; }; then
+      echo "[quick-start-local] Stopping the My Egeria that is running..."
+      if ! $CONTAINER_ENGINE stop quickstart-my-profile >/dev/null; then
+        echo "[quick-start-local] ERROR: My Egeria could not be stopped. Stop it, then run this again: $CONTAINER_ENGINE stop quickstart-my-profile" >&2
+        exit 1
+      fi
+    fi
+  fi
+  _my_egeria_note() {
+    echo "[quick-start-local] WARNING: My Egeria is not started. On a demo site, My Egeria needs pyegeria ${MY_EGERIA_NEEDS} or later;" >&2
+    echo "[quick-start-local]   its image has ${_my_egeria_has:-a version that could not be read}. Everything else starts as usual. To get the latest release:" >&2
+    echo "[quick-start-local]   ./quick-start-local --demo --pyegeria-version latest" >&2
+  }
+  if [[ "$START_MY_EGERIA" -eq 0 ]]; then
+    _my_egeria_note
+  fi
+
   # Optional: alerts on egeria-main crashing/OOM-killing. A failed build with no existing image (return 2) must not
   # stop the start under set -e: the stack starts without the watchdog, and says so.
   WATCHDOG_SERVICE="egeria-watchdog"
@@ -961,9 +990,10 @@ if [[ $_egeria_healthy -eq 0 ]]; then
   echo "[quick-start-local]   Check logs: $CONTAINER_ENGINE logs quickstart-egeria-main" >&2
 fi
 
-echo "[quick-start-local] Starting my-profile (Textual TUI)..."
 pushd compose-configs/egeria-quickstart >/dev/null
-if [[ "$CONTAINER_ENGINE" == "podman" ]]; then
+if [[ "$START_MY_EGERIA" -eq 0 ]]; then
+  _my_egeria_note
+elif echo "[quick-start-local] Starting my-profile (Textual TUI)..." && [[ "$CONTAINER_ENGINE" == "podman" ]]; then
   timeout 30 $COMPOSE_CMD -p egeria-quickstart \
     "${COMPOSE_FILES[@]}" \
     up -d my-profile 2>&1 || echo "[quick-start-local] WARNING: my-profile did not start."
