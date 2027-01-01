@@ -866,8 +866,13 @@ EOF
     timeout 60 $COMPOSE_CMD -p egeria-quickstart \
       "${COMPOSE_FILES[@]}" \
       up -d egeria-main pyegeria-web jupyter-hub obsidian ${WATCHDOG_SERVICE} ${DEMO_SERVICES} 2>&1 || true
-    _podman_fix_network quickstart-egeria-main quickstart-pyegeria-web \
-                        quickstart-jupyter-work-full obsidian-quickstart ${DEMO_SERVICES:+quickstart-workbench-gateway}
+    # The networks are the ones that the compose files name.
+    _podman_fix_network quickstart-egeria-main quickstart-pyegeria-web
+    if [[ "$DEMO_MODE_FLAG" -eq 1 ]]; then
+      _podman_fix_network quickstart-workbench-gateway
+    else
+      _podman_fix_network quickstart-jupyter-work-full obsidian-quickstart
+    fi
     # Apache hasn't started yet — no DNS restart needed here
   else
     if ! $COMPOSE_CMD -p egeria-quickstart \

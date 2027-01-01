@@ -524,6 +524,8 @@ Apache returns this when it can't resolve a container hostname — almost always
 
 **Fix:** Podman 3.x requires a full stop/start cycle (not just restart) to activate a new network attachment, otherwise you get "address already in use" on the port rebind.
 
+With `--demo`, leave `quickstart-jupyter-work-full` and `obsidian-quickstart` out of this list.
+
 ```bash
 for c in quickstart-egeria-main quickstart-pyegeria-web quickstart-web-server \
           quickstart-jupyter-work-full obsidian-quickstart quickstart-my-profile \

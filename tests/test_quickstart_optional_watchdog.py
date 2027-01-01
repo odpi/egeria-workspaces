@@ -90,7 +90,10 @@ def _started(demo: int, pull_fails: bool, engine: str, tmp_path) -> list[str]:
         'podman() { echo "podman $*"; }', 'timeout() { shift; "$@"; }', '_podman_fix_network() { echo "NETWORK $*"; }',
         demo_block, block])], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
-    assert ("quickstart-workbench-gateway" in r.stdout.partition("NETWORK")[2]) == (engine == "podman" and demo == 1)
+    joined = sorted(" ".join(re.findall(r"^NETWORK (.*)$", r.stdout, re.M)).split())
+    assert joined == ([] if engine == "docker" else sorted(
+        ["quickstart-egeria-main", "quickstart-pyegeria-web",
+         *(["quickstart-workbench-gateway"] if demo else ["quickstart-jupyter-work-full", "obsidian-quickstart"])]))
     return [re.sub(r".* up -d (--pull missing |--no-build )?", "", line) for line in log.read_text().splitlines()]
 
 
