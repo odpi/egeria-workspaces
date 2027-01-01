@@ -14,9 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Helm charts with the demo settings: the connectors for DCAT and Bitol data contracts start.** The platform now makes a demo certificate for its own names in the cluster. `helm test` fails, and says which connectors aren't running, when the certificate doesn't cover those names.
 - **`NO_CACHE=1` rebuilds every image**, with `quick-start-local` and `fresh-start-local`. The Portal, Jupyter, My Egeria and Airflow images still used Docker's build cache.
 - **The notebooks no longer show error output that was saved with them.**
-- **Guides**: the commands for Linux with the ufw firewall, how long the first start takes, how to stop a stack, a smaller download with `git clone --depth 1`, and who you are when My Egeria opens.
+- **`quick-start-local --demo` starts the gateway that Jupyter reaches Egeria through.** Notebooks in a demo could not connect until it was started by hand.
+- **`--no-build` keeps the pyegeria that the Portal, Jupyter and My Egeria images have**, with `quick-start-local` and `fresh-start-local`. It builds only an image that is missing. `--pyegeria-version` and `--refresh-pyegeria` still build them.
+- **`quick-start-multi-host` and `fresh-start-multi-host` create the folders that the containers use, and let them write there**, as the local scripts do.
+- **`quick-start-local` leaves Unity Catalog's containers alone when another checkout on the same machine made them.** It says which checkout that is, and how to recreate them from this one.
+- **The operational data store notebook says that you need a profile in Egeria**, and stops at the start if you don't have one.
+- **Freshstart's Overview no longer links to My Egeria**, which Freshstart doesn't have.
+- **Guides**: how to [move to a new checkout](portal-docs/Internals/moving-to-a-new-checkout.md), the commands for Linux with the ufw firewall, how long the first start takes, how to stop a stack, a smaller download with `git clone --depth 1`, and who you are when My Egeria opens.
 
-## [6.4] - 2027-01-01
+## [6.4] - 2026-12-31
 
 This release goes with Egeria 6.4 and needs pyegeria 6.4.0 or later. [RELEASE_NOTES.md](RELEASE_NOTES.md) summarizes the main changes.
 

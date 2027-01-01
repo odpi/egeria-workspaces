@@ -89,6 +89,10 @@ docker compose -p egeria-shared-infra stop
 Your data is kept. To start again, run `./quick-start-local` or `./fresh-start-local`. If you started Airflow and Marquez,
 stop them with `docker compose -p airflow-marquez stop`.
 
+To continue in another copy of this repository, see
+[Moving to a new checkout](portal-docs/Internals/moving-to-a-new-checkout.md): some of your settings and data are files in
+the old one.
+
 #### Reaching it by machine name, or from other machines
 
 On **Docker Desktop** (Mac, Windows), the scripts publish every port on `127.0.0.1` only, so Egeria, Kafka and Postgres aren't exposed to your network. The stack then answers on `localhost` only. Your machine's own name (e.g. `https://my-mac.local:8843`) is refused, because that name resolves to its network address. The end-of-run summary prints `localhost` URLs and says so.

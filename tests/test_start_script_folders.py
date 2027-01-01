@@ -73,3 +73,15 @@ def test_the_secrets_can_be_written_after_they_are_installed(stack, script):
     installed = next(n for n, line in enumerate(lines) if line.startswith("python3 compose-configs/shared-infra/install-secrets.py"))
     started = next(n for n, line in enumerate(lines) if line.startswith("compose-configs/shared-infra/ensure-shared-infra.sh"))
     assert installed < lines.index('prepare_runtime_dir "$RUNTIME_SECRETS_DIR"') < started
+
+
+@pytest.mark.parametrize("stack, script", SCRIPTS[:2])
+def test_the_guide_for_a_new_checkout_names_every_folder_and_settings_file(stack, script):
+    guide = (ROOT / "portal-docs/Internals/moving-to-a-new-checkout.md").read_text()
+    data = mounts(stack, script) - held_by_git() - FILES - ELSEWHERE
+    # The last folder is enough: the guide's table groups them. data and logs are named as runtime-volumes/*/data and /logs.
+    missing = [f for f in sorted(data) if f.rsplit("/", 1)[1] not in guide and f.rsplit("/", 2)[1] not in guide]
+    assert len(data) > 5 and missing == []
+    settings = set(re.findall(r"^compose-configs/egeria-" + stack + r"/(\.env\S*)$", (ROOT / ".gitignore").read_text(), re.M)) | {".env.pyegeria"}
+    line, = [l for l in guide.splitlines() if f"`compose-configs/egeria-{stack}/.env`" in l]
+    assert {".env", ".env.ssl"} <= settings and [s for s in sorted(settings) if f"{s}`" not in line] == []
