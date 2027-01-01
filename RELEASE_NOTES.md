@@ -1,3 +1,35 @@
+# Egeria Workspaces 6.4.1
+
+A small release with fixes to the start scripts, and a better way into My Egeria:
+
+* **My Egeria opens as the persona you picked in the Portal**, on Quickstart. On a demo site, it opens after you sign in to
+  the Portal, and closes when you sign out.
+* **Your accounts are kept.** Quickstart's start scripts keep the accounts in its user directory and add the new ones that
+  a release brings. A password you change is kept at the next start.
+* **Notebooks work on a demo site again.** `./quick-start-local --demo` starts the gateway that Jupyter uses to reach Egeria.
+* **The Portal shows its version** at the bottom of the page, with a link to the release notes.
+
+This release goes with **Egeria 6.4**. On a demo site, My Egeria needs **pyegeria 6.4.1 or later**; the start scripts install
+it. The [changelog](CHANGELOG.md) lists every change.
+
+## Updating to 6.4.1
+
+Run your usual start script. To take this release, check out the tag `v6.4.1` first.
+
+## Fixed since 6.4
+
+- **Helm charts with the demo settings**: the connectors for DCAT and Bitol data contracts now start.
+
+## Known issue in 6.4.1
+
+- **The demo can stay on port 8843.** This is also in 6.4. If Quickstart has already run without `--demo`, the demo stays on
+  port 8843. To use 443, set `HTTPS_PORT=443` in `compose-configs/egeria-quickstart/.env.demo`, check `SITE_URL` there, and
+  run it again.
+
+The other known issues and the upgrade notes of 6.4, below, still apply.
+
+---
+
 # Egeria Workspaces 6.4
 
 This release helps you see how your data is laid out, and makes the Portal steadier and safer to run:

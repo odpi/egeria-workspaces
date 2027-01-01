@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.4.1] - 2027-01-01
+
+This release goes with Egeria 6.4. On a demo site, My Egeria needs pyegeria 6.4.1 or later. [RELEASE_NOTES.md](RELEASE_NOTES.md) summarizes the main changes.
+
 ### Added
 - **The Portal shows its version**, quickstart and freshstart. The footer of the Portal and the sign-in page say "Egeria Workspaces 6.4.1 development" until 6.4.1 is released, then "Egeria Workspaces 6.4.1". "Release notes" opens that release's page on GitHub, or the list of releases for a version still in development. It needs no sign-in and makes no call to another site. A test fails when the version and this changelog disagree.
 
@@ -484,7 +488,8 @@ Aligns with Egeria 6.2 and pyegeria 6.2.0. See [RELEASE_NOTES.md](RELEASE_NOTES.
 - **Digest Pinning Script Path Resolution**: Resolved `pin-latest-digest.sh` from the repository root in startup scripts when running with `--refresh-platform` ([`c55b721`](https://github.com/odpi/egeria-workspaces/commit/c55b7212)).
 - **Jupyter Pyegeria Installation Environment**: Documented and resolved the dual pyegeria install environment behavior in the Jupyter container ([`9bafc8b`](https://github.com/odpi/egeria-workspaces/commit/9bafc8b9)).
 
-[Unreleased]: https://github.com/odpi/egeria-workspaces/compare/v6.4...HEAD
+[Unreleased]: https://github.com/odpi/egeria-workspaces/compare/v6.4.1...HEAD
+[6.4.1]: https://github.com/odpi/egeria-workspaces/compare/v6.4...v6.4.1
 [6.4]: https://github.com/odpi/egeria-workspaces/compare/v6.3...v6.4
 [6.3]: https://github.com/odpi/egeria-workspaces/compare/v6.2...v6.3
 [6.2]: https://github.com/odpi/egeria-workspaces/compare/v6.1...v6.2
