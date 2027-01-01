@@ -171,6 +171,23 @@ def main():
                   "secretKeyRef" in envd["server.ssl.key-store-password"]["valueFrom"] and "secretKeyRef" in envd["server.ssl.trust-store-password"]["valueFrom"])
             check("%s/%s strict.ssl is %s" % (env, label, "false" if label == "demo" else "true"),
                   envd["strict.ssl"]["value"] == ("false" if label == "demo" else "true"))
+            tls_vol = [v for v in ss["volumes"] if v["name"] == "tls"][0]
+            maker = [i for i in ss["initContainers"] if i["name"] == "demo-certificate"]
+            check("%s/%s the platform uses the keystore and truststore in /deployments/tls" % (env, label),
+                  (envd["server.ssl.key-store"]["value"], envd["server.ssl.trust-store"]["value"]) == ("/deployments/tls/keystore.p12", "/deployments/tls/truststore.p12")
+                  and any(m["name"] == "tls" and m.get("readOnly") for m in c["volumeMounts"]))
+            if label == "demo":
+                props = [d for d in ds if d["kind"] == "ConfigMap" and d["metadata"]["name"].endswith("-properties")][0]["data"]["application.properties"]
+                own = re.search(r'"egeriaEndpoint" : "https://([^:"]+):', props).group(1)
+                menv = {e["name"]: e for e in maker[0]["env"]} if maker else {}
+                names = menv.get("CERT_NAMES", {}).get("value", "").split(",")
+                check("%s/demo the pod makes a certificate that covers the name the platform calls itself by" % env,
+                      tls_vol.get("emptyDir") == {} and "dns:" + own in names and {"dns:localhost", "dns:r1-platform", "dns:r1-platform.default.svc.cluster.local"} <= set(names), str(names))
+                check("%s/demo the certificate's passwords come from a Secret, and only as names in the command" % env,
+                      all("secretKeyRef" in menv[k]["valueFrom"] for k in ("KEYSTORE_PASSWORD", "TRUSTSTORE_PASSWORD"))
+                      and "storepass:env" in maker[0]["command"][2] and "-storepass " not in maker[0]["command"][2])
+            else:
+                check("%s/production makes no demo certificate" % env, not maker)
             if label == "production":
                 check("%s/production mounts and uses the TLS Secret keystore" % env,
                       envd["server.ssl.key-store"]["value"].startswith("/deployments/tls/") and any(v["name"] == "tls" and v["secret"]["secretName"] == "my-tls" for v in ss["volumes"]))
@@ -187,10 +204,20 @@ def main():
         ce = {e["name"]: e for e in pod["spec"]["containers"][0]["env"]}
         check("%s: canary reads the environment's view server" % env, ce["VIEW_SERVER"]["value"] == vs)
         check("%s: canary lists every server" % env, len(ce["SERVERS"]["value"].split()) == 5)
+        check("%s: canary requires the DCAT and Bitol integration groups to run" % env,
+              ce["INTEGRATION_GROUPS"]["value"].split() == ["Egeria:IntegrationGroup:DCAT", "Egeria:IntegrationGroup:Bitol"]
+              and ce["INTEGRATION_DAEMON"]["value"] == vs.replace("view-server", "integration-daemon")
+              and "integration groups not running" in pod["spec"]["containers"][0]["command"][2])
+        config = open(os.path.join(CHART, "files", env, "servers", ce["INTEGRATION_DAEMON"]["value"], ce["INTEGRATION_DAEMON"]["value"] + ".config")).read()
+        check("%s: the integration daemon is configured with those groups" % env, all('"%s"' % g in config for g in ce["INTEGRATION_GROUPS"]["value"].split()))
         check("%s: canary credentials come from a Secret" % env, "secretKeyRef" in ce["CANARY_PASSWORD"]["valueFrom"])
         cs = [d for d in ds if d["kind"] == "Secret" and d["metadata"]["name"].endswith("-canary")]
         check("%s: demo creates a canary Secret for a non-personal account" % env, len(cs) == 1 and "password" in cs[0]["data"])
         check("%s: canary pod carries the NetworkPolicy client label" % env, pod["metadata"]["labels"].get("egeria.odpi.org/client") == "true")
+    for label, extra in (("an empty integrationGroups list", ["--set-json", "canary.integrationGroups=[]"]),
+                         ("no integration daemon", ["--set", "platform.serverList={qs-metadata-store,qs-view-server}"])):
+        pod = [d for d in docs(renders(DEMO + BASE + extra)) if d["kind"] == "Pod"][0]
+        check("%s: the canary leaves out the group check" % label, "integration groups not running" not in pod["spec"]["containers"][0]["command"][2])
     ds = docs(renders(PROD + BASE))
     check("production creates no canary Secret", not [d for d in ds if d["kind"] == "Secret"])
     pod = [d for d in ds if d["kind"] == "Pod"][0]

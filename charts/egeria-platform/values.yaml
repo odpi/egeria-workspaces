@@ -66,8 +66,8 @@ secrets:
 tls:
   # Secret with keystore.p12, truststore.p12, keystore-password and truststore-password
   # (optional: key-alias, rsa-key-id). Required by the production posture. Empty in the
-  # demo posture means the image's built-in demo keystore, with the tracked demo passwords
-  # held in a chart-created Secret.
+  # demo posture means that each pod makes its own demo certificate for its Service names, with the
+  # tracked demo passwords held in a chart-created Secret.
   existingSecret: ""
   # "" = demo false, production true. strict.ssl=false is refused in production.
   strictSsl: ""
@@ -85,6 +85,9 @@ canary:
   name: "Egeria:IntegrationGroup:Default"
   # Empty means the environment's view server (the one named *-view-server).
   viewServer: ""
+  # Integration groups that must be running. The connectors of these two use the platform's own address from outside its
+  # servers, so they stop when the certificate does not cover it. An empty list skips the check.
+  integrationGroups: ["Egeria:IntegrationGroup:DCAT", "Egeria:IntegrationGroup:Bitol"]
   # Production verifies TLS with ca.crt from the TLS Secret (add that key). If the certificate is not
   # valid for the Service name, set the name it is valid for; the test then resolves it to the Service.
   tlsServerName: ""
