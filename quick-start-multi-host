@@ -209,6 +209,20 @@ SITE_URL=${_site_url_override}
 EOF
   chmod 600 "$ENV_SSL"
 
+  # gen-env.sh writes .env again and drops these. Keep them, as quick-start-local does. Their values are only written to
+  # the file, never shown.
+  _KEPT_KEYS="EGERIA_ADVISOR_URL EGERIA_ADVISOR_SSO_SECRET EGERIA_RESOURCE_EXPLORER_URL RESOURCE_EXPLORER_API_URL EGERIA_RE_SERVER_NAME EGERIA_EA_SERVER_NAME ALERT_EMAIL_TO ADMIN_BOOTSTRAP_EMAIL ADMIN_BOOTSTRAP_PASSWORD RESEND_API_KEY RESEND_FROM SMTP_HOST SMTP_PORT SMTP_SSL SMTP_USER SMTP_PASSWORD SMTP_FROM INFRA_ALERT_EMAIL"
+  for _k in $_KEPT_KEYS; do
+    printf -v "_kept_${_k}" '%s' "$(_get_env_var "$_k" .env)"
+  done
+  _kept_lines() {
+    local _k _v
+    for _k in $_KEPT_KEYS; do
+      _v="_kept_${_k}"
+      if [[ -n "${!_v}" ]]; then printf '%s=%s\n' "$_k" "${!_v}"; fi
+    done
+  }
+
   # Generate/update .env and normalize exchange-quickstart/config/config.json
   ./gen-env.sh
 
@@ -227,6 +241,7 @@ EOF
     echo "CERT_DIR=${_cert_dir}"
     echo "HTTPS_PORT=${_https_port}"
     echo "SITE_URL=${_site_url}"
+    _kept_lines
   } >> .env
 
   # Generate runtime ssl-define.conf (Apache Defines for SSL_SERVER_NAME and
@@ -237,6 +252,8 @@ EOF
   {
     printf 'Define SSL_SERVER_NAME %s\n' "${_host_fqdn}"
     printf 'Define HTTPS_REDIRECT_PORT %s\n' "${_https_port}"
+    if [[ -n "$_kept_EGERIA_RE_SERVER_NAME" ]]; then printf 'Define RE_SERVER_NAME %s\n' "$_kept_EGERIA_RE_SERVER_NAME"; fi
+    if [[ -n "$_kept_EGERIA_EA_SERVER_NAME" ]]; then printf 'Define EA_SERVER_NAME %s\n' "$_kept_EGERIA_EA_SERVER_NAME"; fi
   } > "${SSL_DEFINE_DIR}/ssl-define.conf"
   echo "[quick-start-multi-host]   Self-signed HTTPS on port ${_https_port} (CERT_DIR=${_cert_dir}) — SITE_URL: ${_site_url}"
 
