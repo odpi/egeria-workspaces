@@ -98,6 +98,12 @@ def _token_from_request(request: Request) -> Optional[str]:
     return token or None
 
 
+def _end_my_egeria(request: Request) -> None:
+    """End the My Egeria opened with the browser's sign-in: it is signing out, or a new sign-in replaces it."""
+    from my_egeria_handler import end_sessions
+    end_sessions(_token_from_request(request))
+
+
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> Optional[User]:
     token = _token_from_request(request)
     if not token:
@@ -451,7 +457,7 @@ def resend_verification(request: Request, req: ForgotPasswordRequest, db: Sessio
 
 
 @router.get("/api/auth/verify/{token}", summary="Verify email address", include_in_schema=False)
-def verify_email(token: str, db: Session = Depends(get_db)):
+def verify_email(token: str, request: Request, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.verify_token == token).first()
     if not user:
         raise HTTPException(status_code=400, detail="Invalid or expired verification link")
@@ -465,6 +471,7 @@ def verify_email(token: str, db: Session = Depends(get_db)):
     demo_token = _make_jwt(user.id, user.role)
     exp = JWT_EXPIRY_ADMIN_SEC if user.role == "admin" else JWT_EXPIRY_USER_SEC
     response = RedirectResponse(url="/portal", status_code=302)
+    _end_my_egeria(request)
     response.set_cookie("demo_token", demo_token, httponly=True, samesite="lax", max_age=exp)
     return response
 
@@ -486,13 +493,15 @@ def login(request: Request, req: LoginRequest, response: Response, db: Session =
               user_email=user.email, user_display_name=user.display_name)
 
     exp = JWT_EXPIRY_ADMIN_SEC if user.role == "admin" else JWT_EXPIRY_USER_SEC
+    _end_my_egeria(request)
     response.set_cookie("demo_token", _make_jwt(user.id, user.role),
                         httponly=True, samesite="lax", max_age=exp)
     return {"message": "Login successful", "role": user.role, "display_name": user.display_name}
 
 
 @router.post("/api/auth/logout", summary="Clear the session cookie")
-def logout(response: Response):
+def logout(request: Request, response: Response):
+    _end_my_egeria(request)
     response.delete_cookie("demo_token")
     return {"message": "Logged out"}
 

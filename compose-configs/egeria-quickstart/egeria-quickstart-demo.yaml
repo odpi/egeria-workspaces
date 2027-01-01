@@ -127,7 +127,12 @@ services:
 
   # Served to the internet as /my-egeria/ through Apache; the direct port
   # stays on loopback.
+  # MY_EGERIA_SIGN_IN_URL: opens only for someone signed in to the Portal, and
+  # closes when they sign out (PyegeriaWebHandler/my_egeria_handler.py). Needs
+  # pyegeria 6.4.1 (Dockerfile-my-egeria).
   my-profile:
+    environment:
+      MY_EGERIA_SIGN_IN_URL: "/login"
     ports: !override
       - "127.0.0.1:8820:8020"
 

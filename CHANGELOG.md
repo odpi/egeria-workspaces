@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Portal shows its version**, quickstart and freshstart. The footer of the Portal and the sign-in page say "Egeria Workspaces 6.4.1 development" until 6.4.1 is released, then "Egeria Workspaces 6.4.1". "Release notes" opens that release's page on GitHub, or the list of releases for a version still in development. It needs no sign-in and makes no call to another site. A test fails when the version and this changelog disagree.
 
 ### Changed
-- **My Egeria opens as the persona you picked in the Portal**, quickstart. Without a persona it opens as Peter Profile, as before. This needs the pyegeria release after 6.4.0; with an older one My Egeria still opens as Peter Profile.
+- **My Egeria opens as the persona you picked in the Portal**, quickstart. Without a persona it opens as Peter Profile, as before. Needs pyegeria 6.4.1.
+- **On a demo site, My Egeria opens after you sign in to the Portal**, and closes when you sign out. Without `--demo` nothing changes. Needs pyegeria 6.4.1.
 - **The "Reinitializing Portal" notice moved to the bottom of the page**, quickstart and freshstart. During the first start it no longer covers Choose Persona and the search, and it lets clicks through.
 - **On a demo site, My Egeria needs pyegeria 6.4.1 or later.** With an older one in its image, `quick-start-local --demo` starts everything else, and says how to get the latest release.
 

@@ -19,7 +19,9 @@ A profile-centred view of the connected Egeria user: personal details, roles (pr
 
 Opened from the Portal, My Egeria runs as the persona you picked there. If you pick another one, open My Egeria from the Portal again. You can also use **Change User** in My Egeria.
 
-Without a persona, or if you open `/my-egeria/` directly before you have opened it from the Portal, it runs as the persona the Portal was set up with (`QUICKSTART_PERSONA_USER`, which is Peter Profile by default). After about 12 hours, or when My Egeria has restarted, it asks you to open it from the Portal again.
+If you haven't picked a persona, it runs as the one the Portal was set up with (`QUICKSTART_PERSONA_USER`, which is Peter Profile by default). After about 12 hours, or when My Egeria has restarted, it asks you to open it from the Portal again.
+
+On a demo site, My Egeria opens after you sign in to the Portal and pick a persona. When you sign out, or your sign-in to the Portal ends, My Egeria closes within about half a minute.
 
 ---
 

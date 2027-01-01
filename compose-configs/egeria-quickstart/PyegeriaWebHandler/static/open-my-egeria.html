@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- Copyright Contributors to the ODPi Egeria project. -->
-<!-- Opens My Egeria as the persona picked in the Portal (my_egeria_handler.py), or as its default user if none is. -->
+<!-- Opens My Egeria as the persona picked in the Portal (my_egeria_handler.py), or as its default user if none is.
+     On a demo site there is no default user: sign in and pick a persona first. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -13,9 +14,17 @@
 <p id="msg" role="status">Opening My Egeria…</p>
 <script>
 (function () {
+  function say(html) { document.getElementById('msg').innerHTML = html; }
   var persona = null;
   try { persona = (JSON.parse(localStorage.getItem('egeria-persona')) || {}).id || null; } catch (e) {}
-  if (!persona) { location.replace('/my-egeria/?handover='); return; }
+  if (!persona) {
+    fetch('/api/auth/me').then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (me) {
+      if (!me.demo_mode) location.replace('/my-egeria/?handover=');
+      else if (!me.authenticated) location.replace('/login');
+      else say('My Egeria opens as your persona. <a href="/portal">Go to the Portal</a>, pick a persona and open My Egeria again.');
+    });
+    return;
+  }
   fetch('/api/my-egeria/handover', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -27,8 +36,7 @@
   }).then(function (d) {
     if (d) location.replace(d.url);
   }).catch(function () {
-    document.getElementById('msg').innerHTML =
-      'My Egeria couldn\'t be opened as your persona. <a href="/portal">Go back to the Portal</a>, pick your persona again and retry.';
+    say('My Egeria couldn\'t be opened as your persona. <a href="/portal">Go back to the Portal</a>, pick your persona again and retry.');
   });
 })();
 </script>
