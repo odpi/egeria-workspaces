@@ -76,7 +76,7 @@ In this example, both checkouts are on the same machine.
    This shows them, and no other setting:
 
    ```bash
-   grep -HE "^(HARDENED_KAFKA_DATA_DIR|CERT_DIR)=" compose-configs/*/.env compose-configs/*/.env.ssl compose-configs/*/.env.demo
+   find compose-configs -maxdepth 2 -name ".env*" -exec grep -HE "^(HARDENED_KAFKA_DATA_DIR|CERT_DIR)=" {} +
    ```
 
 5. **Start from the new checkout**, with the same options as before. The containers are made again, because the folders they
