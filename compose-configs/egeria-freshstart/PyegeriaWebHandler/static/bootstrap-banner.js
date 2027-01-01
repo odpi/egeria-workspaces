@@ -6,9 +6,12 @@
  * (type-explorer.html, egeria-overview.html, ...) and plain-JS pages
  * (local-dashboards.html, governance-metrics.html). Polls
  * GET /api/bootstrap/status (bootstrap_monitor_handler.py) and shows/hides a
- * fixed-position banner while `reinitializing` is true — the repository was
+ * notice while `reinitializing` is true — the repository was
  * reset and Dr.Egeria bootstrap docs are being re-run automatically, so some
  * data may be briefly missing or slow to load.
+ *
+ * It sits at the bottom centre of the window and lets clicks through, so it never
+ * covers a page's header (Choose Persona, search) and never blocks a control.
  *
  * Include with a single <script src="/static/bootstrap-banner.js?v=..."></script>
  * tag — nothing else to wire up per page.
@@ -21,8 +24,10 @@
     if (el) return el;
     el = document.createElement('div');
     el.id = '_bootstrap-banner';
+    el.setAttribute('role', 'status');
     el.style.cssText = [
-      'position:fixed', 'top:0', 'left:0', 'right:0', 'z-index:99999',
+      'position:fixed', 'bottom:14px', 'left:50%', 'transform:translateX(-50%)', 'z-index:99999',
+      'width:max-content', 'max-width:calc(100vw - 32px)', 'box-sizing:border-box', 'pointer-events:none', 'border-radius:8px',
       'background:#f5b74e', 'color:#1a1a2e', 'font-family:system-ui,-apple-system,sans-serif',
       'font-size:.82rem', 'font-weight:600', 'text-align:center',
       'padding:7px 14px', 'display:none', 'box-shadow:0 2px 8px rgba(0,0,0,.25)',

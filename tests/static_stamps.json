@@ -135,6 +135,32 @@
      "sha256": "b882475d5afecdf21385ef19cb9f580d68bd2e01a34ca59d4fc6362ef213dee8"
     }
    ]
+  },
+  {
+   "script": "bootstrap-banner.js",
+   "trees": [
+    "egeria-quickstart",
+    "egeria-freshstart"
+   ],
+   "pages": [
+    "demo-portal.html",
+    "tech-catalog.html",
+    "egeria-overview.html",
+    "egeria-audit.html",
+    "egeria-operations.html",
+    "lineage-explorer.html",
+    "resource-browser.html"
+   ],
+   "history": [
+    {
+     "stamp": "2026-08-18a",
+     "sha256": "be4bee4043872d8c14284a71ec43c0af4c528a5a8b71568a274beeaa01764abf"
+    },
+    {
+     "stamp": "2026-12-31",
+     "sha256": "765a2bfe9dc9df1dfb12d11a85227350ec1d7ad89ef6ae064caacf766384e146"
+    }
+   ]
   }
  ]
 }
