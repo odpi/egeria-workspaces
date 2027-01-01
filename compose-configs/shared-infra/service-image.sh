@@ -15,6 +15,14 @@ service_image_exists() {
   $CONTAINER_ENGINE image inspect "$1" >/dev/null 2>&1
 }
 
+# services_without_image SERVICE IMAGE [SERVICE IMAGE ...]: print each service whose image isn't on this machine
+services_without_image() {
+  while [[ $# -ge 2 ]]; do
+    service_image_exists "$2" || echo "$1"
+    shift 2
+  done
+}
+
 # ensure_service_image SERVICE IMAGE [REQUIRED=1] [FORCE_REBUILD=0] [BUILT_ABOVE=0]
 #   REQUIRED       1: a failure stops the start (returns 1); 0: it warns, then returns 0 and the
 #                  existing image starts, or returns 2 when there is no image to start

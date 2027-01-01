@@ -71,3 +71,43 @@ def test_every_start_of_the_core_stack_names_the_watchdog_only_through_the_varia
     assert len(ups) == 3
     for line in ups:
         assert "${WATCHDOG_SERVICE}" in line and "egeria-watchdog" not in line
+
+
+# ── the service that only the demo's compose file has ──
+
+def _started(demo: int, pull_fails: bool, engine: str, tmp_path) -> list[str]:
+    """What each `up` names, from the script's own lines, with compose and the engine stood in for."""
+    log = tmp_path / "compose.log"
+    compose = tmp_path / "compose"
+    compose.write_text(f'#!/usr/bin/env bash\necho "$*" >> "{log}"\n' + ('[[ "$*" != *"--pull missing"* ]]\n' if pull_fails else ""))
+    compose.chmod(0o755)
+    demo_block = re.search(r'^  DEMO_SERVICES=""\n.*?^  fi\n', SCRIPT, re.S | re.M).group(0)
+    start = SCRIPT.index('  if [[ "$CONTAINER_ENGINE" == "podman" ]]; then\n    # podman-compose up -d can block')
+    block = SCRIPT[start:SCRIPT.index("\n  fi\n\n", start) + 6]
+    r = subprocess.run(["bash", "-euo", "pipefail", "-c", "\n".join([
+        f"DEMO_MODE_FLAG={demo}", f"CONTAINER_ENGINE={engine}", f'COMPOSE_CMD="{compose}"', "COMPOSE_FILES=(-f a.yaml)",
+        'COMPOSE_PULL_FLAGS="--pull missing"', "WATCHDOG_SERVICE=egeria-watchdog",
+        'podman() { echo "podman $*"; }', 'timeout() { shift; "$@"; }', '_podman_fix_network() { echo "NETWORK $*"; }',
+        demo_block, block])], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    assert ("quickstart-workbench-gateway" in r.stdout.partition("NETWORK")[2]) == (engine == "podman" and demo == 1)
+    return [re.sub(r".* up -d (--pull missing |--no-build )?", "", line) for line in log.read_text().splitlines()]
+
+
+@pytest.mark.parametrize("engine, pull_fails, starts", [("docker", False, 1), ("docker", True, 2), ("podman", False, 1)])
+@pytest.mark.parametrize("demo", [0, 1])
+def test_the_demo_starts_its_gateway_and_a_plain_start_does_not(demo, engine, pull_fails, starts, tmp_path):
+    core = "egeria-main pyegeria-web jupyter-hub obsidian egeria-watchdog"
+    assert _started(demo, pull_fails, engine, tmp_path) == [core + " workbench-gateway" * demo] * starts
+
+
+def test_every_service_the_demo_adds_is_started():
+    """By name, or because one that is started depends on it."""
+    folder = ROOT / "compose-configs" / "egeria-quickstart"
+    services = lambda name: set(re.findall(r"^  ([\w-]+):$", (folder / name).read_text().partition("\nservices:\n")[2].partition("\nnetworks:\n")[0], re.M))
+    demo = (folder / "egeria-quickstart-demo.yaml").read_text()
+    added = services("egeria-quickstart-demo.yaml") - services("egeria-quickstart.yaml")
+    assert {"workbench-gateway", "docker-proxy"} <= added
+    named = re.search(r'DEMO_SERVICES="([^"]+)"', SCRIPT)[1].split()
+    needed = re.findall(r"^    depends_on:\n((?:      - .*\n)+)", demo, re.M)
+    assert sorted(added - set(named) - {s for block in needed for s in re.findall(r"- ([\w-]+)", block)}) == []

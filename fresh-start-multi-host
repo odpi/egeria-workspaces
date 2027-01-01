@@ -20,7 +20,22 @@ RUNTIME_DEPLOYMENTS_DIR="runtime-volumes/freshstart-platform-data"
 RUNTIME_SECRETS_DIR="runtime-volumes/freshstart-platform-data/secrets"
 TEMPLATE_SECRETS_DIR="compose-configs/egeria-freshstart/secrets"
 
+# Every folder the compose files mount that git does not hold. Docker creates a missing one owned by root, and then neither
+# Egeria, Jupyter nor you can write to it. Create them before the permissions are set below.
+# tests/test_start_script_folders.py compares this list with the mounts.
+mkdir -p \
+  exchange-freshstart/landing-area \
+  exchange-freshstart/distribution-hub/surveys \
+  exchange-freshstart/distribution-hub/dr-egeria-outbox \
+  runtime-volumes/freshstart-platform-data/data \
+  runtime-volumes/freshstart-platform-data/logs \
+  runtime-volumes/freshstart-pyegeria-state \
+  runtime-volumes/freshstart-apache-web/ErrorLogs
 prepare_runtime_dir "$RUNTIME_DEPLOYMENTS_DIR"
+prepare_runtime_dir "work"
+prepare_runtime_dir "workbooks"
+prepare_runtime_dir "coco-workbooks"
+prepare_runtime_dir "exchange-freshstart"
 mkdir -p "$RUNTIME_SECRETS_DIR"
 
 # Seed secrets from templates only for files that don't already exist. An existing file keeps its content
@@ -30,6 +45,9 @@ mkdir -p "$RUNTIME_SECRETS_DIR"
 echo "[fresh-start-multi-host] Installing runtime secrets from templates in ${TEMPLATE_SECRETS_DIR} (existing files are kept)..."
 compose-configs/shared-infra/gen-env.sh
 python3 compose-configs/shared-infra/install-secrets.py --keep-existing "${TEMPLATE_SECRETS_DIR}" "$RUNTIME_SECRETS_DIR"
+# Again, now that the files are there: on Linux, Egeria must be able to write to its user directory, or it can't keep a
+# changed password.
+prepare_runtime_dir "$RUNTIME_SECRETS_DIR"
 
 TARGET_SERVER_DIR="runtime-volumes/freshstart-platform-data/data/servers"
 echo "[fresh-start-multi-host] Copying freshstart server configurations to ${TARGET_SERVER_DIR}..."
@@ -89,7 +107,7 @@ EOF
   Add this line to compose-configs/egeria-freshstart/.env (git-ignored, never committed):
       EGERIA_ADMIN_CALLER_PASSWORD=<bootstrap's password>
   or export it in this shell, then run this script again.
-  If you later change bootstrap's password (First run, step 4), update this value to match and re-run.
+  If you later change bootstrap's password (First run, step 5), update this value to match and re-run.
   See compose-configs/egeria-freshstart/README.md, "Required .env settings".
 MSG
     exit 1

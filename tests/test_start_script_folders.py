@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-STACKS = {"quickstart": "quick-start-local", "freshstart": "fresh-start-local"}
+SCRIPTS = [("quickstart", "quick-start-local"), ("freshstart", "fresh-start-local"),
+           ("quickstart", "quick-start-multi-host"), ("freshstart", "fresh-start-multi-host")]
 # Files, not folders: mounted by name, and written by the start script or install-secrets.py before Docker starts.
 FILES = {"runtime-volumes/quickstart-apache-web/ssl-define.conf", "runtime-volumes/freshstart-apache-web/ssl-define.conf",
          "runtime-volumes/freshstart-platform-data/secrets/egeria-user-directory.omsecrets"}
@@ -27,10 +28,11 @@ def held_by_git():
     return held
 
 
-def mounts(stack):
+def mounts(stack, script):
+    """What the compose files that the script names mount."""
     folder = ROOT / f"compose-configs/egeria-{stack}"
     return {os.path.relpath(os.path.normpath(folder / source), ROOT) for compose in folder.glob("egeria-*.yaml")
-            for source in re.findall(r"""^\s+- ["']?(\.\.?/[^:"']+):""", compose.read_text(), re.M)}
+            if f"-f {compose.name}" in (ROOT / script).read_text() for source in re.findall(r"""^\s+- ["']?(\.\.?/[^:"']+):""", compose.read_text(), re.M)}
 
 
 def made_by(script):
@@ -46,28 +48,28 @@ def made_by(script):
     return made, text.splitlines()
 
 
-@pytest.mark.parametrize("stack", STACKS)
-def test_every_mounted_folder_is_in_git_or_made_by_the_start_script(stack):
-    made = {name for name, _ in made_by(STACKS[stack])[0]}
-    made |= {re.sub(r"/+$", "", name) for name in re.findall(r'^prepare_runtime_dir "([^"$]+)"', (ROOT / STACKS[stack]).read_text(), re.M)}
-    wanted = mounts(stack)
+@pytest.mark.parametrize("stack, script", SCRIPTS)
+def test_every_mounted_folder_is_in_git_or_made_by_the_start_script(stack, script):
+    made = {name for name, _ in made_by(script)[0]}
+    made |= {re.sub(r"/+$", "", name) for name in re.findall(r'^prepare_runtime_dir "([^"$]+)"', (ROOT / script).read_text(), re.M)}
+    wanted = mounts(stack, script)
     assert len(wanted) > 20
     assert sorted(wanted - held_by_git() - made - FILES - ELSEWHERE) == []
 
 
-@pytest.mark.parametrize("stack", STACKS)
-def test_the_exchange_folders_are_made_before_their_permissions_are_set(stack):
-    made, lines = made_by(STACKS[stack])
+@pytest.mark.parametrize("stack, script", SCRIPTS)
+def test_the_exchange_folders_are_made_before_their_permissions_are_set(stack, script):
+    made, lines = made_by(script)
     permissions = lines.index(f'prepare_runtime_dir "exchange-{stack}"')
     exchange = {name: number for name, number in made if name.startswith(f"exchange-{stack}/")}
     assert f"exchange-{stack}/landing-area" in exchange and f"exchange-{stack}/distribution-hub/surveys" in exchange
     assert max(exchange.values()) < permissions
 
 
-@pytest.mark.parametrize("stack", STACKS)
-def test_the_secrets_can_be_written_after_they_are_installed(stack):
+@pytest.mark.parametrize("stack, script", SCRIPTS)
+def test_the_secrets_can_be_written_after_they_are_installed(stack, script):
     """Egeria keeps changed passwords in its user directory, one of these files."""
-    lines = (ROOT / STACKS[stack]).read_text().splitlines()
+    lines = (ROOT / script).read_text().splitlines()
     installed = next(n for n, line in enumerate(lines) if line.startswith("python3 compose-configs/shared-infra/install-secrets.py"))
     started = next(n for n, line in enumerate(lines) if line.startswith("compose-configs/shared-infra/ensure-shared-infra.sh"))
     assert installed < lines.index('prepare_runtime_dir "$RUNTIME_SECRETS_DIR"') < started

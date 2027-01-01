@@ -122,9 +122,49 @@ def test_no_cache_reaches_the_pyegeria_images(name, no_cache, expected, tmp_path
     compose.chmod(0o755)
     flags = ROOT / "compose-configs" / "shared-infra" / "compose-build-flags.sh"
     done = subprocess.run(["bash", "-c", f'set -euo pipefail\nsource "{flags}"\nCOMPOSE_CMD="{compose}"\nCOMPOSE_FILES=(-f a.yaml)\n'
-                                         f'PYEGERIA_BUILD_ARGS=(--build-arg X=1)\n{block}'],
+                                         f'PYEGERIA_BUILD_ARGS=(--build-arg X=1)\nPYEGERIA_SERVICES=({" ".join(SCRIPTS[name])})\n{block}'],
                           capture_output=True, text=True, timeout=30,
                           env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "NO_CACHE": no_cache, "COMPOSE_BUILD_PULL_FLAGS": "--pull"})
     assert done.returncode == 0, done.stderr
     calls = log.read_text().splitlines()
     assert len(calls) == 1 and f"build {expected}--build-arg X=1 {' '.join(SCRIPTS[name])}" in calls[0]
+
+
+@pytest.mark.parametrize("options, missing, looked_up, built", [
+    ("", [], True, "all"),                                                  # a plain start: the latest pyegeria in all of them
+    ("NO_BUILD=1", [], False, []),
+    ("NO_BUILD=1", ["last"], True, ["last"]),                               # with the version arguments, so a pin holds
+    ("NO_BUILD=1", ["first", "last"], True, ["first", "last"]),
+    ("NO_BUILD=1 PYEGERIA_VERSION_REQUEST=6.4.0", [], True, "all"),         # asked for
+    ("NO_BUILD=1 REFRESH_PYEGERIA=force", [], True, "all"),
+    ("NO_BUILD=1 REFRESH_PYEGERIA=skip", ["last"], False, []),              # ensure_service_image builds the missing one
+])
+@pytest.mark.parametrize("name", SCRIPTS)
+def test_no_build_builds_only_a_missing_pyegeria_image(name, options, missing, looked_up, built, tmp_path):
+    text = (ROOT / name).read_text()
+    start = text.index("  PYEGERIA_SERVICES=(")
+    block = text[start:text.index("\n  fi\n", text.index("PYEGERIA_BUILD_ARGS[@]} -gt 0", start)) + 6]
+    services = SCRIPTS[name]
+    images = dict(re.findall(r"^\s+ensure_service_image (\S+) (\S+) 1 0 1$", text, re.M))
+    pick = {"first": services[0], "last": services[-1]}
+    missing = [pick[m] for m in missing]
+    log = tmp_path / "calls.log"
+    for tool, body in (("engine", 'for i in $EXISTING; do [[ "$i" == "$3" ]] && exit 0; done\nexit 1'), ("compose", f'echo "$*" >> "{log}"')):
+        (tmp_path / tool).write_text(f"#!/usr/bin/env bash\n{body}\n")
+        (tmp_path / tool).chmod(0o755)
+    settings = f"NO_BUILD=0 REFRESH_PYEGERIA=default PYEGERIA_VERSION_REQUEST= {options}".replace(" ", "\n")
+    stand_in = ('resolve_pyegeria_build_args() { PYEGERIA_BUILD_ARGS=(); echo LOOKED_UP; '
+                '[[ "$3" == skip ]] || PYEGERIA_BUILD_ARGS=(--build-arg X=1); }')
+    done = subprocess.run(["bash", "-euo", "pipefail", "-c",
+                           f'source "{SHARED}"\nREPO_ROOT=x\nCONTAINER_ENGINE="{tmp_path}/engine"\nCOMPOSE_CMD="{tmp_path}/compose"\n'
+                           f'COMPOSE_FILES=(-f a.yaml)\nCOMPOSE_NO_CACHE_FLAGS=()\n{settings}\n{stand_in}\n{block}'],
+                          capture_output=True, text=True, timeout=30,
+                          env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                               "EXISTING": " ".join(images[s] for s in services if s not in missing)})
+    assert done.returncode == 0, done.stderr
+    calls = log.read_text().splitlines() if log.exists() else []
+    wanted = services if built == "all" else [pick[b] for b in built]
+    assert [c.partition("--build-arg X=1 ")[2].split() for c in calls] == ([list(wanted)] if wanted else [])
+    if "skip" not in options:
+        assert ("LOOKED_UP" in done.stdout) == looked_up
+        assert ("keeping the pyegeria in the existing images" in done.stdout) == (not looked_up)

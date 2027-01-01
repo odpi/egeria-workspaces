@@ -320,16 +320,28 @@ EOF
   # every run -- see resolve-pyegeria.sh for why a plain restart would
   # otherwise keep, or silently revert to, whatever the old image carried.
   source "$REPO_ROOT/compose-configs/shared-infra/resolve-pyegeria.sh"
-  resolve_pyegeria_build_args "$REPO_ROOT/compose-configs/egeria-freshstart/.env.pyegeria" \
-    "$PYEGERIA_VERSION_REQUEST" "$REFRESH_PYEGERIA" "[fresh-start-local]"
+  # With --no-build, the pyegeria images that are here stay as they are, and only a missing one is built. Asking for a
+  # version, or for --refresh-pyegeria, still builds them all.
+  PYEGERIA_SERVICES=(freshstart-pyegeria-web freshstart-jupyter-hub)
+  if [[ "$NO_BUILD" -eq 1 && -z "$PYEGERIA_VERSION_REQUEST" && "$REFRESH_PYEGERIA" == "default" ]]; then
+    PYEGERIA_SERVICES=($(services_without_image freshstart-pyegeria-web egeria-freshstart-pyegeria-web:latest \
+      freshstart-jupyter-hub egeria-freshstart-jupyter:local))
+  fi
+  PYEGERIA_BUILD_ARGS=()
+  if [[ ${#PYEGERIA_SERVICES[@]} -gt 0 ]]; then
+    resolve_pyegeria_build_args "$REPO_ROOT/compose-configs/egeria-freshstart/.env.pyegeria" \
+      "$PYEGERIA_VERSION_REQUEST" "$REFRESH_PYEGERIA" "[fresh-start-local]"
+  else
+    echo "[fresh-start-local] --no-build: keeping the pyegeria in the existing images."
+  fi
   if [[ ${#PYEGERIA_BUILD_ARGS[@]} -gt 0 ]]; then
-    echo "[fresh-start-local] Building pyegeria layer (freshstart-pyegeria-web + jupyter)..."
+    echo "[fresh-start-local] Building pyegeria layer (${PYEGERIA_SERVICES[*]})..."
     $COMPOSE_CMD -p egeria-freshstart \
       -f egeria-freshstart.yaml \
       -f egeria-freshstart-local.yaml \
       -f egeria-freshstart-ssl.yaml \
       build ${COMPOSE_NO_CACHE_FLAGS[@]+"${COMPOSE_NO_CACHE_FLAGS[@]}"} "${PYEGERIA_BUILD_ARGS[@]}" \
-      freshstart-pyegeria-web freshstart-jupyter-hub
+      "${PYEGERIA_SERVICES[@]}"
   fi
 
   # The pyegeria images were built just above with the version arguments, or kept on purpose

@@ -796,13 +796,26 @@ EOF
   # every run -- see resolve-pyegeria.sh for why a plain restart would
   # otherwise keep, or silently revert to, whatever the old image carried.
   source "$REPO_ROOT/compose-configs/shared-infra/resolve-pyegeria.sh"
-  resolve_pyegeria_build_args "$REPO_ROOT/compose-configs/egeria-quickstart/.env.pyegeria" \
-    "$PYEGERIA_VERSION_REQUEST" "$REFRESH_PYEGERIA" "[quick-start-local]"
+  # With --no-build, the pyegeria images that are here stay as they are, and only a missing one is built. Asking for a
+  # version, or for --refresh-pyegeria, still builds them all.
+  PYEGERIA_SERVICES=(pyegeria-web jupyter-hub my-profile)
+  if [[ "$NO_BUILD" -eq 1 && -z "$PYEGERIA_VERSION_REQUEST" && "$REFRESH_PYEGERIA" == "default" ]]; then
+    PYEGERIA_SERVICES=($(services_without_image pyegeria-web egeria-quickstart-pyegeria-web:latest \
+      jupyter-hub egeria-quickstart-jupyter:local \
+      my-profile egeria-quickstart-my-profile:local))
+  fi
+  PYEGERIA_BUILD_ARGS=()
+  if [[ ${#PYEGERIA_SERVICES[@]} -gt 0 ]]; then
+    resolve_pyegeria_build_args "$REPO_ROOT/compose-configs/egeria-quickstart/.env.pyegeria" \
+      "$PYEGERIA_VERSION_REQUEST" "$REFRESH_PYEGERIA" "[quick-start-local]"
+  else
+    echo "[quick-start-local] --no-build: keeping the pyegeria in the existing images."
+  fi
   if [[ ${#PYEGERIA_BUILD_ARGS[@]} -gt 0 ]]; then
-    echo "[quick-start-local] Building pyegeria layer (pyegeria-web + jupyter + my-profile)..."
+    echo "[quick-start-local] Building pyegeria layer (${PYEGERIA_SERVICES[*]})..."
     $COMPOSE_CMD -p egeria-quickstart "${COMPOSE_FILES[@]}" build \
       ${COMPOSE_NO_CACHE_FLAGS[@]+"${COMPOSE_NO_CACHE_FLAGS[@]}"} "${PYEGERIA_BUILD_ARGS[@]}" \
-      pyegeria-web jupyter-hub my-profile
+      "${PYEGERIA_SERVICES[@]}"
   fi
 
   # The pyegeria images were built just above with the version arguments, or kept on purpose
@@ -821,6 +834,13 @@ EOF
     echo "[quick-start-local] WARNING: starting without egeria-watchdog (optional): no image could be built."
   fi
 
+  # Only the demo's compose file has this one. It is how Jupyter reaches Egeria there, and no other service depends on it,
+  # so it has to be started by name.
+  DEMO_SERVICES=""
+  if [[ "$DEMO_MODE_FLAG" -eq 1 ]]; then
+    DEMO_SERVICES="workbench-gateway"
+  fi
+
   APACHE_BUILD_OK=1
   echo "[quick-start-local] Ensuring apache-web image is available (optional)..."
   if ! ensure_service_image apache-web egeria-quickstart-apache-web:latest 0; then
@@ -836,7 +856,7 @@ EOF
     # podman-compose up -d can block indefinitely if prior containers are stuck stopping/starting.
     # Force-remove any leftover quickstart containers before starting fresh.
     for _cname in quickstart-egeria-main quickstart-pyegeria-web quickstart-jupyter-work-full \
-                  quickstart-web-server obsidian-quickstart quickstart-my-profile \
+                  quickstart-web-server obsidian-quickstart quickstart-my-profile quickstart-workbench-gateway \
                   egeria-quickstart_egeria-main_1; do
       $CONTAINER_ENGINE rm -f "$_cname" >/dev/null 2>&1 || true
     done
@@ -844,18 +864,18 @@ EOF
     # Use timeout: containers are created in ~30s; health may take minutes (handled below).
     timeout 60 $COMPOSE_CMD -p egeria-quickstart \
       "${COMPOSE_FILES[@]}" \
-      up -d egeria-main pyegeria-web jupyter-hub obsidian ${WATCHDOG_SERVICE} 2>&1 || true
+      up -d egeria-main pyegeria-web jupyter-hub obsidian ${WATCHDOG_SERVICE} ${DEMO_SERVICES} 2>&1 || true
     _podman_fix_network quickstart-egeria-main quickstart-pyegeria-web \
-                        quickstart-jupyter-work-full obsidian-quickstart
+                        quickstart-jupyter-work-full obsidian-quickstart ${DEMO_SERVICES:+quickstart-workbench-gateway}
     # Apache hasn't started yet — no DNS restart needed here
   else
     if ! $COMPOSE_CMD -p egeria-quickstart \
       "${COMPOSE_FILES[@]}" \
-      up -d ${COMPOSE_PULL_FLAGS} egeria-main pyegeria-web jupyter-hub obsidian ${WATCHDOG_SERVICE}; then
+      up -d ${COMPOSE_PULL_FLAGS} egeria-main pyegeria-web jupyter-hub obsidian ${WATCHDOG_SERVICE} ${DEMO_SERVICES}; then
       echo "[quick-start-local] Pull-enabled core up failed; retrying without pull and without build..."
       $COMPOSE_CMD -p egeria-quickstart \
         "${COMPOSE_FILES[@]}" \
-        up -d --no-build egeria-main pyegeria-web jupyter-hub obsidian ${WATCHDOG_SERVICE}
+        up -d --no-build egeria-main pyegeria-web jupyter-hub obsidian ${WATCHDOG_SERVICE} ${DEMO_SERVICES}
     fi
   fi
 
@@ -958,8 +978,19 @@ if [[ "$SKIP_UNITY_CATALOG" -eq 0 ]]; then
   echo "[quick-start-local] Starting Unity Catalog demo containers (clinical_trials scenario)..."
   UC_COMPOSE_DIR="compose-configs/optional-associated-runtimes/unity-catalog"
   if [[ -f "${UC_COMPOSE_DIR}/uc-ui-compose.yaml" ]]; then
-    $COMPOSE_CMD -f "${UC_COMPOSE_DIR}/uc-ui-compose.yaml" -p unitycatalog-egeria up -d \
-      || echo "[quick-start-local] WARNING: Unity Catalog containers did not start. Core services are unaffected. Skip with --skip-unity-catalog." >&2
+    # They mount this checkout's exchange folder, so starting them from here would recreate another checkout's.
+    source compose-configs/shared-infra/other-checkout.sh
+    _uc_elsewhere="$(other_checkout_of unitycatalog-egeria "$UC_COMPOSE_DIR")"
+    if [[ -n "$_uc_elsewhere" ]]; then
+      echo "[quick-start-local] Unity Catalog was started from another checkout, so its containers are left as they are: ${_uc_elsewhere}"
+      echo "[quick-start-local]   They use that checkout's exchange-quickstart/coco-data-lake. To recreate them from this one"
+      echo "[quick-start-local]   (their catalogs are kept): $COMPOSE_CMD -f ${UC_COMPOSE_DIR}/uc-ui-compose.yaml -p unitycatalog-egeria up -d"
+      start_project_containers unitycatalog-egeria \
+        || echo "[quick-start-local] WARNING: Unity Catalog containers did not start. Core services are unaffected. Skip with --skip-unity-catalog." >&2
+    else
+      $COMPOSE_CMD -f "${UC_COMPOSE_DIR}/uc-ui-compose.yaml" -p unitycatalog-egeria up -d \
+        || echo "[quick-start-local] WARNING: Unity Catalog containers did not start. Core services are unaffected. Skip with --skip-unity-catalog." >&2
+    fi
   else
     echo "[quick-start-local] WARNING: ${UC_COMPOSE_DIR}/uc-ui-compose.yaml not found; skipping Unity Catalog." >&2
   fi
